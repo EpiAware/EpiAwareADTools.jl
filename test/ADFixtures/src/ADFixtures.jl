@@ -528,7 +528,6 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         θ_gg, (Constant(obs),)
     )
 
-<<<<<<< HEAD
     obs_skellam = [-3, -1, 0, 1, 4, 2.7]
     θ_skellam = [2.3, 1.7]
 

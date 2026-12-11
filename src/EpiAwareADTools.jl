@@ -11,13 +11,17 @@ and [`primal_distribution`](@ref) reduce an AD-wrapped scalar or distribution to
 its underlying primal, keeping a non-differentiable hyperparameter (an
 integration window, a clamp location) off the AD path. The AD-safe evaluation
 hooks [`cdf_ad_safe`](@ref), [`logcdf_ad_safe`](@ref), [`ccdf_ad_safe`](@ref),
-[`logccdf_ad_safe`](@ref), and [`pdf_ad_safe`](@ref) are extension points a
-wrapper package overloads for its own component types; their `Gamma` methods
-route through an analytic gamma-CDF derivative that stands in for the
-differentiability `SpecialFunctions.gamma_inc` leaves unimplemented, and their
-`Beta` methods do the same for `SpecialFunctions.beta_inc`'s missing
-shape-parameter derivatives. Their `TDist` methods, and those for a t's
-location-scale wrapper, compose over that same beta machinery.
+[`logccdf_ad_safe`](@ref), [`pdf_ad_safe`](@ref), and [`quantile_ad_safe`](@ref)
+are extension points a wrapper package overloads for its own component types;
+their `Gamma` methods route through an analytic gamma-CDF derivative that stands
+in for the differentiability `SpecialFunctions.gamma_inc` leaves unimplemented,
+and their `Beta` methods do the same for `SpecialFunctions.beta_inc`'s missing
+shape-parameter derivatives. Derived incomplete-Gamma and incomplete-Beta
+families (`Erlang`, `InverseGamma`, `Chi`, `Chisq`, `BetaPrime`, `FDist`),
+`TDist`, `Distributions.AffineDistribution`, and `UnivariateMixture` compose
+over that same machinery, with [`quantile_ad_safe`](@ref) recovering exact
+first- and second-order AD derivatives via two log/CDF Newton implicit-function
+steps from a `nondifferentiable` primal quantile.
 [`nondifferentiable`](@ref) generalises
 `primal`'s own discipline to an arbitrary user-supplied function: a
 deliberate, user-facing opt-out from differentiation, never a hidden default.

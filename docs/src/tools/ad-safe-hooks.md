@@ -15,7 +15,7 @@ every supported AD backend.
 
 ## The fix
 
-Five hooks give a wrapper package one sanctioned surface to evaluate a
+Six hooks give a wrapper package one sanctioned surface to evaluate a
 component through:
 
 - [`cdf_ad_safe`](@ref)
@@ -23,6 +23,7 @@ component through:
 - [`ccdf_ad_safe`](@ref)
 - [`logccdf_ad_safe`](@ref)
 - [`pdf_ad_safe`](@ref)
+- [`quantile_ad_safe`](@ref)
 
 Each is an extension point.
 The generic method falls through to the stock `Distributions` function, so a
@@ -79,6 +80,24 @@ they reach the same machinery through the hooks instead.
 !!! note "Far tail"
     `logcdf_ad_safe` and `logccdf_ad_safe` on a Student-t always evaluate the smaller of the two tails and never reconstruct it as `1 - F`.
     At `ν = 5` and `x = -1e8` the value agrees with the incomplete beta's own small-argument asymptote to nine significant figures, where the stock evaluator has already lost all but the first.
+
+## Derived families, affine transforms, and mixtures
+
+`Erlang`, `InverseGamma`, `Chi`, `Chisq`, `BetaPrime`, and `FDist` all route their CDF, survival, and density evaluations through `Gamma` or `Beta` internally, so their hooks transform to the underlying `Gamma` or `Beta` distribution cleanly.
+`Distributions.ContinuousAffineDistribution` and `Distributions.DiscreteAffineDistribution` (`μ + σ * d`, for both positive and negative `σ`) delegate to the inner component's hooks, and `UnivariateMixture` evaluates finite mixture sums in linear or log space using the non-differentiable component-sum primitives.
+
+## [AD-safe quantiles](@id quantile-hooks)
+
+`Distributions.quantile` for `Gamma`, `Beta`, `TDist`, their derived families, and `UnivariateMixture` solves a nonlinear root-finding problem over non-differentiable special-function inverses (`gamma_inc_inv`, `beta_inc_inv`, or `Roots.find_zero`), which breaks AD backends or produces zero parameter partials.
+[`quantile_ad_safe`](@ref) computes the initial primal quantile under [`nondifferentiable`](@ref) and runs two Newton implicit-function iterations (`x <- x - (F(x) - p) / f(x)` in the bulk, or log-space `(log F - log p) / exp(log f - log F)` and `(log S - log(1 - p)) / (-exp(log f - log S))` in the tails) using the AD-safe CDF, log-CDF, log-CCDF, and density hooks.
+Because the primal root solves `F(x) = p`, each Newton step starts with zero primal residual and recovers exact first- and second-order derivatives (`ForwardDiff.hessian`) across every supported backend.
+
+```jldoctest
+julia> using EpiAwareADTools, Distributions
+
+julia> round(quantile_ad_safe(Gamma(2.0, 1.5), 0.75); digits = 6)
+4.038952
+```
 
 ## Extending the hooks
 
