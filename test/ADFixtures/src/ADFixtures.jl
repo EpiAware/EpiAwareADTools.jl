@@ -27,7 +27,9 @@ __precompile__(false)
 using EpiAwareADTools
 using EpiAwareADTools: _gamma_cdf, _beta_cdf, _t_cdf
 using Distributions: Distributions, Gamma, Beta, LogNormal, Weibull,
-    Exponential, Normal, TDist, Skellam, truncated, logcdf, logpdf, quantile
+    Exponential, Normal, TDist, Skellam, Erlang, InverseGamma, Chi, Chisq,
+    BetaPrime, FDist, AffineDistribution, MixtureModel, truncated, logcdf,
+    logpdf, quantile
 # Loads `EpiAwareADToolsSurvivalDistributionsExt`, whose GeneralizedGamma hook
 # methods the survival scenarios below differentiate.
 import SurvivalDistributions as SD
@@ -526,6 +528,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         θ_gg, (Constant(obs),)
     )
 
+<<<<<<< HEAD
     obs_skellam = [-3, -1, 0, 1, 4, 2.7]
     θ_skellam = [2.3, 1.7]
 
@@ -558,6 +561,132 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         "_skellam_cdf direct (k >= 0)",
         (θ, _obs) -> EpiAwareADTools._skellam_cdf(θ[1], θ[2], 2),
         θ_skellam, (Constant(obs_skellam),)
+    )
+
+    # Derived incomplete-Gamma and incomplete-Beta families, AffineDistribution,
+    # and MixtureModel across all 5 evaluation hooks + `quantile_ad_safe`.
+    obs_pos = [0.2, 0.8, 1.8, 3.5]
+    for (label, ctor, θ₀) in (
+            ("Erlang", θ -> Erlang(3, θ[1]), [1.5]),
+            ("InverseGamma", θ -> InverseGamma(θ[1], θ[2]), [3.5, 2.0]),
+            ("Chi", θ -> Chi(θ[1]), [4.0]),
+            ("Chisq", θ -> Chisq(θ[1]), [4.0]),
+            ("BetaPrime", θ -> BetaPrime(θ[1], θ[2]), [2.0, 3.0]),
+            ("FDist", θ -> FDist(θ[1], θ[2]), [4.0, 6.0]),
+            (
+                "AffineDistribution Gamma",
+                θ -> AffineDistribution(θ[1], θ[2], Gamma(θ[3], θ[4])),
+                [0.5, 1.5, 2.5, 1.2],
+            ),
+            (
+                "MixtureModel Gamma+Beta",
+                θ -> MixtureModel(
+                    [Gamma(θ[1], θ[2]), Beta(θ[3], 2.0)], [θ[4], 1 - θ[4]]
+                ),
+                [2.0, 1.2, 2.5, 0.4],
+            ),
+        )
+        _push!(
+            "cdf_ad_safe $label",
+            (θ, o) -> sum(x -> cdf_ad_safe(ctor(θ), x), o),
+            θ₀, (Constant(obs_pos),)
+        )
+        _push!(
+            "logcdf_ad_safe $label",
+            (θ, o) -> sum(x -> logcdf_ad_safe(ctor(θ), x), o),
+            θ₀, (Constant(obs_pos),)
+        )
+        _push!(
+            "ccdf_ad_safe $label",
+            (θ, o) -> sum(x -> ccdf_ad_safe(ctor(θ), x), o),
+            θ₀, (Constant(obs_pos),)
+        )
+        _push!(
+            "logccdf_ad_safe $label",
+            (θ, o) -> sum(x -> logccdf_ad_safe(ctor(θ), x), o),
+            θ₀, (Constant(obs_pos),)
+        )
+        _push!(
+            "pdf_ad_safe $label",
+            (θ, o) -> sum(x -> pdf_ad_safe(ctor(θ), x), o),
+            θ₀, (Constant(obs_pos),)
+        )
+    end
+
+    # `quantile_ad_safe` across incomplete-Gamma/Beta families, TDist,
+    # AffineDistribution, MixtureModel, and deep left/right tails, differentiated
+    # in both distribution parameters and probability `p`.
+    _push!(
+        "quantile_ad_safe Gamma",
+        (θ, _o) -> quantile_ad_safe(Gamma(θ[1], θ[2]), θ[3]),
+        [2.5, 1.5, 0.4], (Constant(obs),)
+    )
+    _push!(
+        "quantile_ad_safe Gamma left tail",
+        (θ, _o) -> quantile_ad_safe(Gamma(θ[1], θ[2]), 1.0e-12),
+        [2.5, 1.5], (Constant(obs),)
+    )
+    _push!(
+        "quantile_ad_safe Gamma right tail",
+        (θ, _o) -> quantile_ad_safe(Gamma(θ[1], θ[2]), 1.0 - 1.0e-12),
+        [2.5, 1.5], (Constant(obs),)
+    )
+    _push!(
+        "quantile_ad_safe Beta",
+        (θ, _o) -> quantile_ad_safe(Beta(θ[1], θ[2]), θ[3]),
+        [2.0, 3.0, 0.4], (Constant(obs),)
+    )
+    _push!(
+        "quantile_ad_safe Erlang",
+        (θ, _o) -> quantile_ad_safe(Erlang(3, θ[1]), θ[2]),
+        [1.5, 0.4], (Constant(obs),)
+    )
+    _push!(
+        "quantile_ad_safe InverseGamma",
+        (θ, _o) -> quantile_ad_safe(InverseGamma(θ[1], θ[2]), θ[3]),
+        [3.5, 2.0, 0.4], (Constant(obs),)
+    )
+    _push!(
+        "quantile_ad_safe Chi",
+        (θ, _o) -> quantile_ad_safe(Chi(θ[1]), θ[2]),
+        [4.0, 0.4], (Constant(obs),)
+    )
+    _push!(
+        "quantile_ad_safe Chisq",
+        (θ, _o) -> quantile_ad_safe(Chisq(θ[1]), θ[2]),
+        [4.0, 0.4], (Constant(obs),)
+    )
+    _push!(
+        "quantile_ad_safe BetaPrime",
+        (θ, _o) -> quantile_ad_safe(BetaPrime(θ[1], θ[2]), θ[3]),
+        [2.0, 3.0, 0.4], (Constant(obs),)
+    )
+    _push!(
+        "quantile_ad_safe FDist",
+        (θ, _o) -> quantile_ad_safe(FDist(θ[1], θ[2]), θ[3]),
+        [4.0, 6.0, 0.4], (Constant(obs),)
+    )
+    _push!(
+        "quantile_ad_safe TDist",
+        (θ, _o) -> quantile_ad_safe(TDist(θ[1]), θ[2]),
+        [5.0, 0.2], (Constant(obs),)
+    )
+    _push!(
+        "quantile_ad_safe AffineDistribution",
+        (θ, _o) -> quantile_ad_safe(
+            AffineDistribution(θ[1], θ[2], Gamma(θ[3], θ[4])), θ[5]
+        ),
+        [0.5, 1.5, 2.5, 1.2, 0.4], (Constant(obs),)
+    )
+    _push!(
+        "quantile_ad_safe MixtureModel",
+        (θ, _o) -> quantile_ad_safe(
+            MixtureModel(
+                [Gamma(θ[1], θ[2]), Beta(θ[3], 2.0)], [θ[4], 1 - θ[4]]
+            ),
+            θ[5],
+        ),
+        [2.0, 1.2, 2.5, 0.4, 0.55], (Constant(obs),)
     )
 
     return out

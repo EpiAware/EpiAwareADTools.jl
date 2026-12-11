@@ -126,7 +126,7 @@ end
         truncated, logpdf
     using FiniteDifferences: FiniteDifferences, central_fdm
     using ForwardDiff: ForwardDiff
-    using EpiAwareADTools: pdf_ad_safe
+    using EpiAwareADTools: cdf_ad_safe, pdf_ad_safe
 
     fdm = central_fdm(5, 1)
 
