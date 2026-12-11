@@ -54,9 +54,11 @@ module EpiAwareADTools
 # using/import live in this file (kit #105); the extensions import the
 # package's own internals from here.
 using Distributions: Distributions, Gamma, Beta,
-    LogNormal, Weibull, TDist, Skellam, LocationScale, Continuous, Truncated,
-    params, shape, scale, pdf, logpdf, cdf, logcdf, ccdf, logccdf, truncated,
-    censored
+    LogNormal, Weibull, TDist, Skellam, Erlang, InverseGamma, Chi, Chisq,
+    BetaPrime, FDist, LocationScale, Continuous, Truncated,
+    UnivariateMixture, MixtureModel, Categorical, components, probs, params,
+    partype, shape, scale, pdf, logpdf, cdf, logcdf, ccdf, logccdf, quantile,
+    truncated, censored
 
 using SpecialFunctions: gamma_inc, loggamma, digamma, beta_inc, logbeta
 
@@ -73,7 +75,8 @@ include("docstrings.jl")
 # differentiation opt-out are the sanctioned public surface downstream
 # packages build on.
 export primal, primal_distribution
-export cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe, pdf_ad_safe
+export cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe, pdf_ad_safe,
+    quantile_ad_safe
 export nondifferentiable
 export logsumexp_stream
 export fixed_draw, ad_eltype

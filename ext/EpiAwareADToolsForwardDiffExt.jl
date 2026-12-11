@@ -6,7 +6,8 @@ using EpiAwareADTools: _gamma_cdf_value_and_partials,
     _gamma_logccdf_value_and_partials,
     _beta_cdf_value_and_partials, _skellam_cdf_value_and_partials,
     logcdf_ad_safe, logccdf_ad_safe
-using Distributions: Distributions, Gamma, Beta, TDist
+using Distributions: Distributions, Gamma, Beta, TDist, Erlang, InverseGamma,
+    Chi, Chisq, BetaPrime, FDist
 using ForwardDiff: ForwardDiff, Dual, value, partials
 
 # Strip a ForwardDiff `Dual` to its primal value. Recurses through nested
@@ -202,5 +203,20 @@ Distributions.logcdf(d::TDist{<:Dual}, x::Dual) = logcdf_ad_safe(d, x)
 Distributions.logccdf(d::TDist{<:Dual}, x::Real) = logccdf_ad_safe(d, x)
 Distributions.logccdf(d::TDist, x::Dual) = logccdf_ad_safe(d, x)
 Distributions.logccdf(d::TDist{<:Dual}, x::Dual) = logccdf_ad_safe(d, x)
+
+# Derived incomplete-Gamma and incomplete-Beta families: `truncated(d, l, u)`
+# normalises eagerly at construction via `logcdf`/`logccdf`, so routing
+# `Dual` arguments through the AD-safe hooks enables ForwardDiff through
+# truncated `Erlang`, `InverseGamma`, `Chi`, `Chisq`, `BetaPrime`, and `FDist`.
+for D in (Erlang, InverseGamma, Chi, Chisq, BetaPrime, FDist)
+    @eval begin
+        Distributions.logcdf(d::$D{<:Dual}, x::Real) = logcdf_ad_safe(d, x)
+        Distributions.logcdf(d::$D, x::Dual) = logcdf_ad_safe(d, x)
+        Distributions.logcdf(d::$D{<:Dual}, x::Dual) = logcdf_ad_safe(d, x)
+        Distributions.logccdf(d::$D{<:Dual}, x::Real) = logccdf_ad_safe(d, x)
+        Distributions.logccdf(d::$D, x::Dual) = logccdf_ad_safe(d, x)
+        Distributions.logccdf(d::$D{<:Dual}, x::Dual) = logccdf_ad_safe(d, x)
+    end
+end
 
 end

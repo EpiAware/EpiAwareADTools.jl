@@ -457,9 +457,17 @@ end
         @test isapprox(
             quantile_ad_safe(d, 1.0e-12), quantile(d, 1.0e-12); rtol = 1.0e-9
         )
+        # Note: `Distributions.cquantile(MixtureModel, 1e-12)` bisects `cdf`,
+        # which loses ~8 digits near `1 - 1e-12`, whereas `quantile_ad_safe`
+        # refines in `logccdf` space; assert the exact tail residual alongside
+        # the looser comparison to `cquantile`.
+        q_hi = quantile_ad_safe(d, 1.0 - 1.0e-12)
         @test isapprox(
-            quantile_ad_safe(d, 1.0 - 1.0e-12), cquantile(d, 1.0 - (1.0 - 1.0e-12));
-            rtol = 1.0e-9
+            logccdf_ad_safe(d, q_hi), log1p(-(1.0 - 1.0e-12)); atol = 1.0e-11
+        )
+        @test isapprox(
+            q_hi, cquantile(d, 1.0 - (1.0 - 1.0e-12));
+            rtol = d isa MixtureModel ? 1.0e-6 : 1.0e-9
         )
     end
 
