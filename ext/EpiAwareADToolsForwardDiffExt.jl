@@ -12,41 +12,39 @@ using ForwardDiff: ForwardDiff, Dual, value, partials
 # `Dual`s so a higher-order tag chain still reduces to the scalar value.
 primal(x::Dual) = primal(value(x))
 
-# Forward-mode AD via explicit `Dual` methods on `_gamma_cdf`. ForwardDiff
-# dispatches on `Dual` argument types (not via ChainRules), so the reverse-mode
-# rule in `EpiAwareADToolsChainRulesCoreExt` never fires for forward-mode. Each
-# Dual/Real combination of the three arguments needs its own method
-# declaration; the shared `_dual_impl` helper extracts values, then defers to
-# `_gamma_cdf_value_and_partials` (in `src/gamma_ad.jl`) for the primal and
-# analytical partials — the same helper the ChainRules and Enzyme extensions
-# use, so the formulas are not duplicated here.
+# Forward-mode AD via explicit `Dual` methods on `_gamma_cdf`, `_gamma_logccdf`,
+# and `_beta_cdf`. ForwardDiff dispatches on `Dual` argument types (not via
+# ChainRules), so the reverse-mode rule in `EpiAwareADToolsChainRulesCoreExt`
+# never fires for forward-mode. Each Dual/Real combination of the three
+# arguments needs its own method declaration; the shared `_dual_eval` helper
+# peels only the outermost `Dual` tag selected by `ForwardDiff`'s tag-precedence
+# order (`promote_type`), then defers to the matching `_value_and_partials`
+# helper (in `src/gamma_ad.jl` / `src/beta_ad.jl`) for the primal and analytical
+# partials — the same helper the ChainRules and Enzyme extensions use, so the
+# formulas are not duplicated here.
 
-_val(x) = x isa Dual ? value(x) : x
-# The tag `T` and partial-width `N` of the first `Dual` among the args; every
-# `_gamma_cdf` Dual entry has at least one, so this never falls through.
-_dual_tag(x::Dual{T}, rest...) where {T} = T
-_dual_tag(::Real, rest...) = _dual_tag(rest...)
-_dual_width(x::Dual{T, V, N}, rest...) where {T, V, N} = N
-_dual_width(::Real, rest...) = _dual_width(rest...)
-function _par(x, ::Val{N}) where {N}
-    return x isa Dual ? partials(x) :
-        ForwardDiff.Partials(ntuple(_ -> zero(_val(x)), N))
+_outer_tag_width(::Type{Dual{T, V, N}}) where {T, V, N} = (T, Val(N))
+_val(::Type{T}, x::Dual{T}) where {T} = value(x)
+_val(::Type, x::Real) = x
+_par(::Type{T}, x::Dual{T}, ::Val{N}) where {T, N} = partials(x)
+function _par(::Type, x::Real, ::Val{N}) where {N}
+    return ForwardDiff.Partials(ntuple(_ -> zero(x), Val(N)))
 end
 
-function _dual_impl(k, θ, x)
-    T = _dual_tag(k, θ, x)
-    N = _dual_width(k, θ, x)
-    kv = _val(k)
-    θv = _val(θ)
-    xv = _val(x)
-    Ω, dk, dθ, dx = _gamma_cdf_value_and_partials(kv, θv, xv)
-    new_partials = dk * _par(k, Val(N)) + dθ * _par(θ, Val(N)) +
-        dx * _par(x, Val(N))
+function _dual_eval(vp::F, a, b, c) where {F}
+    D = promote_type(typeof(a), typeof(b), typeof(c))
+    T, valN = _outer_tag_width(D)
+    av = _val(T, a)
+    bv = _val(T, b)
+    cv = _val(T, c)
+    Ω, da, db, dc = vp(av, bv, cv)
+    new_partials = da * _par(T, a, valN) + db * _par(T, b, valN) +
+        dc * _par(T, c, valN)
     return Dual{T}(Ω, new_partials)
 end
 
 # Cover every combination of (k, θ, x) where at least one argument is a `Dual`,
-# routing all of them to `_dual_impl`. `Dual <: Real`, so the slots typed
+# routing all of them to `_dual_eval`. `Dual <: Real`, so the slots typed
 # `::Real` already accept a `Dual`; the seven methods below therefore overlap,
 # and (as with any ForwardDiff multi-argument overload set) the overlaps need
 # explicit resolvers — the three double-`Dual` methods resolve the pairwise
@@ -56,106 +54,80 @@ end
 # The `Dual` slots are deliberately unparametrised: a shared `{T, V, N}`
 # parametrisation across slots pins the tags equal, so the resolvers do not
 # dominate the mixed-tag intersections and `detect_ambiguities` flags every
-# partial pair. `_dual_impl` reads the tag/width from the first `Dual` at run
-# time. Two edge cases remain unsupported (they error inside the helper, not
-# via ambiguous dispatch): nested `Dual`s, and mixed tags across arguments
-# (their partials would be combined under a single tag, which ForwardDiff never
-# asks for in a single differentiation pass).
+# partial pair. `_dual_eval` selects the outermost tag and partial width via
+# `promote_type` (respecting ForwardDiff's tag-precedence order) and peels only
+# that outer tag, so nested `Dual`s (e.g. `ForwardDiff.hessian`) and mixed tags
+# across arguments (e.g. nested `ForwardDiff.derivative`) both differentiate
+# without tag confusion.
 function _gamma_cdf(k::Dual, θ::Dual, x::Dual)
-    return _dual_impl(k, θ, x)
+    return _dual_eval(_gamma_cdf_value_and_partials, k, θ, x)
 end
 function _gamma_cdf(k::Dual, θ::Dual, x::Real)
-    return _dual_impl(k, θ, x)
+    return _dual_eval(_gamma_cdf_value_and_partials, k, θ, x)
 end
 function _gamma_cdf(k::Dual, θ::Real, x::Dual)
-    return _dual_impl(k, θ, x)
+    return _dual_eval(_gamma_cdf_value_and_partials, k, θ, x)
 end
 function _gamma_cdf(k::Real, θ::Dual, x::Dual)
-    return _dual_impl(k, θ, x)
+    return _dual_eval(_gamma_cdf_value_and_partials, k, θ, x)
 end
 function _gamma_cdf(k::Dual, θ::Real, x::Real)
-    return _dual_impl(k, θ, x)
+    return _dual_eval(_gamma_cdf_value_and_partials, k, θ, x)
 end
 function _gamma_cdf(k::Real, θ::Dual, x::Real)
-    return _dual_impl(k, θ, x)
+    return _dual_eval(_gamma_cdf_value_and_partials, k, θ, x)
 end
 function _gamma_cdf(k::Real, θ::Real, x::Dual)
-    return _dual_impl(k, θ, x)
+    return _dual_eval(_gamma_cdf_value_and_partials, k, θ, x)
 end
 
-# Same seven-method coverage for `_gamma_logccdf(k, θ, x) = log(Q(k, x/θ))`
-# (EpiAwareADTools#47), deferring to `_gamma_logccdf_value_and_partials`
-# instead of `_gamma_cdf_value_and_partials`.
-function _logccdf_dual_impl(k, θ, x)
-    T = _dual_tag(k, θ, x)
-    N = _dual_width(k, θ, x)
-    kv = _val(k)
-    θv = _val(θ)
-    xv = _val(x)
-    Ω, dk, dθ, dx = _gamma_logccdf_value_and_partials(kv, θv, xv)
-    new_partials = dk * _par(k, Val(N)) + dθ * _par(θ, Val(N)) +
-        dx * _par(x, Val(N))
-    return Dual{T}(Ω, new_partials)
-end
-
+# Same seven-method coverage for `_gamma_logccdf(k, θ, x) = log(Q(k, x/θ))`,
+# deferring to `_gamma_logccdf_value_and_partials` instead of
+# `_gamma_cdf_value_and_partials`.
 function _gamma_logccdf(k::Dual, θ::Dual, x::Dual)
-    return _logccdf_dual_impl(k, θ, x)
+    return _dual_eval(_gamma_logccdf_value_and_partials, k, θ, x)
 end
 function _gamma_logccdf(k::Dual, θ::Dual, x::Real)
-    return _logccdf_dual_impl(k, θ, x)
+    return _dual_eval(_gamma_logccdf_value_and_partials, k, θ, x)
 end
 function _gamma_logccdf(k::Dual, θ::Real, x::Dual)
-    return _logccdf_dual_impl(k, θ, x)
+    return _dual_eval(_gamma_logccdf_value_and_partials, k, θ, x)
 end
 function _gamma_logccdf(k::Real, θ::Dual, x::Dual)
-    return _logccdf_dual_impl(k, θ, x)
+    return _dual_eval(_gamma_logccdf_value_and_partials, k, θ, x)
 end
 function _gamma_logccdf(k::Dual, θ::Real, x::Real)
-    return _logccdf_dual_impl(k, θ, x)
+    return _dual_eval(_gamma_logccdf_value_and_partials, k, θ, x)
 end
 function _gamma_logccdf(k::Real, θ::Dual, x::Real)
-    return _logccdf_dual_impl(k, θ, x)
+    return _dual_eval(_gamma_logccdf_value_and_partials, k, θ, x)
 end
 function _gamma_logccdf(k::Real, θ::Real, x::Dual)
-    return _logccdf_dual_impl(k, θ, x)
+    return _dual_eval(_gamma_logccdf_value_and_partials, k, θ, x)
 end
 
 # Same seven-method coverage for `_beta_cdf(α, β, x) = I_x(α, β)`, deferring
-# to `_beta_cdf_value_and_partials` (in `src/beta_ad.jl`) instead of
-# `_gamma_cdf_value_and_partials` — a separate `_impl` helper since the two
-# share no state, only the dispatch pattern above.
-function _beta_dual_impl(α, β, x)
-    T = _dual_tag(α, β, x)
-    N = _dual_width(α, β, x)
-    αv = _val(α)
-    βv = _val(β)
-    xv = _val(x)
-    Ω, dα, dβ, dx = _beta_cdf_value_and_partials(αv, βv, xv)
-    new_partials = dα * _par(α, Val(N)) + dβ * _par(β, Val(N)) +
-        dx * _par(x, Val(N))
-    return Dual{T}(Ω, new_partials)
-end
-
+# to `_beta_cdf_value_and_partials` (in `src/beta_ad.jl`).
 function _beta_cdf(α::Dual, β::Dual, x::Dual)
-    return _beta_dual_impl(α, β, x)
+    return _dual_eval(_beta_cdf_value_and_partials, α, β, x)
 end
 function _beta_cdf(α::Dual, β::Dual, x::Real)
-    return _beta_dual_impl(α, β, x)
+    return _dual_eval(_beta_cdf_value_and_partials, α, β, x)
 end
 function _beta_cdf(α::Dual, β::Real, x::Dual)
-    return _beta_dual_impl(α, β, x)
+    return _dual_eval(_beta_cdf_value_and_partials, α, β, x)
 end
 function _beta_cdf(α::Real, β::Dual, x::Dual)
-    return _beta_dual_impl(α, β, x)
+    return _dual_eval(_beta_cdf_value_and_partials, α, β, x)
 end
 function _beta_cdf(α::Dual, β::Real, x::Real)
-    return _beta_dual_impl(α, β, x)
+    return _dual_eval(_beta_cdf_value_and_partials, α, β, x)
 end
 function _beta_cdf(α::Real, β::Dual, x::Real)
-    return _beta_dual_impl(α, β, x)
+    return _dual_eval(_beta_cdf_value_and_partials, α, β, x)
 end
 function _beta_cdf(α::Real, β::Real, x::Dual)
-    return _beta_dual_impl(α, β, x)
+    return _dual_eval(_beta_cdf_value_and_partials, α, β, x)
 end
 
 # AD-safe `logcdf`/`logccdf` for a Gamma differentiated through its shape/scale
