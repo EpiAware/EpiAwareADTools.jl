@@ -33,7 +33,7 @@ Distributions = "0.25.92"
 DocStringExtensions = "0.9, 0.10"
 Enzyme = "0.13"
 ForwardDiff = "0.10, 1"
-LinearAlgebra = "1.12"
+LinearAlgebra = "1"
 # Floored at 0.5.58: the first release carrying Mooncake's own `xlogy` and
 # `xlog1py` primitives (chalk-lab/Mooncake.jl#1325). Below that floor Mooncake
 # derives those rules from the primal's `iszero(x)` branch and returns
