@@ -25,8 +25,11 @@ throwing on the `Int` conversion; the series' own `z <= 0` guard and the
 underflow of `term` handle the degenerate arguments themselves.
 """
 function _grad_p_a_maxiter(a::Real, z::Real, rtol::Real)
-    peak = max(z - a, zero(z - a))
-    decay = sqrt(2 * z * max(-log(rtol), one(rtol)))
+    ap = primal(a)
+    zp = primal(z)
+    rp = primal(rtol)
+    peak = max(zp - ap, zero(zp - ap))
+    decay = sqrt(2 * zp * max(-log(rp), one(rp)))
     n = peak + 3 * decay / 2 + 50
     isfinite(n) || return 10_000
     n <= 10_000 && return 10_000
@@ -168,7 +171,7 @@ function _gamma_cdf_value_and_partials(k::Real, θ::Real, x::Real)
         return (z, z, z, z)
     end
     z = x / θ
-    Ω = first(gamma_inc(promote(k, z)...))
+    Ω = _gamma_cdf(k, θ, x)
     f = pdf(Gamma(k, θ), x)
     dk = _grad_p_a_series(k, z)
     dθ = -(x / θ) * f
@@ -231,6 +234,25 @@ function _gamma_logccdf(k::Real, θ::Real, x::Real)
     return first(_gamma_logQ(kp, zp))
 end
 
+# Evaluate `(log(Q), Q)` via `_gamma_logQ` on plain floats (reading `Q`
+# straight from `gamma_inc` to avoid `exp(log(Q))` rounding) and via the
+# AD-differentiable `_gamma_logccdf` when any argument carries an AD wrapper
+# such as an inner `ForwardDiff.Dual` during higher-order differentiation.
+function _gamma_logQ_pair(k::Real, θ::Real, x::Real)
+    return _gamma_logQ_pair(
+        float(promote_type(typeof(k), typeof(θ), typeof(x))), k, θ, x
+    )
+end
+function _gamma_logQ_pair(
+        ::Type{T}, k::Real, θ::Real, x::Real
+    ) where {T <: AbstractFloat}
+    return _gamma_logQ(T(k), T(x) / T(θ))
+end
+function _gamma_logQ_pair(::Type{<:Real}, k::Real, θ::Real, x::Real)
+    Ω = _gamma_logccdf(k, θ, x)
+    return Ω, exp(Ω)
+end
+
 @doc """
 Primal value and analytical partials `(Ω, dk, dθ, dx)` for
 [`_gamma_logccdf`](@ref).
@@ -266,7 +288,7 @@ function _gamma_logccdf_value_and_partials(k::Real, θ::Real, x::Real)
         return (z, z, z, z)
     end
     z = x / θ
-    Ω, Q = _gamma_logQ(promote(k, z)...)
+    Ω, Q = _gamma_logQ_pair(k, θ, x)
     r = exp(logpdf(Gamma(k, θ), x) - Ω)
     dx = -r
     dθ = (x / θ) * r
