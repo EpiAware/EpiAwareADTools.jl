@@ -11,13 +11,17 @@ and [`primal_distribution`](@ref) reduce an AD-wrapped scalar or distribution to
 its underlying primal, keeping a non-differentiable hyperparameter (an
 integration window, a clamp location) off the AD path. The AD-safe evaluation
 hooks [`cdf_ad_safe`](@ref), [`logcdf_ad_safe`](@ref), [`ccdf_ad_safe`](@ref),
-[`logccdf_ad_safe`](@ref), and [`pdf_ad_safe`](@ref) are extension points a
-wrapper package overloads for its own component types; their `Gamma` methods
-route through an analytic gamma-CDF derivative that stands in for the
-differentiability `SpecialFunctions.gamma_inc` leaves unimplemented, and their
-`Beta` methods do the same for `SpecialFunctions.beta_inc`'s missing
-shape-parameter derivatives. Their `TDist` methods, and those for a t's
-location-scale wrapper, compose over that same beta machinery.
+[`logccdf_ad_safe`](@ref), [`pdf_ad_safe`](@ref), and [`quantile_ad_safe`](@ref)
+are extension points a wrapper package overloads for its own component types;
+their `Gamma` methods route through an analytic gamma-CDF derivative that stands
+in for the differentiability `SpecialFunctions.gamma_inc` leaves unimplemented,
+and their `Beta` methods do the same for `SpecialFunctions.beta_inc`'s missing
+shape-parameter derivatives. Derived incomplete-Gamma and incomplete-Beta
+families (`Erlang`, `InverseGamma`, `Chi`, `Chisq`, `BetaPrime`, `FDist`),
+`TDist`, `Distributions.AffineDistribution`, and `UnivariateMixture` compose
+over that same machinery, with [`quantile_ad_safe`](@ref) recovering exact
+first- and second-order AD derivatives via two log/CDF Newton implicit-function
+steps from a `nondifferentiable` primal quantile.
 [`nondifferentiable`](@ref) generalises
 `primal`'s own discipline to an arbitrary user-supplied function: a
 deliberate, user-facing opt-out from differentiation, never a hidden default.
@@ -54,9 +58,11 @@ module EpiAwareADTools
 # using/import live in this file (kit #105); the extensions import the
 # package's own internals from here.
 using Distributions: Distributions, Gamma, Beta,
-    LogNormal, Weibull, TDist, Skellam, LocationScale, Continuous, Truncated,
-    params, shape, scale, pdf, logpdf, cdf, logcdf, ccdf, logccdf, truncated,
-    censored
+    LogNormal, Weibull, TDist, Skellam, Erlang, InverseGamma, Chi, Chisq,
+    BetaPrime, FDist, LocationScale, Continuous, Truncated,
+    UnivariateMixture, MixtureModel, Categorical, components, probs, params,
+    partype, shape, scale, pdf, logpdf, cdf, logcdf, ccdf, logccdf, quantile,
+    truncated, censored
 
 using SpecialFunctions: gamma_inc, loggamma, digamma, beta_inc, logbeta
 
@@ -73,7 +79,8 @@ include("docstrings.jl")
 # differentiation opt-out are the sanctioned public surface downstream
 # packages build on.
 export primal, primal_distribution
-export cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe, pdf_ad_safe
+export cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe, pdf_ad_safe,
+    quantile_ad_safe
 export nondifferentiable
 export logsumexp_stream
 export fixed_draw, ad_eltype

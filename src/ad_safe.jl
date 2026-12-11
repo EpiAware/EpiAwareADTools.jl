@@ -20,26 +20,77 @@
 # once a Gamma CDF differentiable in its parameters ships upstream and wrapper
 # packages can call `cdf`/`logcdf` directly.
 #
-# The `TDist` methods (and those for `TLocationScale`, a t given a location
-# and scale) are the same story one composition further out: a Student-t CDF
-# is a regularised incomplete beta, so `Distributions.logcdf(::TDist)` reaches
-# `beta_inc` through `StatsFuns.tdistlogcdf` and breaks the same way. They
-# route through `_t_cdf` and its companions, which compose over `_beta_cdf`
-# (EpiAwareADTools#80). `tdistlogcdf` is typed `(ν::T, x::T)`, so it promotes
-# an untouched degrees of freedom to the AD type: the break lands even when
-# only the location and scale are differentiated.
+# The `TDist` methods (and those for `AffineDistribution` wrapping a t) are the
+# same story one composition further out: a Student-t CDF is a regularised
+# incomplete beta, so `Distributions.logcdf(::TDist)` reaches `beta_inc`
+# through `StatsFuns.tdistlogcdf` and breaks the same way. They route through
+# `_t_cdf` and its companions, which compose over `_beta_cdf`. Derived
+# incomplete-Gamma (`Erlang`, `InverseGamma`, `Chi`, `Chisq`) and
+# incomplete-Beta (`BetaPrime`, `FDist`) families compose over those same
+# `Gamma` and `Beta` hooks.
 #
-# The `LogNormal`/`Weibull` methods are a narrower case: their stock
-# evaluators are already differentiable in shape/scale everywhere *inside*
-# the support, so no analytic replacement is needed. Below the support
-# (`u <= 0`), though, both route the fixed `-Inf`/`0` boundary value through
-# an expression that still carries the Dual parameters -- `log(max(u, 0))`
-# for `LogNormal` (Distributions.jl `lognormal.jl`), `log1mexp(-zval)` with
-# `zval = (max(u, 0)/θ)^α = 0` for `Weibull` (`weibull.jl`) -- and both
-# produce `0 * (-Inf)` or `0/0` in the chain rule, so a finite primal comes
-# back with a `NaN` gradient (ConvolvedDistributions.jl#194). The guards
-# below short-circuit to the true (parameter-independent) boundary constant
-# instead.
+# The `LogNormal`/`Weibull`/boundary methods guard support endpoints (`u <= 0`)
+# where the underlying formula evaluates `log(max(u, 0))` or `0 * (-Inf)`,
+# returning typed boundary constants (`_boundary_type(dist, u)`) so AD
+# return types remain uniform across branches.
+
+@inline _boundary_type(dist, u::Real) = promote_type(partype(dist), typeof(float(u)))
+
+@inline _as_gamma(d::Erlang) = Gamma(oftype(float(d.θ), d.α), d.θ; check_args = false)
+@inline _as_gamma(d::Chisq) = Gamma(d.ν / 2, oftype(float(d.ν), 2); check_args = false)
+
+@inline _as_chisq(d::Chi) = Chisq(d.ν; check_args = false)
+
+@inline _betaprime_z(u::Real) = u / (1 + u)
+@inline _betaprime_1mz(u::Real) = inv(1 + u)
+@inline _fdist_z(d::FDist, u::Real) = (d.ν1 * u) / (d.ν1 * u + d.ν2)
+@inline _fdist_1mz(d::FDist, u::Real) = d.ν2 / (d.ν1 * u + d.ν2)
+
+@inline function _logaddexp(a::Real, b::Real)
+    T = float(promote_type(typeof(a), typeof(b)))
+    ap, bp = primal(a), primal(b)
+    (ap == -Inf && bp == -Inf) && return oftype(one(T), -Inf)
+    return ap >= bp ? a + log1p(exp(b - a)) : b + log1p(exp(a - b))
+end
+
+@inline function _logsubexp(a::Real, b::Real)
+    T = float(promote_type(typeof(a), typeof(b)))
+    ap, bp = primal(a), primal(b)
+    ap == -Inf && return oftype(one(T), -Inf)
+    bp == -Inf && return convert(T, a)
+    ap <= bp && return oftype(one(T), -Inf)
+    return a + log1p(-exp(b - a))
+end
+
+function _mixture_logsumexp(fn::F, dist::UnivariateMixture, x::Real) where {F}
+    ps = probs(dist)
+    cs = components(dist)
+    seed = zero(promote_type(float(eltype(ps)), typeof(float(x))))
+    has_term = false
+    max_t = seed
+    for i in eachindex(ps, cs)
+        pi = ps[i]
+        iszero(pi) && continue
+        t = log(pi) + fn(cs[i], x) + zero(seed)
+        if !has_term || primal(t) > primal(max_t)
+            max_t = t
+            has_term = true
+        end
+    end
+    has_term || return oftype(one(seed), -Inf)
+    primal(max_t) == -Inf && return oftype(one(max_t), -Inf)
+    primal(max_t) == Inf && return max_t
+    s = zero(max_t)
+    for i in eachindex(ps, cs)
+        pi = ps[i]
+        iszero(pi) && continue
+        t = log(pi) + fn(cs[i], x) + zero(seed)
+        if primal(t) != -Inf
+            s += exp(t - max_t)
+        end
+    end
+    return max_t + log(s)
+end
 
 @doc """
 AD-safe `logcdf(dist, u)` for use inside differentiable integrands.
@@ -70,33 +121,89 @@ julia> round(logcdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
 logcdf_ad_safe(dist, u::Real) = logcdf(dist, u)
 
 function logcdf_ad_safe(dist::Gamma, u::Real)
-    u <= 0 && return oftype(float(u), -Inf)
-    return log(_gamma_cdf(shape(dist), scale(dist), u))
+    T = _boundary_type(dist, u)
+    u <= 0 && return oftype(one(T), -Inf)
+    return convert(T, log(_gamma_cdf(shape(dist), scale(dist), u)))
 end
 
 function logcdf_ad_safe(dist::Beta, u::Real)
-    u <= 0 && return oftype(float(u), -Inf)
-    return log(_beta_cdf(dist.α, dist.β, u))
+    T = _boundary_type(dist, u)
+    u <= 0 && return oftype(one(T), -Inf)
+    u >= 1 && return zero(T)
+    return convert(T, log(_beta_cdf(dist.α, dist.β, u)))
+end
+
+function logcdf_ad_safe(dist::Erlang, u::Real)
+    T = _boundary_type(dist, u)
+    dist.α == 0 && return u < 0 ? oftype(one(T), -Inf) : zero(T)
+    return logcdf_ad_safe(_as_gamma(dist), u)
+end
+
+function logcdf_ad_safe(dist::InverseGamma, u::Real)
+    T = _boundary_type(dist, u)
+    u <= 0 && return oftype(one(T), -Inf)
+    return logccdf_ad_safe(dist.invd, inv(u))
+end
+
+logcdf_ad_safe(dist::Chisq, u::Real) = logcdf_ad_safe(_as_gamma(dist), u)
+
+function logcdf_ad_safe(dist::Chi, u::Real)
+    T = _boundary_type(dist, u)
+    u <= 0 && return oftype(one(T), -Inf)
+    return logcdf_ad_safe(_as_chisq(dist), u^2)
+end
+
+function logcdf_ad_safe(dist::BetaPrime, u::Real)
+    T = _boundary_type(dist, u)
+    u <= 0 && return oftype(one(T), -Inf)
+    isinf(u) && return zero(T)
+    return logcdf_ad_safe(
+        Beta(dist.α, dist.β; check_args = false), _betaprime_z(u)
+    )
+end
+
+function logcdf_ad_safe(dist::FDist, u::Real)
+    T = _boundary_type(dist, u)
+    u <= 0 && return oftype(one(T), -Inf)
+    isinf(u) && return zero(T)
+    return logcdf_ad_safe(
+        Beta(dist.ν1 / 2, dist.ν2 / 2; check_args = false), _fdist_z(dist, u)
+    )
 end
 
 function logcdf_ad_safe(dist::TDist, u::Real)
     return _t_logcdf(dist.ν, u)
 end
 
-function logcdf_ad_safe(dist::TLocationScale, u::Real)
-    z = _t_standardise(dist, u)
-    primal(dist.σ) > 0 && return _t_logcdf(dist.ρ.ν, z)
-    return _t_logccdf(dist.ρ.ν, z)
+function logcdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, u::Real)
+    z = (u - dist.μ) / dist.σ
+    primal(dist.σ) > 0 && return logcdf_ad_safe(dist.ρ, z)
+    return logccdf_ad_safe(dist.ρ, z)
+end
+
+function logcdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
+    T = float(_boundary_type(dist, u))
+    zp = primal((u - dist.μ) / dist.σ)
+    primal(dist.σ) > 0 && return convert(T, logcdf_ad_safe(dist.ρ, zp))
+    return convert(
+        T, _logaddexp(logccdf_ad_safe(dist.ρ, zp), _logpdf_ad_safe(dist.ρ, zp))
+    )
+end
+
+function logcdf_ad_safe(dist::UnivariateMixture, u::Real)
+    return _mixture_logsumexp(logcdf_ad_safe, dist, u)
 end
 
 function logcdf_ad_safe(dist::LogNormal, u::Real)
-    u <= 0 && return oftype(float(u), -Inf)
-    return logcdf(dist, u)
+    T = _boundary_type(dist, u)
+    u <= 0 && return oftype(one(T), -Inf)
+    return convert(T, logcdf(dist, u))
 end
 
 function logcdf_ad_safe(dist::Weibull, u::Real)
-    u <= 0 && return oftype(float(u), -Inf)
-    return logcdf(dist, u)
+    T = _boundary_type(dist, u)
+    u <= 0 && return oftype(one(T), -Inf)
+    return convert(T, logcdf(dist, u))
 end
 
 function logcdf_ad_safe(dist::Skellam, u::Real)
@@ -134,26 +241,96 @@ julia> round(cdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
 cdf_ad_safe(dist, u::Real) = cdf(dist, u)
 
 function cdf_ad_safe(dist::Gamma, u::Real)
-    return _gamma_cdf(shape(dist), scale(dist), u)
+    T = _boundary_type(dist, u)
+    u <= 0 && return zero(T)
+    return convert(T, _gamma_cdf(shape(dist), scale(dist), u))
 end
 
 function cdf_ad_safe(dist::Beta, u::Real)
-    return _beta_cdf(dist.α, dist.β, u)
+    T = _boundary_type(dist, u)
+    u <= 0 && return zero(T)
+    u >= 1 && return one(T)
+    return convert(T, _beta_cdf(dist.α, dist.β, u))
+end
+
+function cdf_ad_safe(dist::Erlang, u::Real)
+    T = _boundary_type(dist, u)
+    dist.α == 0 && return u < 0 ? zero(T) : one(T)
+    return cdf_ad_safe(_as_gamma(dist), u)
+end
+
+function cdf_ad_safe(dist::InverseGamma, u::Real)
+    T = _boundary_type(dist, u)
+    u <= 0 && return zero(T)
+    return ccdf_ad_safe(dist.invd, inv(u))
+end
+
+cdf_ad_safe(dist::Chisq, u::Real) = cdf_ad_safe(_as_gamma(dist), u)
+
+function cdf_ad_safe(dist::Chi, u::Real)
+    T = _boundary_type(dist, u)
+    u <= 0 && return zero(T)
+    return cdf_ad_safe(_as_chisq(dist), u^2)
+end
+
+function cdf_ad_safe(dist::BetaPrime, u::Real)
+    T = _boundary_type(dist, u)
+    u <= 0 && return zero(T)
+    isinf(u) && return one(T)
+    return cdf_ad_safe(
+        Beta(dist.α, dist.β; check_args = false), _betaprime_z(u)
+    )
+end
+
+function cdf_ad_safe(dist::FDist, u::Real)
+    T = _boundary_type(dist, u)
+    u <= 0 && return zero(T)
+    isinf(u) && return one(T)
+    return cdf_ad_safe(
+        Beta(dist.ν1 / 2, dist.ν2 / 2; check_args = false), _fdist_z(dist, u)
+    )
 end
 
 function cdf_ad_safe(dist::TDist, u::Real)
     return _t_cdf(dist.ν, u)
 end
 
-function cdf_ad_safe(dist::TLocationScale, u::Real)
-    z = _t_standardise(dist, u)
-    primal(dist.σ) > 0 && return _t_cdf(dist.ρ.ν, z)
-    return _t_ccdf(dist.ρ.ν, z)
+function cdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, u::Real)
+    z = (u - dist.μ) / dist.σ
+    primal(dist.σ) > 0 && return cdf_ad_safe(dist.ρ, z)
+    return ccdf_ad_safe(dist.ρ, z)
+end
+
+function cdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
+    T = float(_boundary_type(dist, u))
+    zp = primal((u - dist.μ) / dist.σ)
+    primal(dist.σ) > 0 && return convert(T, cdf_ad_safe(dist.ρ, zp))
+    return convert(T, ccdf_ad_safe(dist.ρ, zp) + pdf_ad_safe(dist.ρ, zp))
+end
+
+function _mixture_sum(fn::F, dist::UnivariateMixture, x::Real) where {F}
+    ps = probs(dist)
+    cs = components(dist)
+    acc = zero(promote_type(float(eltype(ps)), typeof(float(x))))
+    has_term = false
+    for i in eachindex(ps, cs)
+        pi = ps[i]
+        iszero(pi) && continue
+        term = pi * fn(cs[i], x)
+        acc = has_term ? acc + term : term + zero(acc)
+        has_term = true
+    end
+    return acc
+end
+
+function cdf_ad_safe(dist::UnivariateMixture, u::Real)
+    return _mixture_sum(cdf_ad_safe, dist, u)
 end
 
 function cdf_ad_safe(dist::LogNormal, u::Real)
-    u <= 0 && return zero(float(u))
-    return cdf(dist, u)
+    T = _boundary_type(dist, u)
+    u <= 0 && return zero(T)
+    return convert(T, cdf(dist, u))
 end
 
 function cdf_ad_safe(dist::Skellam, u::Real)
@@ -194,28 +371,85 @@ julia> round(logccdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
 logccdf_ad_safe(dist, u::Real) = logccdf(dist, u)
 
 function logccdf_ad_safe(dist::Gamma, u::Real)
-    u <= 0 && return zero(float(u))
-    return _gamma_logccdf(shape(dist), scale(dist), u)
+    T = _boundary_type(dist, u)
+    u <= 0 && return zero(T)
+    return convert(T, _gamma_logccdf(shape(dist), scale(dist), u))
 end
 
 function logccdf_ad_safe(dist::Beta, u::Real)
-    u <= 0 && return zero(float(u))
-    return log1p(-_beta_cdf(dist.α, dist.β, u))
+    T = _boundary_type(dist, u)
+    u <= 0 && return zero(T)
+    u >= 1 && return oftype(one(T), -Inf)
+    primal(u) > 0.5 && return convert(T, log(_beta_cdf(dist.β, dist.α, 1 - u)))
+    return convert(T, log1p(-_beta_cdf(dist.α, dist.β, u)))
+end
+
+function logccdf_ad_safe(dist::Erlang, u::Real)
+    T = _boundary_type(dist, u)
+    dist.α == 0 && return u < 0 ? zero(T) : oftype(one(T), -Inf)
+    return logccdf_ad_safe(_as_gamma(dist), u)
+end
+
+function logccdf_ad_safe(dist::InverseGamma, u::Real)
+    T = _boundary_type(dist, u)
+    u <= 0 && return zero(T)
+    return logcdf_ad_safe(dist.invd, inv(u))
+end
+
+logccdf_ad_safe(dist::Chisq, u::Real) = logccdf_ad_safe(_as_gamma(dist), u)
+
+function logccdf_ad_safe(dist::Chi, u::Real)
+    T = _boundary_type(dist, u)
+    u <= 0 && return zero(T)
+    return logccdf_ad_safe(_as_chisq(dist), u^2)
+end
+
+function logccdf_ad_safe(dist::BetaPrime, u::Real)
+    T = _boundary_type(dist, u)
+    u <= 0 && return zero(T)
+    isinf(u) && return oftype(one(T), -Inf)
+    return logcdf_ad_safe(
+        Beta(dist.β, dist.α; check_args = false), _betaprime_1mz(u)
+    )
+end
+
+function logccdf_ad_safe(dist::FDist, u::Real)
+    T = _boundary_type(dist, u)
+    u <= 0 && return zero(T)
+    isinf(u) && return oftype(one(T), -Inf)
+    return logcdf_ad_safe(
+        Beta(dist.ν2 / 2, dist.ν1 / 2; check_args = false),
+        _fdist_1mz(dist, u)
+    )
 end
 
 function logccdf_ad_safe(dist::TDist, u::Real)
     return _t_logccdf(dist.ν, u)
 end
 
-function logccdf_ad_safe(dist::TLocationScale, u::Real)
-    z = _t_standardise(dist, u)
-    primal(dist.σ) > 0 && return _t_logccdf(dist.ρ.ν, z)
-    return _t_logcdf(dist.ρ.ν, z)
+function logccdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, u::Real)
+    z = (u - dist.μ) / dist.σ
+    primal(dist.σ) > 0 && return logccdf_ad_safe(dist.ρ, z)
+    return logcdf_ad_safe(dist.ρ, z)
+end
+
+function logccdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
+    T = float(_boundary_type(dist, u))
+    zp = primal((u - dist.μ) / dist.σ)
+    primal(dist.σ) > 0 && return convert(T, logccdf_ad_safe(dist.ρ, zp))
+    return convert(
+        T, _logsubexp(logcdf_ad_safe(dist.ρ, zp), _logpdf_ad_safe(dist.ρ, zp))
+    )
+end
+
+function logccdf_ad_safe(dist::UnivariateMixture, u::Real)
+    return _mixture_logsumexp(logccdf_ad_safe, dist, u)
 end
 
 function logccdf_ad_safe(dist::LogNormal, u::Real)
-    u <= 0 && return zero(float(u))
-    return logccdf(dist, u)
+    T = _boundary_type(dist, u)
+    u <= 0 && return zero(T)
+    return convert(T, logccdf(dist, u))
 end
 
 function logccdf_ad_safe(dist::Skellam, u::Real)
@@ -253,26 +487,83 @@ julia> round(ccdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
 ccdf_ad_safe(dist, u::Real) = ccdf(dist, u)
 
 function ccdf_ad_safe(dist::Gamma, u::Real)
-    return 1 - _gamma_cdf(shape(dist), scale(dist), u)
+    T = _boundary_type(dist, u)
+    u <= 0 && return one(T)
+    return convert(T, 1 - _gamma_cdf(shape(dist), scale(dist), u))
 end
 
 function ccdf_ad_safe(dist::Beta, u::Real)
-    return 1 - _beta_cdf(dist.α, dist.β, u)
+    T = _boundary_type(dist, u)
+    u <= 0 && return one(T)
+    u >= 1 && return zero(T)
+    primal(u) > 0.5 && return convert(T, _beta_cdf(dist.β, dist.α, 1 - u))
+    return convert(T, 1 - _beta_cdf(dist.α, dist.β, u))
+end
+
+function ccdf_ad_safe(dist::Erlang, u::Real)
+    T = _boundary_type(dist, u)
+    dist.α == 0 && return u < 0 ? one(T) : zero(T)
+    return ccdf_ad_safe(_as_gamma(dist), u)
+end
+
+function ccdf_ad_safe(dist::InverseGamma, u::Real)
+    T = _boundary_type(dist, u)
+    u <= 0 && return one(T)
+    return cdf_ad_safe(dist.invd, inv(u))
+end
+
+ccdf_ad_safe(dist::Chisq, u::Real) = ccdf_ad_safe(_as_gamma(dist), u)
+
+function ccdf_ad_safe(dist::Chi, u::Real)
+    T = _boundary_type(dist, u)
+    u <= 0 && return one(T)
+    return ccdf_ad_safe(_as_chisq(dist), u^2)
+end
+
+function ccdf_ad_safe(dist::BetaPrime, u::Real)
+    T = _boundary_type(dist, u)
+    u <= 0 && return one(T)
+    isinf(u) && return zero(T)
+    return cdf_ad_safe(
+        Beta(dist.β, dist.α; check_args = false), _betaprime_1mz(u)
+    )
+end
+
+function ccdf_ad_safe(dist::FDist, u::Real)
+    T = _boundary_type(dist, u)
+    u <= 0 && return one(T)
+    isinf(u) && return zero(T)
+    return cdf_ad_safe(
+        Beta(dist.ν2 / 2, dist.ν1 / 2; check_args = false),
+        _fdist_1mz(dist, u)
+    )
 end
 
 function ccdf_ad_safe(dist::TDist, u::Real)
     return _t_ccdf(dist.ν, u)
 end
 
-function ccdf_ad_safe(dist::TLocationScale, u::Real)
-    z = _t_standardise(dist, u)
-    primal(dist.σ) > 0 && return _t_ccdf(dist.ρ.ν, z)
-    return _t_cdf(dist.ρ.ν, z)
+function ccdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, u::Real)
+    z = (u - dist.μ) / dist.σ
+    primal(dist.σ) > 0 && return ccdf_ad_safe(dist.ρ, z)
+    return cdf_ad_safe(dist.ρ, z)
+end
+
+function ccdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
+    T = float(_boundary_type(dist, u))
+    zp = primal((u - dist.μ) / dist.σ)
+    primal(dist.σ) > 0 && return convert(T, ccdf_ad_safe(dist.ρ, zp))
+    return convert(T, cdf_ad_safe(dist.ρ, zp) - pdf_ad_safe(dist.ρ, zp))
+end
+
+function ccdf_ad_safe(dist::UnivariateMixture, u::Real)
+    return _mixture_sum(ccdf_ad_safe, dist, u)
 end
 
 function ccdf_ad_safe(dist::LogNormal, u::Real)
-    u <= 0 && return one(float(u))
-    return ccdf(dist, u)
+    T = _boundary_type(dist, u)
+    u <= 0 && return one(T)
+    return convert(T, ccdf(dist, u))
 end
 
 function ccdf_ad_safe(dist::Skellam, u::Real)
@@ -312,17 +603,29 @@ pdf_ad_safe(dist, t::Real) = pdf(dist, t)
 
 # The stock `pdf(::Beta)` routes through `StatsFuns.betapdf`, which computes
 # `exp(xlogy(α-1, x) + xlog1py(β-1, -x) - logbeta(α, β))`. Enzyme's own rule
-# for `LogExpFunctions.xlog1py`'s first argument is wrong (confirmed against a
-# ForwardDiff/plain-log reference: returns 1.5 instead of the correct ≈0.807
-# for a `Beta(2,1)` density at `x=0.5`) — `xlogy`'s own first-argument
-# derivative is fine, only `xlog1py`'s is affected. Routes around both by
-# using `log`/`log1p` directly, safe here because the `t <= 0 || t >= 1`
+# for `LogExpFunctions.xlog1py`'s first argument is wrong — `xlogy`'s own
+# first-argument derivative is fine, only `xlog1py`'s is affected. Routes around
+# both by using `log`/`log1p` directly, safe here because the `t <= 0 || t >= 1`
 # guard already excludes the `0 * log(0)` edge case `xlogy`/`xlog1py`
 # themselves exist to handle.
 function pdf_ad_safe(dist::Beta, t::Real)
-    (t <= 0 || t >= 1) && return zero(float(t))
-    α, β = dist.α, dist.β
-    return exp((α - 1) * log(t) + (β - 1) * log1p(-t) - logbeta(α, β))
+    T = _boundary_type(dist, t)
+    (t <= 0 || t >= 1) && return zero(T)
+    return convert(T, exp(_logpdf_ad_safe(dist, t)))
+end
+
+const _POSITIVE_GAMMA_BETA_FAMILIES = Union{
+    Gamma, Erlang, InverseGamma, Chi, Chisq, BetaPrime, FDist,
+}
+
+# Positive-support families evaluate `log(t)` at `t <= 0` (throwing
+# `DomainError` on `InverseGamma` or yielding `0 * (-Inf) = NaN` partials at
+# `t == 0`). Guarding `t <= 0` with the promoted parameter/point type prevents
+# `Union{Float64, Dual}` or `Float32` widening.
+function pdf_ad_safe(dist::_POSITIVE_GAMMA_BETA_FAMILIES, t::Real)
+    T = _boundary_type(dist, t)
+    t <= 0 && return zero(T)
+    return convert(T, pdf(dist, t))
 end
 
 # Stock `pdf(::LogNormal)` resets `x` to `1` and takes `log(zero(x))` at the
@@ -330,6 +633,148 @@ end
 # is the correct `0`, but the `-Inf` carries through the chain rule as
 # `0 * (-Inf)` and the gradient comes back `NaN` (ConvolvedDistributions.jl#194).
 function pdf_ad_safe(dist::LogNormal, t::Real)
-    t <= 0 && return zero(float(t))
-    return pdf(dist, t)
+    T = _boundary_type(dist, t)
+    t <= 0 && return zero(T)
+    return convert(T, pdf(dist, t))
+end
+
+function pdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, t::Real)
+    z = (t - dist.μ) / dist.σ
+    return pdf_ad_safe(dist.ρ, z) / abs(dist.σ)
+end
+
+function pdf_ad_safe(dist::UnivariateMixture, t::Real)
+    return _mixture_sum(pdf_ad_safe, dist, t)
+end
+
+function _skellam_pmf(fn::F, dist::Skellam, t::Real, off_support::Float64) where {F}
+    T = float(_boundary_type(dist, t))
+    tp = primal(t)
+    isnan(tp) && return oftype(one(T), NaN)
+    if isinteger(tp) && abs(tp) <= Float64(typemax(Int) ÷ 2)
+        return convert(T, fn(dist, round(Int, tp)))
+    end
+    return oftype(one(T), off_support)
+end
+
+function pdf_ad_safe(dist::Skellam, t::Real)
+    return _skellam_pmf(pdf, dist, t, 0.0)
+end
+
+# Internal AD-safe log-density helper used by `quantile_ad_safe`'s deep-tail
+# Newton steps so `Beta` (and `MixtureModel` containing `Beta`) never hits
+# Enzyme's broken `xlog1py` gradient, and positive-support families never throw
+# or produce `NaN` partials at `t <= 0`.
+_logpdf_ad_safe(dist, t::Real) = logpdf(dist, t)
+
+function _logpdf_ad_safe(dist::Beta, t::Real)
+    T = _boundary_type(dist, t)
+    (t <= 0 || t >= 1) && return oftype(one(T), -Inf)
+    α, β = dist.α, dist.β
+    return convert(T, (α - 1) * log(t) + (β - 1) * log1p(-t) - logbeta(α, β))
+end
+
+function _logpdf_ad_safe(dist::_POSITIVE_GAMMA_BETA_FAMILIES, t::Real)
+    T = _boundary_type(dist, t)
+    t <= 0 && return oftype(one(T), -Inf)
+    return convert(T, logpdf(dist, t))
+end
+
+function _logpdf_ad_safe(dist::LogNormal, t::Real)
+    T = _boundary_type(dist, t)
+    t <= 0 && return oftype(one(T), -Inf)
+    return convert(T, logpdf(dist, t))
+end
+
+function _logpdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, t::Real)
+    z = (t - dist.μ) / dist.σ
+    return _logpdf_ad_safe(dist.ρ, z) - log(abs(dist.σ))
+end
+
+function _logpdf_ad_safe(dist::UnivariateMixture, t::Real)
+    return _mixture_logsumexp(_logpdf_ad_safe, dist, t)
+end
+
+function _logpdf_ad_safe(dist::Skellam, t::Real)
+    return _skellam_pmf(logpdf, dist, t, -Inf)
+end
+
+const _IFT_QUANTILE_FAMILIES = Union{
+    Gamma, Beta, Erlang, InverseGamma, Chi, Chisq, BetaPrime, FDist, TDist,
+    UnivariateMixture,
+}
+
+# Two-step Newton implicit-function envelope from the frozen primal quantile.
+# Iteration 1 uses the exact primal root `x0` so `x1` has `O(Δθ^2)` error (exact
+# first derivatives on all backends); iteration 2 squares the error to `O(Δθ^4)`,
+# giving exact second-order `ForwardDiff.hessian` derivatives in both bulk and
+# deep log-space tails.
+function _quantile_ad_safe_ift(dist, p::Real)
+    p0 = primal(p)
+    (0 <= p0 <= 1) ||
+        throw(DomainError(p, "quantile probability `p` must lie in [0, 1]"))
+    T = promote_type(float(partype(dist)), typeof(float(p)))
+    p0 == 0 && return convert(T, minimum(dist))
+    p0 == 1 && return convert(T, maximum(dist))
+    if dist isa Erlang && dist.α == 0
+        return zero(T)
+    end
+    x = convert(
+        T, nondifferentiable(() -> quantile(primal_distribution(dist), p0))()
+    )
+    if p0 < 1.0e-6
+        lp = log(p)
+        for _ in 1:2
+            lc = logcdf_ad_safe(dist, x)
+            x = x - (lc - lp) * exp(lc - _logpdf_ad_safe(dist, x))
+        end
+    elseif p0 > 1 - 1.0e-6
+        lq = log1p(-p)
+        for _ in 1:2
+            lcc = logccdf_ad_safe(dist, x)
+            x = x + (lcc - lq) * exp(lcc - _logpdf_ad_safe(dist, x))
+        end
+    else
+        for _ in 1:2
+            x = x + (p - cdf_ad_safe(dist, x)) / pdf_ad_safe(dist, x)
+        end
+    end
+    return x
+end
+
+@doc """
+AD-safe `quantile(dist, p)` for differentiating quantiles with respect to both
+distribution parameters and `p`.
+
+Generic dispatch falls through to `Distributions.quantile`, which already
+differentiates natively for closed-form families such as `Normal`, `LogNormal`,
+`Exponential`, and `Weibull`. Incomplete-Gamma/Beta families (`Gamma`, `Beta`,
+`Erlang`, `InverseGamma`, `Chi`, `Chisq`, `BetaPrime`, `FDist`, `TDist`) and
+`UnivariateMixture` solve via a two-step Newton implicit-function envelope around
+the primal quantile, using log-space CDF/survival steps in the deep tails so
+values, first derivatives, and nested `ForwardDiff` Hessians agree without
+differentiating through `Rmath` or root-finding brackets. `AffineDistribution`
+forwards directly to its inner distribution.
+
+# Arguments
+- `dist`: the distribution whose quantile is evaluated.
+- `p`: the probability in `[0, 1]`.
+
+# Examples
+```jldoctest
+julia> using EpiAwareADTools, Distributions
+
+julia> round(quantile_ad_safe(Gamma(2.5, 1.5), 0.5); digits = 6)
+3.263595
+```
+"""
+quantile_ad_safe(dist, p::Real) = quantile(dist, p)
+
+function quantile_ad_safe(dist::_IFT_QUANTILE_FAMILIES, p::Real)
+    return _quantile_ad_safe_ift(dist, p)
+end
+
+function quantile_ad_safe(dist::Distributions.ContinuousAffineDistribution, p::Real)
+    q = primal(dist.σ) > 0 ? p : 1 - p
+    return dist.μ + dist.σ * quantile_ad_safe(dist.ρ, q)
 end

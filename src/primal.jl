@@ -116,6 +116,23 @@ function primal_distribution(d::Distributions.Censored)
     )
 end
 
+# `params(::AffineDistribution)` contains the inner distribution `d.ρ`, which
+# `primal` does not strip on its own.
+function primal_distribution(d::Distributions.AffineDistribution)
+    return Distributions.AffineDistribution(
+        primal(d.μ), primal(d.σ), primal_distribution(d.ρ)
+    )
+end
+
+# `params(::MixtureModel)` returns component parameter tuples alongside weight
+# probabilities rather than `(components, prior)`.
+function primal_distribution(d::MixtureModel)
+    return MixtureModel(
+        collect(map(primal_distribution, components(d))),
+        Categorical(primal(probs(d)))
+    )
+end
+
 # Out of line so the rebuild path stays a plain dispatch.
 @noinline function _no_params(d)
     throw(
