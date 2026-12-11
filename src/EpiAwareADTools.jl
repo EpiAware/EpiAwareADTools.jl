@@ -54,8 +54,9 @@ module EpiAwareADTools
 # using/import live in this file (kit #105); the extensions import the
 # package's own internals from here.
 using Distributions: Distributions, Gamma, Beta,
-    LogNormal, Weibull, TDist, LocationScale, Continuous, Truncated, params,
-    shape, scale, pdf, logpdf, cdf, logcdf, ccdf, logccdf, truncated, censored
+    LogNormal, Weibull, TDist, Skellam, LocationScale, Continuous, Truncated,
+    params, shape, scale, pdf, logpdf, cdf, logcdf, ccdf, logccdf, truncated,
+    censored
 
 using SpecialFunctions: gamma_inc, loggamma, digamma, beta_inc, logbeta
 
@@ -91,6 +92,9 @@ include("beta_ad.jl")
 # companions, composed over `_beta_cdf` so they inherit its per-backend rules
 # rather than carrying their own.
 include("t_ad.jl")
+# Skellam CDF machinery (internal): `_skellam_cdf` and exact Poisson
+# telescoping parameter partials across backends.
+include("skellam_ad.jl")
 # The AD-safe evaluation hooks wrapping cdf/logcdf/ccdf/logccdf/pdf.
 include("ad_safe.jl")
 # The user-facing differentiation opt-out: NonDifferentiable/nondifferentiable.

@@ -6,7 +6,7 @@ Naming both triggers keeps the two in step if Mooncake ever drops the dependency
 
 ## What it registers
 
-Three lifts of the ChainRules rules into Mooncake's rule registry, one per internal CDF primitive:
+Three lifts of the ChainRules rules into Mooncake's rule registry, one per internal CDF primitive, plus `_skellam_cdf`:
 
 ```julia
 Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
@@ -14,8 +14,9 @@ Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
 }
 ```
 
-and the same for `_gamma_logccdf` and `_beta_cdf`.
+and the same for `_gamma_logccdf`, `_beta_cdf`, and `_skellam_cdf(μ1, μ2, k::Integer)`.
 The default mode generates both an `rrule!!` and an `frule!!`, so forward and reverse Mooncake are covered by one registration.
+In addition, `Mooncake.@is_primitive` registers `rrule!!` and `frule!!` directly on `Distributions.cdf(::Skellam{<:Base.IEEEFloat}, ::Integer)` using the same Poisson telescoping partials so direct `cdf`, `logcdf`, `ccdf`, and `logccdf` calls on `Skellam` work under Mooncake forward and reverse modes.
 The signatures are abstract `Real` triples rather than concrete floats, so a call that mixes types, such as `_gamma_cdf(k + 1, θ, t)` with a `Float32` parameter or a `BigFloat` used for a higher-precision check, still hits the explicit rule instead of falling back to Mooncake tracing the function body.
 
 Two zero-derivative registrations:

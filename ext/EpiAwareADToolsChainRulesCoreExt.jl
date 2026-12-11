@@ -3,6 +3,7 @@ module EpiAwareADToolsChainRulesCoreExt
 using EpiAwareADTools: primal, _gamma_cdf, _gamma_cdf_value_and_partials,
     _gamma_logccdf, _gamma_logccdf_value_and_partials,
     _beta_cdf, _beta_cdf_value_and_partials,
+    _skellam_cdf, _skellam_cdf_value_and_partials,
     NonDifferentiable
 using ChainRulesCore: ChainRulesCore, NoTangent
 
@@ -90,6 +91,25 @@ function ChainRulesCore.frule(
     )
     Ω, dα, dβ, dx = _beta_cdf_value_and_partials(α, β, x)
     return Ω, dα * Δα + dβ * Δβ + dx * Δx
+end
+
+# Reverse- and forward-mode rules for `_skellam_cdf(μ1, μ2, k)` using exact
+# Poisson telescoping partials; `k::Integer` is discrete and always unperturbed.
+function ChainRulesCore.rrule(
+        ::typeof(_skellam_cdf), μ1::Real, μ2::Real, k::Integer
+    )
+    Ω, dμ1, dμ2 = _skellam_cdf_value_and_partials(μ1, μ2, k)
+    function _skellam_cdf_pullback(ȳ)
+        return (NoTangent(), dμ1 * ȳ, dμ2 * ȳ, NoTangent())
+    end
+    return Ω, _skellam_cdf_pullback
+end
+
+function ChainRulesCore.frule(
+        (_, Δμ1, Δμ2, _), ::typeof(_skellam_cdf), μ1::Real, μ2::Real, k::Integer
+    )
+    Ω, dμ1, dμ2 = _skellam_cdf_value_and_partials(μ1, μ2, k)
+    return Ω, dμ1 * Δμ1 + dμ2 * Δμ2
 end
 
 end

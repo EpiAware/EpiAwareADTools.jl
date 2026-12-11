@@ -1,27 +1,30 @@
 # [Enzyme extension](@id ext-enzyme)
 
-`EpiAwareADToolsEnzymeExt` loads when `Enzyme` is loaded alongside `EpiAwareADTools`.
+`EpiAwareADToolsEnzymeExt` loads when `Enzyme` and `LinearAlgebra` are loaded alongside `EpiAwareADTools`.
 It is the only extension that writes its rules directly against a backend's own rule interface rather than lifting ChainRules, because Enzyme does not read ChainRules rules.
 
 ## What it registers
 
-Two inactivity marks:
+Three inactivity marks:
 
 ```julia
 EnzymeRules.inactive(::typeof(primal), args...) = nothing
 EnzymeRules.inactive(::NonDifferentiable, args...) = nothing
+EnzymeRules.inactive(::typeof(deepcopy), ::AbstractArray{Union{Missing, T}}) where {T <: Real} = nothing
 ```
 
 The first keeps the [tape-strip](@ref tape-strip) constant: Enzyme runs the primal call unchanged and contributes no tangent and no cotangent.
 `inactive` covers every activity, batch-width and mode permutation at once.
 The second gives the same treatment to any instance of the [`nondifferentiable`](@ref nondifferentiable) wrapper.
 Dispatch matches on the wrapper's own unparametrised type, so one registration covers every wrapped function, closures included.
+The third keeps `deepcopy` over numeric-plus-`missing` conditioning arrays off Enzyme's active type-analysis path while preserving activity for `Vector{Any}`.
 
-Three `EnzymeRules.@easy_rule` registrations, one per internal CDF primitive:
+Four `EnzymeRules.@easy_rule` registrations, one per internal CDF primitive:
 
 - `_gamma_cdf(k, θ, x)`, with `(dk, dθ, dx)` from `_gamma_cdf_value_and_partials`.
 - `_gamma_logccdf(k, θ, x)`, from `_gamma_logccdf_value_and_partials`.
 - `_beta_cdf(α, β, x)`, from `_beta_cdf_value_and_partials`.
+- `_skellam_cdf(μ1, μ2, k)`, from `_skellam_cdf_value_and_partials`.
 
 Each macro expands into the reverse-mode `augmented_primal`/`reverse` pair and the forward-mode `forward` rule together.
 The partials come from the same helpers the [ChainRulesCore extension](@ref ext-chain-rules-core) uses, so the formulas are shared rather than restated.
@@ -31,6 +34,8 @@ One rule for a function this package does not own:
 ```julia
 EnzymeRules.@easy_rule(gamma(x::Real), (Ω * digamma(x),))
 ```
+
+Two `EnzymeRules.forward` methods (unbatched and batched) for `LinearAlgebra.dot(::AbstractVector{<:Real}, ::AbstractVector{<:Real})` supply forward-mode derivatives where BLAS dot products omit them, respecting runtime activity aliasing.
 
 ## What fails without it
 

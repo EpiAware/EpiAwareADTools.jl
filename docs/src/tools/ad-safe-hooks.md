@@ -128,6 +128,21 @@ alone; redefining them would be method-overwriting piracy.
 `SurvivalDistributions.LogLogistic` needs no methods: its evaluators are built
 from elementary operations and differentiate through the generic fallback.
 
+## [Skellam](@id skellam-hooks)
+
+`Distributions.cdf(::Skellam, ::Integer)` delegates to `StatsFuns.nchisqcdf` and from there to the `Rmath` C foreign call `:pnchisq`, which has no derivative across the supported AD backends.
+The `Skellam` hook methods route through the internal `_skellam_cdf` primitive and use the Poisson telescoping identities (`-pdf(d, k)` and `pdf(d, k + 1)`) for parameter derivatives.
+The complementary methods evaluate `_skellam_cdf(d.μ2, d.μ1, -k - 1)` directly so right-tail `ccdf_ad_safe` and `logccdf_ad_safe` avoid cancellation near one.
+
+```jldoctest
+julia> using EpiAwareADTools, Distributions
+
+julia> ds = Skellam(2.3, 1.7);
+
+julia> round(cdf_ad_safe(ds, 1); digits = 6), round(ccdf_ad_safe(ds, 1); digits = 6)
+(0.684682, 0.315318)
+```
+
 !!! note "Far right tail"
     `logccdf_ad_safe` on a `Gamma` (and so, transitively, on a `GeneralizedGamma`) routes through `_gamma_logccdf` (see the [Gamma-CDF derivative](@ref gamma-cdf) page), which reads the survival directly from `SpecialFunctions.gamma_inc` rather than reconstructing it as `1 - F`.
     Its *value* therefore tracks the stock `logccdf` at implementation tolerance across the whole domain, including deep into the right tail where `F` itself has already rounded to `1` (EpiAwareADTools#47).

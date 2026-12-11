@@ -1,10 +1,11 @@
 module EpiAwareADToolsForwardDiffExt
 
-import EpiAwareADTools: primal, _gamma_cdf, _gamma_logccdf, _beta_cdf
+import EpiAwareADTools: primal, _gamma_cdf, _gamma_logccdf, _beta_cdf,
+    _skellam_cdf
 using EpiAwareADTools: _gamma_cdf_value_and_partials,
     _gamma_logccdf_value_and_partials,
-    _beta_cdf_value_and_partials, logcdf_ad_safe,
-    logccdf_ad_safe
+    _beta_cdf_value_and_partials, _skellam_cdf_value_and_partials,
+    logcdf_ad_safe, logccdf_ad_safe
 using Distributions: Distributions, Gamma, Beta, TDist
 using ForwardDiff: ForwardDiff, Dual, value, partials
 
@@ -128,6 +129,28 @@ function _beta_cdf(α::Real, β::Dual, x::Real)
 end
 function _beta_cdf(α::Real, β::Real, x::Dual)
     return _dual_eval(_beta_cdf_value_and_partials, α, β, x)
+end
+
+# Two-parameter ForwardDiff helper for `_skellam_cdf(μ1, μ2, k::Integer)`,
+# peeling only the outermost tag so nested Duals remain valid.
+function _skellam_dual_eval(μ1, μ2, k::Integer)
+    D = promote_type(typeof(μ1), typeof(μ2))
+    T, valN = _outer_tag_width(D)
+    μ1v = _val(T, μ1)
+    μ2v = _val(T, μ2)
+    Ω, dμ1, dμ2 = _skellam_cdf_value_and_partials(μ1v, μ2v, k)
+    new_partials = dμ1 * _par(T, μ1, valN) + dμ2 * _par(T, μ2, valN)
+    return Dual{T}(Ω, new_partials)
+end
+
+function _skellam_cdf(μ1::Dual, μ2::Dual, k::Integer)
+    return _skellam_dual_eval(μ1, μ2, k)
+end
+function _skellam_cdf(μ1::Dual, μ2::Real, k::Integer)
+    return _skellam_dual_eval(μ1, μ2, k)
+end
+function _skellam_cdf(μ1::Real, μ2::Dual, k::Integer)
+    return _skellam_dual_eval(μ1, μ2, k)
 end
 
 # AD-safe `logcdf`/`logccdf` for a Gamma differentiated through its shape/scale

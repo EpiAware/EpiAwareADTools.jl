@@ -1,7 +1,8 @@
 module EpiAwareADToolsMooncakeExt
 
+using Distributions: Skellam, cdf, pdf
 using EpiAwareADTools: primal, _gamma_cdf, _gamma_logccdf, _beta_cdf,
-    NonDifferentiable
+    _skellam_cdf, NonDifferentiable
 using Mooncake: Mooncake
 
 # Lifts the `ChainRulesCore.rrule` and `ChainRulesCore.frule` defined in
@@ -27,6 +28,57 @@ Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
 Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
     typeof(_beta_cdf), Real, Real, Real,
 }
+
+# Same lift for `_skellam_cdf(μ1, μ2, k)`.
+Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
+    typeof(_skellam_cdf), Real, Real, Integer,
+}
+
+# Direct Mooncake rule for `Distributions.cdf(::Skellam, ::Integer)`.
+# `Mooncake.@from_chainrules` cannot construct `RData` for `Tangent{Skellam}`,
+# so direct `rrule!!`/`frule!!` methods handle `Skellam` parameter tangents
+# explicitly and keep stock `cdf`/`logcdf`/`ccdf`/`logccdf` working under
+# Mooncake forward and reverse modes.
+Mooncake.@is_primitive Mooncake.DefaultCtx Tuple{
+    typeof(cdf), Skellam{<:Base.IEEEFloat}, Integer,
+}
+
+function Mooncake.rrule!!(
+        ::Mooncake.CoDual{typeof(cdf)},
+        d::Mooncake.CoDual{Skellam{T}},
+        t::Mooncake.CoDual{I},
+    ) where {T <: Base.IEEEFloat, I <: Integer}
+    dp = Mooncake.primal(d)
+    tp = Mooncake.primal(t)
+    y = convert(T, cdf(dp, tp))
+    dμ1 = convert(T, -pdf(dp, tp))
+    dμ2 = convert(T, pdf(dp, tp + 1))
+    function _skellam_cdf_pb!!(dy::T)
+        dd = Mooncake.RData((; μ1 = dy * dμ1, μ2 = dy * dμ2))
+        return Mooncake.NoRData(), dd, Mooncake.NoRData()
+    end
+    return Mooncake.zero_fcodual(y), _skellam_cdf_pb!!
+end
+
+function Mooncake.frule!!(
+        ::Mooncake.Dual{typeof(cdf)},
+        d::Mooncake.Dual{Skellam{T}},
+        t::Mooncake.Dual{I},
+    ) where {T <: Base.IEEEFloat, I <: Integer}
+    dp = Mooncake.primal(d)
+    tp = Mooncake.primal(t)
+    y = convert(T, cdf(dp, tp))
+    dt = Mooncake.tangent(d)
+    dy = if dt isa Mooncake.NoTangent
+        zero(T)
+    else
+        convert(
+            T,
+            dt.fields.μ1 * (-pdf(dp, tp)) + dt.fields.μ2 * pdf(dp, tp + 1),
+        )
+    end
+    return Mooncake.Dual(y, dy)
+end
 
 # `primal` is a tape-strip returning a non-differentiable primal value. Mooncake
 # does not lift the ChainRules `@non_differentiable primal` mark automatically,
