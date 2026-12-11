@@ -295,12 +295,17 @@ end
             Skellam(2.3f0, 1.7f0),
         )
         for x in (-10, -1, -0.3, 0, 0.7, 1, 5, 5.9)
+            d64 = Skellam(Float64(d.μ1), Float64(d.μ2))
+            k = floor(Int, x)
             @test cdf_ad_safe(d, x) ≈ cdf(d, x) rtol = 1.0e-6
-            @test logcdf_ad_safe(d, x) ≈ logcdf(d, x) rtol = 1.0e-6
-            if cdf(d, floor(Int, x)) < 1.0 - 1.0e-12
-                @test ccdf_ad_safe(d, x) ≈ ccdf(d, x) rtol = 1.0e-6
-                @test logccdf_ad_safe(d, x) ≈ logccdf(d, x) rtol = 1.0e-6
+            if cdf(d64, k) < 1.0 - 1.0e-12
+                @test Float64(logcdf_ad_safe(d, x)) ≈ logcdf(d64, x) rtol = 1.0e-6
+            else
+                @test isfinite(logcdf_ad_safe(d, x)) && logcdf_ad_safe(d, x) < 0
             end
+            ref_ccdf = k < 0 ? ccdf(d64, x) : cdf(Skellam(d64.μ2, d64.μ1), -k - 1)
+            @test Float64(ccdf_ad_safe(d, x)) ≈ ref_ccdf rtol = 1.0e-6
+            @test Float64(logccdf_ad_safe(d, x)) ≈ log(ref_ccdf) rtol = 1.0e-6
         end
     end
 end

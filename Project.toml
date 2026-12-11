@@ -12,13 +12,14 @@ SpecialFunctions = "276daf66-3868-5448-9aa4-cd146d93841b"
 ChainRulesCore = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
 Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
 ReverseDiff = "37e2e3b7-166d-5795-8a7a-e32c996b4267"
 SurvivalDistributions = "7121986e-ae89-4673-ae4e-1cb822919a18"
 
 [extensions]
 EpiAwareADToolsChainRulesCoreExt = "ChainRulesCore"
-EpiAwareADToolsEnzymeExt = "Enzyme"
+EpiAwareADToolsEnzymeExt = ["Enzyme", "LinearAlgebra"]
 EpiAwareADToolsForwardDiffExt = "ForwardDiff"
 EpiAwareADToolsMooncakeExt = ["ChainRulesCore", "Mooncake"]
 EpiAwareADToolsReverseDiffExt = "ReverseDiff"
@@ -32,6 +33,7 @@ Distributions = "0.25.92"
 DocStringExtensions = "0.9, 0.10"
 Enzyme = "0.13"
 ForwardDiff = "0.10, 1"
+LinearAlgebra = "1.12"
 # Floored at 0.5.58: the first release carrying Mooncake's own `xlogy` and
 # `xlog1py` primitives (chalk-lab/Mooncake.jl#1325). Below that floor Mooncake
 # derives those rules from the primal's `iszero(x)` branch and returns

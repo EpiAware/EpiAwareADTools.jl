@@ -77,11 +77,12 @@ end
 @testitem "Skellam AD-safe hooks under ForwardDiff and Enzyme" tags = [
     :ad, :forwarddiff, :enzyme, :enzyme_reverse, :enzyme_forward,
 ] begin
-    using Distributions: Skellam
+    using Distributions: Skellam, pdf
     using DifferentiationInterface: AutoEnzyme, AutoFiniteDifferences,
         AutoForwardDiff, derivative, gradient
     using Enzyme: Enzyme
     using FiniteDifferences: central_fdm
+    using ForwardDiff: ForwardDiff
     using EpiAwareADTools
 
     fd = AutoFiniteDifferences(; fdm = central_fdm(7, 1))
@@ -105,14 +106,17 @@ end
             end
         end
 
-        # Near-zero rate guard: still positive and finite in both rates.
+        # Near-zero rate guard: still positive and finite in both rates
+        # (compare against analytic telescoping partials because wide FD stencils
+        # step into negative μ1).
         g_small = gradient(
             θ -> cdf_ad_safe(Skellam(θ[1], θ[2]), 0), b, [1.0e-5, 1.2]
         )
-        ref_small = gradient(
-            θ -> cdf_ad_safe(Skellam(θ[1], θ[2]), 0), fd, [1.0e-5, 1.2]
+        d_small = Skellam(1.0e-5, 1.2)
+        @test isapprox(
+            g_small, [-pdf(d_small, 0), pdf(d_small, 1)];
+            atol = 1.0e-8, rtol = 1.0e-6,
         )
-        @test isapprox(g_small, ref_small; atol = 1.0e-8, rtol = 1.0e-6)
     end
 
     # Evaluation-point Dual derivative is zero (piecewise constant in u) and
@@ -128,7 +132,7 @@ end
 @testitem "Enzyme deepcopy(::AbstractArray{Union{Missing, T}}) inactive rule" tags = [
     :ad, :enzyme, :enzyme_reverse, :enzyme_forward,
 ] begin
-    using DifferentiationInterface: AutoEnzyme, gradient, jacobian
+    using DifferentiationInterface: AutoEnzyme, Constant, gradient, jacobian
     using Enzyme: Enzyme
     using EpiAwareADTools
 
@@ -149,8 +153,8 @@ end
     end
 
     function loss_nested(θ, c)
-        copy_c = deepcopy(c)
-        return sum(v -> ismissing(v) ? θ[2] : θ[1] * v, copy_c.data)
+        copy_y = deepcopy(c.data)
+        return sum(v -> ismissing(v) ? θ[2] : θ[1] * v, copy_y)
     end
 
     for mode in (
@@ -158,22 +162,27 @@ end
             Enzyme.set_runtime_activity(Enzyme.Forward),
         )
         b = AutoEnzyme(; mode = mode)
-        @test gradient(θ -> loss_vec(θ, obs), b, [2.0, 0.5]) ≈ [4.0, 1.0]
-        @test gradient(θ -> loss_vec(θ, obs32), b, [2.0f0, 0.5f0]) ≈ [4.0f0, 1.0f0]
-        @test gradient(θ -> loss_nested(θ, carrier), b, [2.0, 0.5]) ≈ [4.0, 1.0]
+        @test gradient(loss_vec, b, [2.0, 0.5], Constant(obs)) ≈ [4.0, 1.0]
+        @test gradient(loss_vec, b, [2.0f0, 0.5f0], Constant(obs32)) ≈ [4.0f0, 1.0f0]
+        @test gradient(loss_nested, b, [2.0, 0.5], Constant(carrier)) ≈ [4.0, 1.0]
     end
 
     # Batched forward mode exercises `BatchDuplicated` / multiple directions.
     b_fwd = AutoEnzyme(; mode = Enzyme.set_runtime_activity(Enzyme.Forward))
-    J = jacobian(θ -> [loss_vec(θ, obs), loss_nested(θ, carrier)], b_fwd, [2.0, 0.5])
+    J = jacobian(
+        (θ, y, c) -> [loss_vec(θ, y), loss_nested(θ, c)],
+        b_fwd, [2.0, 0.5], Constant(obs), Constant(carrier),
+    )
     @test J ≈ [4.0 1.0; 4.0 1.0]
 end
 
 @testitem "Enzyme forward LinearAlgebra.dot rules (unbatched and batched)" tags = [
     :ad, :enzyme, :enzyme_forward, :enzyme_reverse,
 ] begin
-    using DifferentiationInterface: AutoEnzyme, AutoForwardDiff, gradient, jacobian
+    using DifferentiationInterface: AutoEnzyme, AutoForwardDiff, Constant,
+        gradient, jacobian
     using Enzyme: Enzyme
+    using ForwardDiff: ForwardDiff
     using LinearAlgebra: dot
     using EpiAwareADTools
 
@@ -186,14 +195,14 @@ end
             Enzyme.set_runtime_activity(Enzyme.Reverse),
         )
         b = AutoEnzyme(; mode = mode)
-        @test gradient(x -> dot(x, y0), b, x0) ≈ y0
-        @test gradient(y -> dot(x0, y), b, y0) ≈ x0
+        @test gradient((x, y) -> dot(x, y), b, x0, Constant(y0)) ≈ y0
+        @test gradient((y, x) -> dot(x, y), b, y0, Constant(x0)) ≈ x0
         @test gradient(v -> dot(v[1:3], v[4:6]), b, vcat(x0, y0)) ≈ vcat(y0, x0)
     end
 
     # Multi-direction batched forward mode (`jacobian` triggers `BatchDuplicated`).
     b_fwd = AutoEnzyme(; mode = Enzyme.set_runtime_activity(Enzyme.Forward))
-    f_batched(v) = [dot(v[1:3], y0), dot(x0, v[4:6]), dot(v[1:3], v[4:6])]
-    @test jacobian(f_batched, b_fwd, vcat(x0, y0)) ≈
-        jacobian(f_batched, fd, vcat(x0, y0))
+    f_batched(v, x, y) = [dot(v[1:3], y), dot(x, v[4:6]), dot(v[1:3], v[4:6])]
+    @test jacobian(f_batched, b_fwd, vcat(x0, y0), Constant(x0), Constant(y0)) ≈
+        jacobian(f_batched, fd, vcat(x0, y0), Constant(x0), Constant(y0))
 end

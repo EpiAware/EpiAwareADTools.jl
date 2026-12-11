@@ -99,6 +99,13 @@ function logcdf_ad_safe(dist::Weibull, u::Real)
     return logcdf(dist, u)
 end
 
+function logcdf_ad_safe(dist::Skellam, u::Real)
+    k, edge = _skellam_step(dist, u)
+    isnothing(k) && return log(edge)
+    k < 0 && return log(_skellam_cdf(dist.μ1, dist.μ2, k))
+    return log1p(-_skellam_cdf(dist.μ2, dist.μ1, -k - 1))
+end
+
 @doc """
 AD-safe `cdf(dist, u)` companion to [`logcdf_ad_safe`](@ref).
 
@@ -147,6 +154,12 @@ end
 function cdf_ad_safe(dist::LogNormal, u::Real)
     u <= 0 && return zero(float(u))
     return cdf(dist, u)
+end
+
+function cdf_ad_safe(dist::Skellam, u::Real)
+    k, edge = _skellam_step(dist, u)
+    isnothing(k) && return edge
+    return _skellam_cdf(dist.μ1, dist.μ2, k)
 end
 
 @doc raw"""
@@ -205,6 +218,13 @@ function logccdf_ad_safe(dist::LogNormal, u::Real)
     return logccdf(dist, u)
 end
 
+function logccdf_ad_safe(dist::Skellam, u::Real)
+    k, edge = _skellam_step(dist, u)
+    isnothing(k) && return log(1 - edge)
+    k < 0 && return log1p(-_skellam_cdf(dist.μ1, dist.μ2, k))
+    return log(_skellam_cdf(dist.μ2, dist.μ1, -k - 1))
+end
+
 @doc raw"""
 AD-safe `ccdf(dist, u)`: the survival ``1 - F(u)``.
 
@@ -253,6 +273,13 @@ end
 function ccdf_ad_safe(dist::LogNormal, u::Real)
     u <= 0 && return one(float(u))
     return ccdf(dist, u)
+end
+
+function ccdf_ad_safe(dist::Skellam, u::Real)
+    k, edge = _skellam_step(dist, u)
+    isnothing(k) && return 1 - edge
+    k < 0 && return 1 - _skellam_cdf(dist.μ1, dist.μ2, k)
+    return _skellam_cdf(dist.μ2, dist.μ1, -k - 1)
 end
 
 @doc """

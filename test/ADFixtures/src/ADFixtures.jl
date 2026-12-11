@@ -27,7 +27,7 @@ __precompile__(false)
 using EpiAwareADTools
 using EpiAwareADTools: _gamma_cdf, _beta_cdf, _t_cdf
 using Distributions: Distributions, Gamma, Beta, LogNormal, Weibull,
-    Exponential, Normal, TDist, truncated, logcdf, logpdf, quantile
+    Exponential, Normal, TDist, Skellam, truncated, logcdf, logpdf, quantile
 # Loads `EpiAwareADToolsSurvivalDistributionsExt`, whose GeneralizedGamma hook
 # methods the survival scenarios below differentiate.
 import SurvivalDistributions as SD

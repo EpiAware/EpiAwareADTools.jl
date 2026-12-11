@@ -13,11 +13,12 @@ Two non-differentiability marks:
   It is registered once on the wrapper type rather than once per wrapped function.
   The wrapper's own body already strips its arguments and its result through [`primal`](@ref), so this mark is a second line of defence for a ChainRules-consuming context beyond the four backends this package tests directly.
 
-An `rrule` and an `frule` for each of the three internal CDF primitives:
+An `rrule` and an `frule` for each of the four internal CDF primitives:
 
 - `_gamma_cdf(k, θ, x) = P(k, x/θ)`, the [gamma-CDF derivative](@ref gamma-cdf).
 - `_gamma_logccdf(k, θ, x) = log(Q(k, x/θ))`, its log-space survival companion.
 - `_beta_cdf(α, β, x) = I_x(α, β)`, the [beta-CDF derivative](@ref beta-cdf).
+- `_skellam_cdf(μ1, μ2, k)`, exact Poisson telescoping derivatives for `Skellam` CDFs.
 
 Each rule reads the primal value and the three partials from the matching `_value_and_partials` helper in `src/gamma_ad.jl` or `src/beta_ad.jl`.
 The helpers, not the rules, hold the analytic formulas.
