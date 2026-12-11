@@ -301,14 +301,22 @@ function cdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
     return ccdf_ad_safe(dist.ρ, z) + pdf_ad_safe(dist.ρ, z)
 end
 
-function cdf_ad_safe(dist::UnivariateMixture, u::Real)
+function _mixture_sum(fn::F, dist::UnivariateMixture, x::Real) where {F}
     ps = probs(dist)
     cs = components(dist)
-    T = promote_type(float(partype(dist)), typeof(float(u)))
-    return sum(eachindex(ps, cs); init = zero(T)) do i
+    T = promote_type(float(partype(dist)), typeof(float(x)))
+    acc = zero(T)
+    for i in eachindex(ps, cs)
         pi = ps[i]
-        return iszero(pi) ? zero(T) : convert(T, pi * cdf_ad_safe(cs[i], u))
+        if !iszero(pi)
+            acc += convert(T, pi * fn(cs[i], x))
+        end
     end
+    return acc
+end
+
+function cdf_ad_safe(dist::UnivariateMixture, u::Real)
+    return _mixture_sum(cdf_ad_safe, dist, u)
 end
 
 function cdf_ad_safe(dist::LogNormal, u::Real)
@@ -545,13 +553,7 @@ function ccdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
 end
 
 function ccdf_ad_safe(dist::UnivariateMixture, u::Real)
-    ps = probs(dist)
-    cs = components(dist)
-    T = promote_type(float(partype(dist)), typeof(float(u)))
-    return sum(eachindex(ps, cs); init = zero(T)) do i
-        pi = ps[i]
-        return iszero(pi) ? zero(T) : convert(T, pi * ccdf_ad_safe(cs[i], u))
-    end
+    return _mixture_sum(ccdf_ad_safe, dist, u)
 end
 
 function ccdf_ad_safe(dist::LogNormal, u::Real)
@@ -638,13 +640,7 @@ function pdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, t::Real)
 end
 
 function pdf_ad_safe(dist::UnivariateMixture, t::Real)
-    ps = probs(dist)
-    cs = components(dist)
-    T = promote_type(float(partype(dist)), typeof(float(t)))
-    return sum(eachindex(ps, cs); init = zero(T)) do i
-        pi = ps[i]
-        return iszero(pi) ? zero(T) : convert(T, pi * pdf_ad_safe(cs[i], t))
-    end
+    return _mixture_sum(pdf_ad_safe, dist, t)
 end
 
 # Internal AD-safe log-density helper used by `quantile_ad_safe`'s deep-tail
