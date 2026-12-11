@@ -526,6 +526,40 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         θ_gg, (Constant(obs),)
     )
 
+    obs_skellam = [-3, -1, 0, 1, 4, 2.7]
+    θ_skellam = [2.3, 1.7]
+
+    _push!(
+        "cdf_ad_safe Skellam",
+        (θ, obs) -> sum(x -> cdf_ad_safe(Skellam(θ[1], θ[2]), x), obs),
+        θ_skellam, (Constant(obs_skellam),)
+    )
+    _push!(
+        "logcdf_ad_safe Skellam",
+        (θ, obs) -> sum(x -> logcdf_ad_safe(Skellam(θ[1], θ[2]), x), obs),
+        θ_skellam, (Constant(obs_skellam),)
+    )
+    _push!(
+        "ccdf_ad_safe Skellam",
+        (θ, obs) -> sum(x -> ccdf_ad_safe(Skellam(θ[1], θ[2]), x), obs),
+        θ_skellam, (Constant(obs_skellam),)
+    )
+    _push!(
+        "logccdf_ad_safe Skellam",
+        (θ, obs) -> sum(x -> logccdf_ad_safe(Skellam(θ[1], θ[2]), x), obs),
+        θ_skellam, (Constant(obs_skellam),)
+    )
+    _push!(
+        "_skellam_cdf direct (k < 0)",
+        (θ, _obs) -> EpiAwareADTools._skellam_cdf(θ[1], θ[2], -2),
+        θ_skellam, (Constant(obs_skellam),)
+    )
+    _push!(
+        "_skellam_cdf direct (k >= 0)",
+        (θ, _obs) -> EpiAwareADTools._skellam_cdf(θ[1], θ[2], 2),
+        θ_skellam, (Constant(obs_skellam),)
+    )
+
     return out
 end
 

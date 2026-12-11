@@ -1,0 +1,199 @@
+# Unit-level AD coverage for Skellam CDF rules and the Enzyme helpers hoisted
+# into `EpiAwareADToolsEnzymeExt`. Complements `scenarios.jl`, which sweeps
+# `cdf_ad_safe` / `_skellam_cdf` across every working AD backend.
+
+@testitem "_skellam_cdf passes Mooncake.TestUtils.test_rule" tags = [
+    :ad, :mooncake, :mooncake_reverse,
+] begin
+    using Random: MersenneTwister
+    using Mooncake: Mooncake
+    using EpiAwareADTools: _skellam_cdf
+
+    for T in (Float64, Float32)
+        cases = [
+            (T(2.3), T(1.7), -3),
+            (T(2.3), T(1.7), -1),
+            (T(2.3), T(1.7), 0),
+            (T(2.3), T(1.7), 2),
+            (T(0.4), T(3.1), 1),
+        ]
+        for mode in (Mooncake.ReverseMode, Mooncake.ForwardMode),
+                (μ1, μ2, k) in cases
+
+            Mooncake.TestUtils.test_rule(
+                MersenneTwister(20260712),
+                _skellam_cdf, μ1, μ2, k;
+                is_primitive = true,
+                perf_flag = :none,
+                mode = mode
+            )
+        end
+    end
+end
+
+@testitem "Distributions.cdf(::Skellam, ::Integer) passes Mooncake rule tests" tags = [
+    :ad, :mooncake, :mooncake_reverse,
+] begin
+    using Random: MersenneTwister
+    using Distributions: Distributions, Skellam, cdf, ccdf, logcdf, logccdf
+    using DifferentiationInterface: AutoFiniteDifferences, AutoMooncake,
+        AutoMooncakeForward, gradient
+    using FiniteDifferences: central_fdm
+    using Mooncake: Mooncake
+    using EpiAwareADTools: EpiAwareADTools
+
+    fd = AutoFiniteDifferences(; fdm = central_fdm(7, 1))
+    for T in (Float64, Float32), k in (-3, -1, 0, 2)
+        d = Skellam(T(2.3), T(1.7))
+        for mode in (Mooncake.ReverseMode, Mooncake.ForwardMode)
+            Mooncake.TestUtils.test_rule(
+                MersenneTwister(20260713),
+                Distributions.cdf, d, k;
+                is_primitive = true,
+                perf_flag = :none,
+                mode = mode
+            )
+        end
+    end
+
+    for backend in (
+            AutoMooncake(; config = nothing),
+            AutoMooncakeForward(),
+        )
+        for fn in (
+                θ -> cdf(Skellam(θ[1], θ[2]), -2),
+                θ -> cdf(Skellam(θ[1], θ[2]), 1.7),
+                θ -> logcdf(Skellam(θ[1], θ[2]), 1),
+                θ -> ccdf(Skellam(θ[1], θ[2]), 0),
+                θ -> logccdf(Skellam(θ[1], θ[2]), 2),
+            )
+            g = gradient(fn, backend, [2.3, 1.7])
+            ref = gradient(fn, fd, [2.3, 1.7])
+            @test isapprox(g, ref; atol = 1.0e-8, rtol = 1.0e-7)
+        end
+    end
+end
+
+@testitem "Skellam AD-safe hooks under ForwardDiff and Enzyme" tags = [
+    :ad, :forwarddiff, :enzyme, :enzyme_reverse, :enzyme_forward,
+] begin
+    using Distributions: Skellam
+    using DifferentiationInterface: AutoEnzyme, AutoFiniteDifferences,
+        AutoForwardDiff, derivative, gradient
+    using Enzyme: Enzyme
+    using FiniteDifferences: central_fdm
+    using EpiAwareADTools
+
+    fd = AutoFiniteDifferences(; fdm = central_fdm(7, 1))
+    backends = (
+        AutoForwardDiff(),
+        AutoEnzyme(; mode = Enzyme.set_runtime_activity(Enzyme.Reverse)),
+        AutoEnzyme(; mode = Enzyme.set_runtime_activity(Enzyme.Forward)),
+    )
+
+    for b in backends
+        for x in (-2, 0, 1.7, 3)
+            for fn in (
+                    θ -> cdf_ad_safe(Skellam(θ[1], θ[2]), x),
+                    θ -> logcdf_ad_safe(Skellam(θ[1], θ[2]), x),
+                    θ -> ccdf_ad_safe(Skellam(θ[1], θ[2]), x),
+                    θ -> logccdf_ad_safe(Skellam(θ[1], θ[2]), x),
+                )
+                g = gradient(fn, b, [2.3, 1.7])
+                ref = gradient(fn, fd, [2.3, 1.7])
+                @test isapprox(g, ref; atol = 1.0e-8, rtol = 1.0e-7)
+            end
+        end
+
+        # Near-zero rate guard: still positive and finite in both rates.
+        g_small = gradient(
+            θ -> cdf_ad_safe(Skellam(θ[1], θ[2]), 0), b, [1.0e-5, 1.2]
+        )
+        ref_small = gradient(
+            θ -> cdf_ad_safe(Skellam(θ[1], θ[2]), 0), fd, [1.0e-5, 1.2]
+        )
+        @test isapprox(g_small, ref_small; atol = 1.0e-8, rtol = 1.0e-6)
+    end
+
+    # Evaluation-point Dual derivative is zero (piecewise constant in u) and
+    # boundary values produce zero partials / NaN where expected.
+    for fn in (cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe)
+        @test derivative(u -> fn(Skellam(2.3, 1.7), u), AutoForwardDiff(), 1.3) == 0.0
+        @test derivative(u -> fn(Skellam(2.3, 1.7), u), AutoForwardDiff(), Inf) == 0.0
+        @test derivative(u -> fn(Skellam(2.3, 1.7), u), AutoForwardDiff(), -Inf) == 0.0
+        @test isnan(fn(Skellam(2.3, 1.7), NaN))
+    end
+end
+
+@testitem "Enzyme deepcopy(::AbstractArray{Union{Missing, T}}) inactive rule" tags = [
+    :ad, :enzyme, :enzyme_reverse, :enzyme_forward,
+] begin
+    using DifferentiationInterface: AutoEnzyme, gradient, jacobian
+    using Enzyme: Enzyme
+    using EpiAwareADTools
+
+    obs = Union{Missing, Float64}[1.0, missing, 3.0]
+    obs32 = Union{Missing, Float32}[1.0f0, missing, 3.0f0]
+    struct _MissingCarrier
+        data::Vector{Union{Missing, Float64}}
+    end
+    carrier = _MissingCarrier(obs)
+
+    function loss_vec(θ, y)
+        copy_y = deepcopy(y)
+        acc = zero(eltype(θ))
+        for v in copy_y
+            acc += ismissing(v) ? θ[2] : θ[1] * v
+        end
+        return acc
+    end
+
+    function loss_nested(θ, c)
+        copy_c = deepcopy(c)
+        return sum(v -> ismissing(v) ? θ[2] : θ[1] * v, copy_c.data)
+    end
+
+    for mode in (
+            Enzyme.set_runtime_activity(Enzyme.Reverse),
+            Enzyme.set_runtime_activity(Enzyme.Forward),
+        )
+        b = AutoEnzyme(; mode = mode)
+        @test gradient(θ -> loss_vec(θ, obs), b, [2.0, 0.5]) ≈ [4.0, 1.0]
+        @test gradient(θ -> loss_vec(θ, obs32), b, [2.0f0, 0.5f0]) ≈ [4.0f0, 1.0f0]
+        @test gradient(θ -> loss_nested(θ, carrier), b, [2.0, 0.5]) ≈ [4.0, 1.0]
+    end
+
+    # Batched forward mode exercises `BatchDuplicated` / multiple directions.
+    b_fwd = AutoEnzyme(; mode = Enzyme.set_runtime_activity(Enzyme.Forward))
+    J = jacobian(θ -> [loss_vec(θ, obs), loss_nested(θ, carrier)], b_fwd, [2.0, 0.5])
+    @test J ≈ [4.0 1.0; 4.0 1.0]
+end
+
+@testitem "Enzyme forward LinearAlgebra.dot rules (unbatched and batched)" tags = [
+    :ad, :enzyme, :enzyme_forward, :enzyme_reverse,
+] begin
+    using DifferentiationInterface: AutoEnzyme, AutoForwardDiff, gradient, jacobian
+    using Enzyme: Enzyme
+    using LinearAlgebra: dot
+    using EpiAwareADTools
+
+    x0 = [1.5, -2.0, 0.5]
+    y0 = [3.0, 0.25, -1.0]
+    fd = AutoForwardDiff()
+
+    for mode in (
+            Enzyme.set_runtime_activity(Enzyme.Forward),
+            Enzyme.set_runtime_activity(Enzyme.Reverse),
+        )
+        b = AutoEnzyme(; mode = mode)
+        @test gradient(x -> dot(x, y0), b, x0) ≈ y0
+        @test gradient(y -> dot(x0, y), b, y0) ≈ x0
+        @test gradient(v -> dot(v[1:3], v[4:6]), b, vcat(x0, y0)) ≈ vcat(y0, x0)
+    end
+
+    # Multi-direction batched forward mode (`jacobian` triggers `BatchDuplicated`).
+    b_fwd = AutoEnzyme(; mode = Enzyme.set_runtime_activity(Enzyme.Forward))
+    f_batched(v) = [dot(v[1:3], y0), dot(x0, v[4:6]), dot(v[1:3], v[4:6])]
+    @test jacobian(f_batched, b_fwd, vcat(x0, y0)) ≈
+        jacobian(f_batched, fd, vcat(x0, y0))
+end

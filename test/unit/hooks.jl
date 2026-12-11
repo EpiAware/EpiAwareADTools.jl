@@ -283,3 +283,53 @@ end
         @test pdf_ad_safe(d, x) == pdf(ref, x)
     end
 end
+
+@testitem "hooks agree with Distributions on Skellam" begin
+    using EpiAwareADTools
+    using Distributions: Skellam, cdf, logcdf, ccdf, logccdf
+
+    for d in (
+            Skellam(2.3, 1.7),
+            Skellam(0.2, 5.1),
+            Skellam(1.0e-8, 1.0),
+            Skellam(2.3f0, 1.7f0),
+        )
+        for x in (-10, -1, -0.3, 0, 0.7, 1, 5, 5.9)
+            @test cdf_ad_safe(d, x) ≈ cdf(d, x) rtol = 1.0e-6
+            @test logcdf_ad_safe(d, x) ≈ logcdf(d, x) rtol = 1.0e-6
+            if cdf(d, floor(Int, x)) < 1.0 - 1.0e-12
+                @test ccdf_ad_safe(d, x) ≈ ccdf(d, x) rtol = 1.0e-6
+                @test logccdf_ad_safe(d, x) ≈ logccdf(d, x) rtol = 1.0e-6
+            end
+        end
+    end
+end
+
+@testitem "Skellam boundary guards and Float32 preservation" begin
+    using EpiAwareADTools
+    using Distributions: Skellam
+
+    d = Skellam(2.3, 1.7)
+    @test cdf_ad_safe(d, -Inf) == 0.0
+    @test cdf_ad_safe(d, Inf) == 1.0
+    @test isnan(cdf_ad_safe(d, NaN))
+    @test logcdf_ad_safe(d, -Inf) == -Inf
+    @test logcdf_ad_safe(d, Inf) == 0.0
+    @test isnan(logcdf_ad_safe(d, NaN))
+    @test ccdf_ad_safe(d, -Inf) == 1.0
+    @test ccdf_ad_safe(d, Inf) == 0.0
+    @test isnan(ccdf_ad_safe(d, NaN))
+    @test logccdf_ad_safe(d, -Inf) == 0.0
+    @test logccdf_ad_safe(d, Inf) == -Inf
+    @test isnan(logccdf_ad_safe(d, NaN))
+
+    d32 = Skellam(2.3f0, 1.7f0)
+    @test cdf_ad_safe(d32, 1) isa Float32
+    @test logcdf_ad_safe(d32, 1) isa Float32
+    @test ccdf_ad_safe(d32, 1) isa Float32
+    @test logccdf_ad_safe(d32, 1) isa Float32
+
+    # Right tail stays positive and finite where `1 - cdf` underflows to 0.
+    @test ccdf_ad_safe(d, 25) > 0.0
+    @test isfinite(logccdf_ad_safe(d, 25))
+end
