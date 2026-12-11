@@ -30,11 +30,13 @@
 pages = [
     "Home" => "index.md",
     "Tutorials" => [
-        "Overview" => "getting-started/index.md",
-        "Installation" => "getting-started/installation.md",
+        "Overview" => "tutorials/index.md",
+        "Getting started" => [
+            "Installation" => "tutorials/getting-started/installation.md",
+        ],
     ],
     "How-to guides" => [
-        "FAQ" => "getting-started/faq.md",
+        "FAQ" => "how-to/faq.md",
     ],
     "Reference" => [
         "Public API" => "lib/public.md",

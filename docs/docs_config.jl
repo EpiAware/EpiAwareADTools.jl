@@ -18,7 +18,7 @@ const HEAVY_TUTORIALS = String[]
 
 # Where tutorial `.jl` sources and rendered `.md` pages live, relative to
 # `docs/src`.
-const TUTORIALS_SUBDIR = joinpath("getting-started", "tutorials")
+const TUTORIALS_SUBDIR = "tutorials"
 
 # Fast-build stubs (`--skip-notebooks`): `"file.md" => "# Heading"` pairs.
 # Preserve the tutorial's `@id` in the heading so cross-references still
@@ -94,10 +94,17 @@ const HISTORY_REGRESSION_THRESHOLD = 1.1
 # every run, owning group labels, ordering and placement. Add nav content
 # here instead of editing `pages.jl` directly.
 
-# The package's own Getting-started pages, listed right after Overview and
-# the FAQ in the generated nav.
-const PACKAGE_TUTORIALS = Pair{String, String}[
-    "Installation" => "getting-started/installation.md",
+# The package's own Tutorials pages, listed right after Overview in the
+# generated nav.
+const TUTORIALS = Pair{String, Any}[
+    "Getting started" => [
+        "Installation" => "getting-started/installation.md",
+    ],
+]
+
+# How-to guides, listed under "How-to guides" in the generated nav.
+const HOW_TO_GUIDES = Pair{String, Any}[
+    "FAQ" => "faq.md",
 ]
 
 # Extra top-level nav groups the package owns, spliced in after "Benchmarks"
@@ -124,6 +131,3 @@ const PACKAGE_SECTIONS = Pair{String, Any}[
 # FAQ).
 const DEVELOPMENT_EXTEND_PAGE =
     "Adding a workaround" => "developer/adding-a-tool.md"
-
-# The Getting-started FAQ page, listed right after Overview.
-const GETTING_STARTED_FAQ = "getting-started/faq.md"

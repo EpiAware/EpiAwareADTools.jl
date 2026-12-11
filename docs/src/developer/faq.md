@@ -172,7 +172,7 @@ The `AD gradients` group is the interesting one: it times each hook's gradient o
 
 ### Q: How can I contribute to the package?
 
-**A:** See the [Contributing guide](@ref contributing) for setting up the environment, running tests, code style, and submitting pull requests.
+**A:** See the [Contributing guide](@ref developer-contributing) for setting up the environment, running tests, code style, and submitting pull requests.
 To host a new workaround, follow [Adding a workaround](@ref adding-a-tool).
 
 ### Q: I found a bug or have a feature request
