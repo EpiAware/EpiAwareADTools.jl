@@ -22,7 +22,7 @@ A shared `{T, V, N}` parametrisation across slots would pin the tags equal, the 
 
 Peeling only the outermost tag preserves inner `Dual` layers and distinct lower-precedence tags, so nested `Dual`s (such as `ForwardDiff.hessian`) and mixed tags across arguments (such as nested `ForwardDiff.derivative`) differentiate cleanly.
 
-Twelve `Distributions` methods, six for `Gamma` and six for `Beta`:
+Six `Distributions` methods each (`logcdf` and `logccdf` over parameter `Dual`, point `Dual`, and both-`Dual`) are defined for `Gamma`, `Beta`, `TDist`, `Erlang`, `InverseGamma`, `Chi`, `Chisq`, `BetaPrime`, and `FDist`:
 
 ```julia
 Distributions.logcdf(d::Gamma{<:Dual}, x::Real) = logcdf_ad_safe(d, x)
@@ -30,7 +30,7 @@ Distributions.logcdf(d::Gamma, x::Dual) = logcdf_ad_safe(d, x)
 Distributions.logcdf(d::Gamma{<:Dual}, x::Dual) = logcdf_ad_safe(d, x)
 ```
 
-and the `logccdf` counterparts, then the same six for `Beta`.
+and the `logccdf` counterparts for each family (`truncated` normalises eagerly at construction via `logcdf`/`logccdf`).
 Methods are added only for the `Dual` arguments `StatsFuns` cannot handle, so the plain float path is untouched.
 The `Gamma{<:Dual}` method catches `Dual` parameters with a constant evaluation point, the `::Dual` evaluation-point method catches a `Dual` bound, and the both-`Dual` method resolves their overlap.
 
