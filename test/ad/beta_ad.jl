@@ -277,3 +277,82 @@ end
     @test Ω_above == 1.0
     @test pb_above(1.0) == (NoTangent(), 0.0, 0.0, 0.0)
 end
+
+@testitem "_beta_cdf nested Dual Hessian and mixed-tag derivatives" tags = [
+    :ad, :forwarddiff,
+] begin
+    using Distributions: Beta, TDist, logcdf, logccdf
+    using FiniteDifferences: central_fdm
+    using ForwardDiff: ForwardDiff
+    using EpiAwareADTools: _beta_cdf, cdf_ad_safe, logcdf_ad_safe,
+        logccdf_ad_safe
+
+    fdm = central_fdm(5, 1)
+    function fd_hessian(f, x0)
+        n = length(x0)
+        return hcat(
+            [
+                fdm(
+                    t -> ForwardDiff.gradient(
+                        f, x0 .+ t .* [i == j ? 1.0 : 0.0 for j in 1:n]
+                    ),
+                    0.0
+                ) for i in 1:n
+            ]...
+        )
+    end
+
+    f(v) = _beta_cdf(v[1], v[2], v[3])
+    # Covers direct branch (x <= α/(α+β)) and reflected branch (x > α/(α+β)).
+    for x0 in ([2.3, 1.7, 0.3], [2.3, 1.7, 0.8])
+        H_ad = ForwardDiff.hessian(f, x0)
+        H_fd = fd_hessian(f, x0)
+        @test all(isfinite, H_ad)
+        @test isapprox(H_ad, H_ad'; atol = 1.0e-12, rtol = 1.0e-12)
+        @test isapprox(H_ad, H_fd; atol = 1.0e-10, rtol = 1.0e-8)
+
+        H_jac = ForwardDiff.jacobian(v -> ForwardDiff.gradient(f, v), x0)
+        @test isapprox(H_jac, H_ad; atol = 1.0e-12, rtol = 1.0e-12)
+    end
+
+    # Mixed-tag nested derivatives (both tag orderings): peeling every Dual
+    # unconditionally under the first argument's tag silently returns 0.0 here.
+    x0 = [2.3, 1.7, 0.3]
+    H0 = ForwardDiff.hessian(f, x0)
+    d2_αβ = ForwardDiff.derivative(
+        α -> ForwardDiff.derivative(β -> _beta_cdf(α, β, x0[3]), x0[2]),
+        x0[1]
+    )
+    d2_βα = ForwardDiff.derivative(
+        β -> ForwardDiff.derivative(α -> _beta_cdf(α, β, x0[3]), x0[1]),
+        x0[2]
+    )
+    @test isapprox(d2_αβ, H0[1, 2]; atol = 1.0e-12, rtol = 1.0e-12)
+    @test isapprox(d2_βα, H0[1, 2]; atol = 1.0e-12, rtol = 1.0e-12)
+
+    # Boundary guards return exact zero Hessians under nested Duals.
+    @test ForwardDiff.hessian(f, [2.3, 1.7, -0.5]) == zeros(3, 3)
+    @test ForwardDiff.hessian(f, [2.3, 1.7, 1.5]) == zeros(3, 3)
+
+    # Disparate shape Hessian stays finite and symmetric through rescaling.
+    H_disp = ForwardDiff.hessian(f, [1.0e4, 1.0e-3, 0.9995])
+    @test all(isfinite, H_disp)
+    @test isapprox(H_disp, H_disp'; atol = 1.0e-10, rtol = 1.0e-8)
+
+    # Public hooks and Distributions.logcdf/logccdf methods on Beta and TDist.
+    for (fn, pt) in [
+            (v -> cdf_ad_safe(Beta(v[1], v[2]), v[3]), x0),
+            (v -> logcdf_ad_safe(Beta(v[1], v[2]), v[3]), x0),
+            (v -> logccdf_ad_safe(Beta(v[1], v[2]), v[3]), x0),
+            (v -> logcdf(Beta(v[1], v[2]), v[3]), x0),
+            (v -> logccdf(Beta(v[1], v[2]), v[3]), x0),
+            (v -> cdf_ad_safe(TDist(v[1]), v[2]), [5.0, 1.2]),
+            (v -> logcdf(TDist(v[1]), v[2]), [5.0, 1.2]),
+            (v -> logccdf(TDist(v[1]), v[2]), [5.0, 1.2]),
+        ]
+        H_ad = ForwardDiff.hessian(fn, pt)
+        H_fd = fd_hessian(fn, pt)
+        @test all(isfinite, H_ad)
+        @test isapprox(H_ad, H_fd; atol = 1.0e-9, rtol = 1.0e-8)
+    end
+end

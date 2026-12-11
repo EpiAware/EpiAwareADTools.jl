@@ -422,3 +422,163 @@ end
         @test abs(tail - Float64(truth)) <= 1.0e-11 * abs(truth)
     end
 end
+
+@testitem "_gamma_cdf nested Dual Hessian and mixed-tag derivatives" tags = [
+    :ad, :forwarddiff,
+] begin
+    using Distributions: Gamma, logcdf, logccdf
+    using FiniteDifferences: central_fdm
+    using ForwardDiff: ForwardDiff
+    using EpiAwareADTools: _gamma_cdf, cdf_ad_safe, logcdf_ad_safe,
+        logccdf_ad_safe
+
+    fdm = central_fdm(5, 1)
+    function fd_hessian(f, x0)
+        n = length(x0)
+        return hcat(
+            [
+                fdm(
+                    t -> ForwardDiff.gradient(
+                        f, x0 .+ t .* [i == j ? 1.0 : 0.0 for j in 1:n]
+                    ),
+                    0.0
+                ) for i in 1:n
+            ]...
+        )
+    end
+
+    f(v) = _gamma_cdf(v[1], v[2], v[3])
+    for (x0, rtol) in [
+            ([0.3, 1.0, 0.5], 1.0e-8),
+            ([2.5, 2.4, 3.0], 1.0e-8),
+            ([50.0, 1.0, 49.5], 1.0e-7),
+        ]
+        H_ad = ForwardDiff.hessian(f, x0)
+        H_fd = fd_hessian(f, x0)
+        @test all(isfinite, H_ad)
+        @test isapprox(H_ad, H_ad'; atol = 1.0e-12, rtol = 1.0e-10)
+        @test isapprox(H_ad, H_fd; atol = 1.0e-10, rtol = rtol)
+
+        H_jac = ForwardDiff.jacobian(v -> ForwardDiff.gradient(f, v), x0)
+        @test isapprox(H_jac, H_ad; atol = 1.0e-12, rtol = 1.0e-12)
+    end
+
+    # Mixed-tag nested derivatives (both tag orderings) must agree with the
+    # same-tag Hessian off-diagonal rather than collapsing tags.
+    x0 = [2.5, 2.4, 3.0]
+    H0 = ForwardDiff.hessian(f, x0)
+    d2_kθ = ForwardDiff.derivative(
+        k -> ForwardDiff.derivative(θ -> _gamma_cdf(k, θ, x0[3]), x0[2]),
+        x0[1]
+    )
+    d2_θk = ForwardDiff.derivative(
+        θ -> ForwardDiff.derivative(k -> _gamma_cdf(k, θ, x0[3]), x0[1]),
+        x0[2]
+    )
+    @test isapprox(d2_kθ, H0[1, 2]; atol = 1.0e-12, rtol = 1.0e-12)
+    @test isapprox(d2_θk, H0[1, 2]; atol = 1.0e-12, rtol = 1.0e-12)
+
+    # Third-order derivative exercises triple-nested Dual peeling.
+    d3 = ForwardDiff.derivative(
+        k -> ForwardDiff.derivative(
+            k2 -> ForwardDiff.derivative(
+                k3 -> _gamma_cdf(k3, 2.4, 3.0), k2
+            ), k
+        ),
+        2.5
+    )
+    d3_fd = fdm(
+        k -> ForwardDiff.hessian(v -> _gamma_cdf(v[1], 2.4, 3.0), [k])[1, 1],
+        2.5
+    )
+    @test isapprox(d3, d3_fd; rtol = 1.0e-7)
+
+    # Non-positive x guard returns exact zero Hessian under nested Duals.
+    @test ForwardDiff.hessian(f, [2.5, 2.4, -1.0]) == zeros(3, 3)
+
+    # Shape >= 1e6 pushes `_grad_p_a_maxiter` above its 10_000 floor and
+    # exercises `ceil(Int, n)` with `Dual` inputs stripped to primals.
+    H_huge = ForwardDiff.hessian(
+        v -> _gamma_cdf(v[1], v[2], 1.0e6), [1.0e6, 1.0]
+    )
+    @test all(isfinite, H_huge)
+    @test isapprox(H_huge, H_huge'; atol = 1.0e-9, rtol = 1.0e-6)
+
+    # Float32 precision is preserved through nested Dual evaluation.
+    H32 = ForwardDiff.hessian(f, Float32[2.5, 2.4, 3.0])
+    @test eltype(H32) === Float32
+    @test isapprox(H32, H0; rtol = 1.0e-5, atol = 1.0e-6)
+
+    # Public hooks and Distributions.logcdf/logccdf methods on Gamma.
+    for fn in (
+            v -> cdf_ad_safe(Gamma(v[1], v[2]), v[3]),
+            v -> logcdf_ad_safe(Gamma(v[1], v[2]), v[3]),
+            v -> logccdf_ad_safe(Gamma(v[1], v[2]), v[3]),
+            v -> logcdf(Gamma(v[1], v[2]), v[3]),
+            v -> logccdf(Gamma(v[1], v[2]), v[3]),
+        )
+        H_ad = ForwardDiff.hessian(fn, x0)
+        H_fd = fd_hessian(fn, x0)
+        @test all(isfinite, H_ad)
+        @test isapprox(H_ad, H_fd; atol = 1.0e-9, rtol = 1.0e-8)
+    end
+end
+
+@testitem "_gamma_logccdf nested Dual Hessian and mixed-tag derivatives" tags = [
+    :ad, :forwarddiff,
+] begin
+    using FiniteDifferences: central_fdm
+    using ForwardDiff: ForwardDiff
+    using EpiAwareADTools: _gamma_logccdf
+
+    fdm = central_fdm(5, 1)
+    function fd_hessian(f, x0)
+        n = length(x0)
+        return hcat(
+            [
+                fdm(
+                    t -> ForwardDiff.gradient(
+                        f, x0 .+ t .* [i == j ? 1.0 : 0.0 for j in 1:n]
+                    ),
+                    0.0
+                ) for i in 1:n
+            ]...
+        )
+    end
+
+    f(v) = _gamma_logccdf(v[1], v[2], v[3])
+    # Covers mid domain (exact quotient branch), mid-tail and integer-shape
+    # tail (asymptotic `_dlogQ_da_tail_series` branch), and deep tail.
+    for (x0, rtol) in [
+            ([2.5, 2.4, 6.0], 1.0e-8),
+            ([2.0, 1.0, 40.0], 1.0e-8),
+            ([3.0, 1.0, 40.0], 1.0e-8),
+            ([2.0, 1.0, 1000.0], 1.0e-7),
+        ]
+        H_ad = ForwardDiff.hessian(f, x0)
+        H_fd = fd_hessian(f, x0)
+        @test all(isfinite, H_ad)
+        @test isapprox(H_ad, H_ad'; atol = 1.0e-10, rtol = 1.0e-10)
+        @test isapprox(H_ad, H_fd; atol = 1.0e-9, rtol = rtol)
+
+        H_jac = ForwardDiff.jacobian(v -> ForwardDiff.gradient(f, v), x0)
+        @test isapprox(H_jac, H_ad; atol = 1.0e-12, rtol = 1.0e-12)
+    end
+
+    # Mixed-tag nested derivatives (both tag orderings).
+    x0 = [2.5, 2.4, 6.0]
+    H0 = ForwardDiff.hessian(f, x0)
+    d2_kθ = ForwardDiff.derivative(
+        k -> ForwardDiff.derivative(θ -> _gamma_logccdf(k, θ, x0[3]), x0[2]),
+        x0[1]
+    )
+    d2_θk = ForwardDiff.derivative(
+        θ -> ForwardDiff.derivative(k -> _gamma_logccdf(k, θ, x0[3]), x0[1]),
+        x0[2]
+    )
+    @test isapprox(d2_kθ, H0[1, 2]; atol = 1.0e-12, rtol = 1.0e-12)
+    @test isapprox(d2_θk, H0[1, 2]; atol = 1.0e-12, rtol = 1.0e-12)
+
+    # Non-positive x guard returns exact zero Hessian under nested Duals.
+    @test ForwardDiff.hessian(f, [2.5, 2.4, -1.0]) == zeros(3, 3)
+end

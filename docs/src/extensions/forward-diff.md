@@ -15,14 +15,12 @@ It recurses, so a nested `Dual` from a higher-order tag chain still reduces to t
 [`fixed_draw`](@ref) delegates to [`primal`](@ref), so it becomes a genuine stop-gradient on this backend through the same method.
 
 Seven methods each for `_gamma_cdf`, `_gamma_logccdf` and `_beta_cdf`, covering every combination of the three arguments in which at least one is a `Dual`.
-All of them route to a shared `_impl` helper that reads out the values, calls the matching `_value_and_partials` helper, and rebuilds a `Dual` from the analytic partials and the incoming ones.
+All of them route to a shared `_dual_eval` helper that selects the outermost tag and partial width via `promote_type`, peels only `Dual` arguments carrying that outer tag, calls the matching `_value_and_partials` helper, and rebuilds a `Dual` from the analytic partials and the incoming ones.
 `Dual <: Real`, so the seven methods overlap, and the three double-`Dual` methods and the all-`Dual` method are the resolvers for those overlaps.
 The `Dual` slots are deliberately left unparametrised.
 A shared `{T, V, N}` parametrisation across slots would pin the tags equal, the resolvers would then not dominate the mixed-tag intersections, and `detect_ambiguities` would flag every partial pair.
-The tag and partial width are read from the first `Dual` at run time instead.
 
-Two edge cases are unsupported and error inside the helper rather than through ambiguous dispatch: nested `Dual`s, and mixed tags across arguments.
-ForwardDiff never asks for either in a single differentiation pass.
+Peeling only the outermost tag preserves inner `Dual` layers and distinct lower-precedence tags, so nested `Dual`s (such as `ForwardDiff.hessian`) and mixed tags across arguments (such as nested `ForwardDiff.derivative`) differentiate cleanly.
 
 Twelve `Distributions` methods, six for `Gamma` and six for `Beta`:
 
