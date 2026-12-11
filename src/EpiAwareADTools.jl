@@ -37,14 +37,14 @@ ChainRulesCore) is supplied by package extensions loaded when each backend is
 present.
 
 # Examples
-```@example
-using EpiAwareADTools, Distributions
+```jldoctest
+julia> using EpiAwareADTools, Distributions
 
-# AD-safe Gamma CDF, differentiable in shape/scale on every backend.
-cdf_ad_safe(Gamma(2.0, 1.0), 3.0)
+julia> round(cdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
+0.800852
 
-# Strip an AD wrapper back to its primal value.
-primal(3.0)
+julia> primal(3.0)
+3.0
 ```
 """
 module EpiAwareADTools

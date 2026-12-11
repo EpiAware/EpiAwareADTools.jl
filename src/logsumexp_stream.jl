@@ -91,14 +91,16 @@ bespoke per-backend rule — the same as a plain `sum(logpdf.(...))` loop.
   with `converged = false` instead.
 
 # Examples
-```@example
-using EpiAwareADTools
+```jldoctest
+julia> using EpiAwareADTools
 
-# Σ_{k≥0} exp(-k), i.e. a geometric series with ratio exp(-1): the exact
-# closed form is 1 / (1 - exp(-1)), so log of that is the reference value.
-result = logsumexp_stream(k -> -Float64(k))
-result.value ≈ log(1 / (1 - exp(-1)))
-result.converged
+julia> result = logsumexp_stream(k -> -Float64(k));
+
+julia> result.value ≈ log(1 / (1 - exp(-1)))
+true
+
+julia> result.converged
+true
 ```
 """
 function logsumexp_stream(

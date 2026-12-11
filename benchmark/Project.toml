@@ -28,4 +28,4 @@ EpiAwareADTools = {path = ".."}
 BenchmarkTools = "1"
 # Floored at 0.25.92: matches the main Project.toml floor (see there for why).
 Distributions = "0.25.92"
-EpiAwarePackageTools = "0.3, 0.4"
+EpiAwarePackageTools = "0.5.2"

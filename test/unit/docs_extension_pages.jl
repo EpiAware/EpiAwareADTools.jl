@@ -11,7 +11,8 @@
     root = pkgdir(EpiAwareADTools)
     include(joinpath(root, "docs", "pages.jl"))
 
-    group = only(p for p in pages if first(p) == "Extensions")
+    ref = only(p for p in pages if first(p) == "Reference")
+    group = only(p for p in last(ref) if first(p) == "Extensions")
     entries = last(group)
     @test !isempty(entries)
     for (label, path) in entries
@@ -30,7 +31,8 @@ end
     project = Pkg.TOML.parsefile(joinpath(root, "Project.toml"))
     declared = keys(project["extensions"])
 
-    group = only(p for p in pages if first(p) == "Extensions")
+    ref = only(p for p in pages if first(p) == "Reference")
+    group = only(p for p in last(ref) if first(p) == "Extensions")
     @test length(last(group)) == length(declared)
 
     dir = joinpath(root, "docs", "src", "extensions")

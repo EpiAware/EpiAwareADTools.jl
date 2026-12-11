@@ -60,10 +60,11 @@ stock `logcdf` is not AD-safe, the same pattern as [`pdf_ad_safe`](@ref).
 - `u`: the evaluation point.
 
 # Examples
-```@example
-using EpiAwareADTools, Distributions
+```jldoctest
+julia> using EpiAwareADTools, Distributions
 
-logcdf_ad_safe(Gamma(2.0, 1.0), 3.0)
+julia> round(logcdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
+-0.222079
 ```
 """
 logcdf_ad_safe(dist, u::Real) = logcdf(dist, u)
@@ -116,10 +117,11 @@ An extension point: a wrapper package adds methods the same way as
 - `u`: the evaluation point.
 
 # Examples
-```@example
-using EpiAwareADTools, Distributions
+```jldoctest
+julia> using EpiAwareADTools, Distributions
 
-cdf_ad_safe(Gamma(2.0, 1.0), 3.0)
+julia> round(cdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
+0.800852
 ```
 """
 cdf_ad_safe(dist, u::Real) = cdf(dist, u)
@@ -169,10 +171,11 @@ types, the same pattern as [`pdf_ad_safe`](@ref).
 - `u`: the evaluation point.
 
 # Examples
-```@example
-using EpiAwareADTools, Distributions
+```jldoctest
+julia> using EpiAwareADTools, Distributions
 
-logccdf_ad_safe(Gamma(2.0, 1.0), 3.0)
+julia> round(logccdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
+-1.613706
 ```
 """
 logccdf_ad_safe(dist, u::Real) = logccdf(dist, u)
@@ -220,10 +223,11 @@ types, the same pattern as [`pdf_ad_safe`](@ref).
 - `u`: the evaluation point.
 
 # Examples
-```@example
-using EpiAwareADTools, Distributions
+```jldoctest
+julia> using EpiAwareADTools, Distributions
 
-ccdf_ad_safe(Gamma(2.0, 1.0), 3.0)
+julia> round(ccdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
+0.199148
 ```
 """
 ccdf_ad_safe(dist, u::Real) = ccdf(dist, u)
@@ -270,10 +274,11 @@ differentiable inside the quadrature, the same pattern as [`ccdf_ad_safe`](@ref)
 - `t`: the evaluation point.
 
 # Examples
-```@example
-using EpiAwareADTools, Distributions
+```jldoctest
+julia> using EpiAwareADTools, Distributions
 
-pdf_ad_safe(Gamma(2.0, 1.0), 3.0)
+julia> round(pdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
+0.149361
 ```
 """
 pdf_ad_safe(dist, t::Real) = pdf(dist, t)

@@ -1,14 +1,6 @@
-# PACKAGE-OWNED — scaffold writes this once and never overwrites it.
-# The documentation environment: Documenter + DocumenterVitepress (the org docs
-# standard). Add doc-only deps (e.g. plotting, DocumenterCitations) here as the
-# docs grow. The package itself is pinned by path via `[sources]`.
-# The managed `docs/make.jl` calls `using EpiAwarePackageTools` (the shared docs
-# build machinery), so the kit is a docs dep too; it is registered, so it is
-# bounded via `[compat]` rather than pinned by git. The AD-backends tutorial
-# reads the package's `test/ADFixtures` registry, pinned by path below, and
-# imports the plotting/table deps it needs.
 [deps]
 ADFixtures = "88035cd3-dce1-471d-b78e-eb10797b6387"
+AlgebraOfGraphics = "cbdf2221-f076-402e-a563-3d30da359d67"
 CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
 Chairmarks = "0ca39b1e-fe0b-4e98-acfc-b1656634c4de"
 DataFramesMeta = "1313f7d8-7da2-5740-9ea0-a2ca25f37964"
@@ -31,16 +23,16 @@ ADFixtures = {path = "../test/ADFixtures"}
 EpiAwareADTools = {path = ".."}
 
 [compat]
-DifferentiationInterfaceTest = "0.11.0"
+AlgebraOfGraphics = "0.13"
 CairoMakie = "0.15.13"
 Chairmarks = "1"
 DataFramesMeta = "0.15.6"
-# Floored at 0.25.92: matches the main Project.toml floor (see there for why).
+DifferentiationInterfaceTest = "0.11.0"
 Distributions = "0.25.92"
 Documenter = "1"
 DocumenterCitations = "1"
 DocumenterVitepress = "0.3"
-EpiAwarePackageTools = "0.3, 0.4"
+EpiAwarePackageTools = "0.5.2"
 ForwardDiff = "0.10, 1"
 Literate = "2"
 Markdown = "1.11"

@@ -38,11 +38,13 @@ combined with a fixed draw should be seeded at.
 - `x`: the draw, or a container of draws, to pin as a constant.
 
 # Examples
-```@example
-using EpiAwareADTools
+```jldoctest
+julia> using EpiAwareADTools
 
-z = fixed_draw(rand(3))
-length(z)
+julia> z = fixed_draw(rand(3));
+
+julia> length(z)
+3
 ```
 
 # See also
@@ -83,15 +85,19 @@ runtime type.
   `AbstractArray` of such (mixed types promoted to their common type).
 
 # Examples
-```@example
-using EpiAwareADTools
+```jldoctest
+julia> using EpiAwareADTools
 
-T = ad_eltype(3.0)
-total = zero(T)
-for zi in fixed_draw.([0.1, 0.4, 0.9])
-    total += zi
-end
-total
+julia> T = ad_eltype(3.0);
+
+julia> total = zero(T);
+
+julia> for zi in fixed_draw.([0.1, 0.4, 0.9])
+           total += zi
+       end
+
+julia> round(total; digits = 1)
+1.4
 ```
 
 # See also
