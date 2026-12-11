@@ -62,18 +62,29 @@ end
     return a + log1p(-exp(b - a))
 end
 
-function _logsumexp(terms)
-    isempty(terms) && error("_logsumexp requires at least one term")
-    max_t = first(terms)
-    for t in terms
-        if primal(t) > primal(max_t)
+function _mixture_logsumexp(fn::F, dist::UnivariateMixture, x::Real) where {F}
+    ps = probs(dist)
+    cs = components(dist)
+    seed = zero(promote_type(float(eltype(ps)), typeof(float(x))))
+    has_term = false
+    max_t = seed
+    for i in eachindex(ps, cs)
+        pi = ps[i]
+        iszero(pi) && continue
+        t = log(pi) + fn(cs[i], x) + zero(seed)
+        if !has_term || primal(t) > primal(max_t)
             max_t = t
+            has_term = true
         end
     end
-    T = typeof(float(max_t))
-    primal(max_t) == -Inf && return oftype(one(T), -Inf)
-    s = zero(T)
-    for t in terms
+    has_term || return oftype(one(seed), -Inf)
+    primal(max_t) == -Inf && return oftype(one(max_t), -Inf)
+    primal(max_t) == Inf && return max_t
+    s = zero(max_t)
+    for i in eachindex(ps, cs)
+        pi = ps[i]
+        iszero(pi) && continue
+        t = log(pi) + fn(cs[i], x) + zero(seed)
         if primal(t) != -Inf
             s += exp(t - max_t)
         end
@@ -171,21 +182,16 @@ function logcdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, u::Rea
 end
 
 function logcdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
-    z = (u - dist.μ) / dist.σ
-    primal(dist.σ) > 0 && return logcdf_ad_safe(dist.ρ, z)
-    return _logaddexp(logccdf_ad_safe(dist.ρ, z), logpdf(dist.ρ, z))
+    T = float(_boundary_type(dist, u))
+    zp = primal((u - dist.μ) / dist.σ)
+    primal(dist.σ) > 0 && return convert(T, logcdf_ad_safe(dist.ρ, zp))
+    return convert(
+        T, _logaddexp(logccdf_ad_safe(dist.ρ, zp), _logpdf_ad_safe(dist.ρ, zp))
+    )
 end
 
 function logcdf_ad_safe(dist::UnivariateMixture, u::Real)
-    ps = probs(dist)
-    cs = components(dist)
-    T = promote_type(float(partype(dist)), typeof(float(u)))
-    terms = [
-        log(ps[i]) + logcdf_ad_safe(cs[i], u)
-            for i in eachindex(ps, cs) if !iszero(ps[i])
-    ]
-    isempty(terms) && return oftype(one(T), -Inf)
-    return convert(T, _logsumexp(terms))
+    return _mixture_logsumexp(logcdf_ad_safe, dist, u)
 end
 
 function logcdf_ad_safe(dist::LogNormal, u::Real)
@@ -296,21 +302,23 @@ function cdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, u::Real)
 end
 
 function cdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
-    z = (u - dist.μ) / dist.σ
-    primal(dist.σ) > 0 && return cdf_ad_safe(dist.ρ, z)
-    return ccdf_ad_safe(dist.ρ, z) + pdf_ad_safe(dist.ρ, z)
+    T = float(_boundary_type(dist, u))
+    zp = primal((u - dist.μ) / dist.σ)
+    primal(dist.σ) > 0 && return convert(T, cdf_ad_safe(dist.ρ, zp))
+    return convert(T, ccdf_ad_safe(dist.ρ, zp) + pdf_ad_safe(dist.ρ, zp))
 end
 
 function _mixture_sum(fn::F, dist::UnivariateMixture, x::Real) where {F}
     ps = probs(dist)
     cs = components(dist)
-    T = promote_type(float(partype(dist)), typeof(float(x)))
-    acc = zero(T)
+    acc = zero(promote_type(float(eltype(ps)), typeof(float(x))))
+    has_term = false
     for i in eachindex(ps, cs)
         pi = ps[i]
-        if !iszero(pi)
-            acc += convert(T, pi * fn(cs[i], x))
-        end
+        iszero(pi) && continue
+        term = pi * fn(cs[i], x)
+        acc = has_term ? acc + term : term + zero(acc)
+        has_term = true
     end
     return acc
 end
@@ -426,21 +434,16 @@ function logccdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, u::Re
 end
 
 function logccdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
-    z = (u - dist.μ) / dist.σ
-    primal(dist.σ) > 0 && return logccdf_ad_safe(dist.ρ, z)
-    return _logsubexp(logcdf_ad_safe(dist.ρ, z), logpdf(dist.ρ, z))
+    T = float(_boundary_type(dist, u))
+    zp = primal((u - dist.μ) / dist.σ)
+    primal(dist.σ) > 0 && return convert(T, logccdf_ad_safe(dist.ρ, zp))
+    return convert(
+        T, _logsubexp(logcdf_ad_safe(dist.ρ, zp), _logpdf_ad_safe(dist.ρ, zp))
+    )
 end
 
 function logccdf_ad_safe(dist::UnivariateMixture, u::Real)
-    ps = probs(dist)
-    cs = components(dist)
-    T = promote_type(float(partype(dist)), typeof(float(u)))
-    terms = [
-        log(ps[i]) + logccdf_ad_safe(cs[i], u)
-            for i in eachindex(ps, cs) if !iszero(ps[i])
-    ]
-    isempty(terms) && return oftype(one(T), -Inf)
-    return convert(T, _logsumexp(terms))
+    return _mixture_logsumexp(logccdf_ad_safe, dist, u)
 end
 
 function logccdf_ad_safe(dist::LogNormal, u::Real)
@@ -547,9 +550,10 @@ function ccdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, u::Real)
 end
 
 function ccdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
-    z = (u - dist.μ) / dist.σ
-    primal(dist.σ) > 0 && return ccdf_ad_safe(dist.ρ, z)
-    return cdf_ad_safe(dist.ρ, z) - pdf_ad_safe(dist.ρ, z)
+    T = float(_boundary_type(dist, u))
+    zp = primal((u - dist.μ) / dist.σ)
+    primal(dist.σ) > 0 && return convert(T, ccdf_ad_safe(dist.ρ, zp))
+    return convert(T, cdf_ad_safe(dist.ρ, zp) - pdf_ad_safe(dist.ρ, zp))
 end
 
 function ccdf_ad_safe(dist::UnivariateMixture, u::Real)
@@ -643,6 +647,20 @@ function pdf_ad_safe(dist::UnivariateMixture, t::Real)
     return _mixture_sum(pdf_ad_safe, dist, t)
 end
 
+function _skellam_pmf(fn::F, dist::Skellam, t::Real, off_support::Float64) where {F}
+    T = float(_boundary_type(dist, t))
+    tp = primal(t)
+    isnan(tp) && return oftype(one(T), NaN)
+    if isinteger(tp) && abs(tp) <= Float64(typemax(Int) ÷ 2)
+        return convert(T, fn(dist, round(Int, tp)))
+    end
+    return oftype(one(T), off_support)
+end
+
+function pdf_ad_safe(dist::Skellam, t::Real)
+    return _skellam_pmf(pdf, dist, t, 0.0)
+end
+
 # Internal AD-safe log-density helper used by `quantile_ad_safe`'s deep-tail
 # Newton steps so `Beta` (and `MixtureModel` containing `Beta`) never hits
 # Enzyme's broken `xlog1py` gradient, and positive-support families never throw
@@ -674,15 +692,11 @@ function _logpdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, t::Re
 end
 
 function _logpdf_ad_safe(dist::UnivariateMixture, t::Real)
-    ps = probs(dist)
-    cs = components(dist)
-    T = promote_type(float(partype(dist)), typeof(float(t)))
-    terms = [
-        log(ps[i]) + _logpdf_ad_safe(cs[i], t)
-            for i in eachindex(ps, cs) if !iszero(ps[i])
-    ]
-    isempty(terms) && return oftype(one(T), -Inf)
-    return convert(T, _logsumexp(terms))
+    return _mixture_logsumexp(_logpdf_ad_safe, dist, t)
+end
+
+function _logpdf_ad_safe(dist::Skellam, t::Real)
+    return _skellam_pmf(logpdf, dist, t, -Inf)
 end
 
 const _IFT_QUANTILE_FAMILIES = Union{
