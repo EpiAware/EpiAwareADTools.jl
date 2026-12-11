@@ -69,17 +69,15 @@ differentiated.
   hold out of differentiation.
 
 # Examples
-```@example
-using EpiAwareADTools
+```jldoctest
+julia> using EpiAwareADTools
 
-# A structural quantity that should stay fixed while parameters vary during
-# optimisation or sampling: the midpoint of a quadrature window is *where*
-# to evaluate, not something to estimate, even when `lo`/`hi` themselves
-# carry a live AD wrapper elsewhere in the same computation.
-window_midpoint(lo, hi) = (lo + hi) / 2
-frozen_midpoint = nondifferentiable(window_midpoint)
+julia> window_midpoint(lo, hi) = (lo + hi) / 2;
 
-frozen_midpoint(0.0, 1.0)
+julia> frozen_midpoint = nondifferentiable(window_midpoint);
+
+julia> frozen_midpoint(0.0, 1.0)
+0.5
 ```
 """
 nondifferentiable(f) = NonDifferentiable(f)

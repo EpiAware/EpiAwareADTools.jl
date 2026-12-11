@@ -61,7 +61,7 @@ See the citation section of the [README](https://github.com/EpiAware/EpiAwareADT
 
 ## I want to contribute to development
 
-See the [Contributing guide](@ref contributing) and [Developer FAQ](@ref developer-faq) for development-specific questions and guidelines.
+See the [Contributing guide](@ref developer-contributing) and [Developer FAQ](@ref developer-faq) for development-specific questions and guidelines.
 
 ## Getting help
 

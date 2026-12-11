@@ -7,9 +7,9 @@ This section contains guides and resources for contributors and maintainers.
 
 New to contributing? Start here:
 
-- **[Contributing guide](@ref contributing)**: How to contribute code, documentation, and issues, plus the Taskfile workflow and quality gates
+- **[Contributing guide](@ref developer-contributing)**: How to contribute code, documentation, and issues, plus the Taskfile workflow and quality gates
 - **[Adding a workaround](@ref adding-a-tool)**: The charter contract every entry follows, as a template for hosting a new AD workaround
-- **[Release process](@ref release-process)**: How releases and versioning work in this repository
+- **[Release process](@ref developer-release-process)**: How releases and versioning work in this repository
 
 For general Julia development setup, see the [EpiAware site](https://epiaware.org/).
 

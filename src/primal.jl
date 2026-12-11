@@ -33,10 +33,11 @@ it stays hosted here until those packages depend on it directly.
   is stripped elementwise into a new container of the same shape.
 
 # Examples
-```@example
-using EpiAwareADTools
+```jldoctest
+julia> using EpiAwareADTools
 
-primal(3.0), primal(((1.0, 2.0), 3.0)), primal([1.0, 2.0])
+julia> primal(3.0), primal(((1.0, 2.0), 3.0)), primal([1.0, 2.0])
+(3.0, ((1.0, 2.0), 3.0), [1.0, 2.0])
 ```
 """
 primal(x::Real) = x
@@ -79,11 +80,15 @@ round-trips through its own constructor. One that defines no
 - `d`: the univariate distribution to rebuild from primal parameters.
 
 # Examples
-```@example
-using EpiAwareADTools, Distributions
+```jldoctest
+julia> using EpiAwareADTools, Distributions
 
-primal_distribution(Gamma(2.0, 1.0))
-primal_distribution(truncated(Gamma(2.0, 1.0), 0.0, 10.0))
+julia> primal_distribution(Gamma(2.0, 1.0)) == Gamma(2.0, 1.0)
+true
+
+julia> primal_distribution(truncated(Gamma(2.0, 1.0), 0.0, 10.0)) ==
+       truncated(Gamma(2.0, 1.0), 0.0, 10.0)
+true
 ```
 """
 function primal_distribution(d)

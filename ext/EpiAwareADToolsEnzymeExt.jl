@@ -3,9 +3,11 @@ module EpiAwareADToolsEnzymeExt
 using EpiAwareADTools: primal, _gamma_cdf, _gamma_cdf_value_and_partials,
     _gamma_logccdf, _gamma_logccdf_value_and_partials,
     _beta_cdf, _beta_cdf_value_and_partials,
+    _skellam_cdf, _skellam_cdf_value_and_partials,
     NonDifferentiable
 using Enzyme: Enzyme
 using Enzyme.EnzymeRules: EnzymeRules
+using LinearAlgebra: dot
 using SpecialFunctions: gamma, digamma
 
 # `primal` is a tape-strip returning a non-differentiable primal value, so it is
@@ -90,5 +92,107 @@ EnzymeRules.@easy_rule(
     ),
     (dα, dβ, dx)
 )
+
+# `EnzymeRules.@easy_rule` for `_skellam_cdf(μ1, μ2, k)`. Avoiding Enzyme's
+# direct traversal of `nchisqcdf`'s Rmath foreigncall keeps `cdf_ad_safe` /
+# `logcdf_ad_safe` / `ccdf_ad_safe` / `logccdf_ad_safe` on `Skellam`
+# differentiable in both rates.
+EnzymeRules.@easy_rule(
+    _skellam_cdf(μ1::Real, μ2::Real, k::Integer),
+    @setup(
+        _vp = _skellam_cdf_value_and_partials(μ1, μ2, k),
+        dμ1 = _vp[2],
+        dμ2 = _vp[3],
+    ),
+    (dμ1, dμ2, 0)
+)
+
+# Keep the `T <: Real` bound: `Union{Missing, Any}` collapses to `Any`, so a
+# wider signature would match `deepcopy(::Vector{Any})` and silently zero a
+# real tangent.
+function EnzymeRules.inactive(
+        ::typeof(deepcopy),
+        ::AbstractArray{Union{Missing, T}}
+    ) where {T <: Real}
+    return nothing
+end
+
+# Forward-mode rule for `LinearAlgebra.dot`, which BLAS leaves without a
+# derivative. Runtime activity flags an inactive argument by aliasing its
+# shadow to its primal, so aliasing arguments must be treated as `Const`.
+function _rt_const(config, x)
+    x isa Enzyme.Const && return true
+    return EnzymeRules.runtime_activity(config) && x.dval === x.val
+end
+function _rt_const(config, x, i::Int)
+    x isa Enzyme.Const && return true
+    return EnzymeRules.runtime_activity(config) && x.dval[i] === x.val
+end
+
+# Un-batched: both `x` and `y` are `Const` or plain `Duplicated`.
+function EnzymeRules.forward(
+        config::EnzymeRules.FwdConfig,
+        func::Enzyme.Const{typeof(dot)},
+        RT::Type{
+            <:Union{
+                Enzyme.Const, Enzyme.DuplicatedNoNeed,
+                Enzyme.Duplicated,
+            },
+        },
+        x::Union{
+            Enzyme.Const{<:AbstractVector{<:Real}},
+            Enzyme.Duplicated{<:AbstractVector{<:Real}},
+        },
+        y::Union{
+            Enzyme.Const{<:AbstractVector{<:Real}},
+            Enzyme.Duplicated{<:AbstractVector{<:Real}},
+        }
+    )
+    dres = zero(promote_type(eltype(x.val), eltype(y.val)))
+    _rt_const(config, x) || (dres += dot(x.dval, y.val))
+    _rt_const(config, y) || (dres += dot(x.val, y.dval))
+    if EnzymeRules.needs_primal(config) && EnzymeRules.needs_shadow(config)
+        return Enzyme.Duplicated(func.val(x.val, y.val), dres)
+    elseif EnzymeRules.needs_primal(config)
+        return func.val(x.val, y.val)
+    elseif EnzymeRules.needs_shadow(config)
+        return dres
+    else
+        return nothing
+    end
+end
+
+# Batched: DifferentiationInterface seeds every direction in one pass.
+function EnzymeRules.forward(
+        config::EnzymeRules.FwdConfig,
+        func::Enzyme.Const{typeof(dot)},
+        RT::Type{<:Union{Enzyme.BatchDuplicatedNoNeed, Enzyme.BatchDuplicated}},
+        x::Union{
+            Enzyme.Const{<:AbstractVector{<:Real}},
+            Enzyme.BatchDuplicated{<:AbstractVector{<:Real}},
+        },
+        y::Union{
+            Enzyme.Const{<:AbstractVector{<:Real}},
+            Enzyme.BatchDuplicated{<:AbstractVector{<:Real}},
+        }
+    )
+    N = EnzymeRules.width(config)
+    T = promote_type(eltype(x.val), eltype(y.val))
+    dvals = ntuple(Val(N)) do i
+        dres = zero(T)
+        _rt_const(config, x, i) || (dres += dot(x.dval[i], y.val))
+        _rt_const(config, y, i) || (dres += dot(x.val, y.dval[i]))
+        dres
+    end
+    if EnzymeRules.needs_primal(config) && EnzymeRules.needs_shadow(config)
+        return Enzyme.BatchDuplicated(func.val(x.val, y.val), dvals)
+    elseif EnzymeRules.needs_primal(config)
+        return func.val(x.val, y.val)
+    elseif EnzymeRules.needs_shadow(config)
+        return dvals
+    else
+        return nothing
+    end
+end
 
 end

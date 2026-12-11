@@ -60,10 +60,11 @@ stock `logcdf` is not AD-safe, the same pattern as [`pdf_ad_safe`](@ref).
 - `u`: the evaluation point.
 
 # Examples
-```@example
-using EpiAwareADTools, Distributions
+```jldoctest
+julia> using EpiAwareADTools, Distributions
 
-logcdf_ad_safe(Gamma(2.0, 1.0), 3.0)
+julia> round(logcdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
+-0.222079
 ```
 """
 logcdf_ad_safe(dist, u::Real) = logcdf(dist, u)
@@ -98,6 +99,13 @@ function logcdf_ad_safe(dist::Weibull, u::Real)
     return logcdf(dist, u)
 end
 
+function logcdf_ad_safe(dist::Skellam, u::Real)
+    k, edge = _skellam_step(dist, u)
+    isnothing(k) && return log(edge)
+    k < 0 && return log(_skellam_cdf(dist.μ1, dist.μ2, k))
+    return log1p(-_skellam_cdf(dist.μ2, dist.μ1, -k - 1))
+end
+
 @doc """
 AD-safe `cdf(dist, u)` companion to [`logcdf_ad_safe`](@ref).
 
@@ -116,10 +124,11 @@ An extension point: a wrapper package adds methods the same way as
 - `u`: the evaluation point.
 
 # Examples
-```@example
-using EpiAwareADTools, Distributions
+```jldoctest
+julia> using EpiAwareADTools, Distributions
 
-cdf_ad_safe(Gamma(2.0, 1.0), 3.0)
+julia> round(cdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
+0.800852
 ```
 """
 cdf_ad_safe(dist, u::Real) = cdf(dist, u)
@@ -147,6 +156,12 @@ function cdf_ad_safe(dist::LogNormal, u::Real)
     return cdf(dist, u)
 end
 
+function cdf_ad_safe(dist::Skellam, u::Real)
+    k, edge = _skellam_step(dist, u)
+    isnothing(k) && return edge
+    return _skellam_cdf(dist.μ1, dist.μ2, k)
+end
+
 @doc raw"""
 AD-safe `logccdf(dist, u)`: the log survival ``\log(1 - F(u))``.
 
@@ -169,10 +184,11 @@ types, the same pattern as [`pdf_ad_safe`](@ref).
 - `u`: the evaluation point.
 
 # Examples
-```@example
-using EpiAwareADTools, Distributions
+```jldoctest
+julia> using EpiAwareADTools, Distributions
 
-logccdf_ad_safe(Gamma(2.0, 1.0), 3.0)
+julia> round(logccdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
+-1.613706
 ```
 """
 logccdf_ad_safe(dist, u::Real) = logccdf(dist, u)
@@ -202,6 +218,13 @@ function logccdf_ad_safe(dist::LogNormal, u::Real)
     return logccdf(dist, u)
 end
 
+function logccdf_ad_safe(dist::Skellam, u::Real)
+    k, edge = _skellam_step(dist, u)
+    isnothing(k) && return log(1 - edge)
+    k < 0 && return log1p(-_skellam_cdf(dist.μ1, dist.μ2, k))
+    return log(_skellam_cdf(dist.μ2, dist.μ1, -k - 1))
+end
+
 @doc raw"""
 AD-safe `ccdf(dist, u)`: the survival ``1 - F(u)``.
 
@@ -220,10 +243,11 @@ types, the same pattern as [`pdf_ad_safe`](@ref).
 - `u`: the evaluation point.
 
 # Examples
-```@example
-using EpiAwareADTools, Distributions
+```jldoctest
+julia> using EpiAwareADTools, Distributions
 
-ccdf_ad_safe(Gamma(2.0, 1.0), 3.0)
+julia> round(ccdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
+0.199148
 ```
 """
 ccdf_ad_safe(dist, u::Real) = ccdf(dist, u)
@@ -251,6 +275,13 @@ function ccdf_ad_safe(dist::LogNormal, u::Real)
     return ccdf(dist, u)
 end
 
+function ccdf_ad_safe(dist::Skellam, u::Real)
+    k, edge = _skellam_step(dist, u)
+    isnothing(k) && return 1 - edge
+    k < 0 && return 1 - _skellam_cdf(dist.μ1, dist.μ2, k)
+    return _skellam_cdf(dist.μ2, dist.μ1, -k - 1)
+end
+
 @doc """
 AD-safe `pdf(dist, t)` for a component density inside a differentiable
 quadrature.
@@ -270,10 +301,11 @@ differentiable inside the quadrature, the same pattern as [`ccdf_ad_safe`](@ref)
 - `t`: the evaluation point.
 
 # Examples
-```@example
-using EpiAwareADTools, Distributions
+```jldoctest
+julia> using EpiAwareADTools, Distributions
 
-pdf_ad_safe(Gamma(2.0, 1.0), 3.0)
+julia> round(pdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
+0.149361
 ```
 """
 pdf_ad_safe(dist, t::Real) = pdf(dist, t)

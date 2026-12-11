@@ -1,6 +1,7 @@
 module EpiAwareADToolsReverseDiffExt
 
-import EpiAwareADTools: primal, _gamma_cdf, _gamma_logccdf, _beta_cdf
+import EpiAwareADTools: primal, _gamma_cdf, _gamma_logccdf, _beta_cdf,
+    _skellam_cdf
 using ReverseDiff: ReverseDiff, @grad_from_chainrules, TrackedReal
 
 # Strip a ReverseDiff `TrackedReal` to its primal value. Reading `.value` off
@@ -52,5 +53,13 @@ primal(x::TrackedReal) = primal(ReverseDiff.value(x))
 @grad_from_chainrules _beta_cdf(α::TrackedReal, β::Real, x::Real)
 @grad_from_chainrules _beta_cdf(α::Real, β::TrackedReal, x::Real)
 @grad_from_chainrules _beta_cdf(α::Real, β::Real, x::TrackedReal)
+
+# Same lift for `_skellam_cdf(μ1, μ2, k)`, defined in
+# `EpiAwareADToolsChainRulesCoreExt`.
+@grad_from_chainrules _skellam_cdf(
+    μ1::TrackedReal, μ2::TrackedReal, k::Integer
+)
+@grad_from_chainrules _skellam_cdf(μ1::TrackedReal, μ2::Real, k::Integer)
+@grad_from_chainrules _skellam_cdf(μ1::Real, μ2::TrackedReal, k::Integer)
 
 end
