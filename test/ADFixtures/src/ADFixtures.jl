@@ -27,9 +27,9 @@ __precompile__(false)
 using EpiAwareADTools
 using EpiAwareADTools: _gamma_cdf, _beta_cdf, _t_cdf
 using Distributions: Distributions, Gamma, Beta, LogNormal, Weibull,
-    Exponential, Normal, TDist, Skellam, Erlang, InverseGamma, Chi, Chisq,
-    BetaPrime, FDist, AffineDistribution, MixtureModel, truncated, logcdf,
-    logpdf, quantile
+    Exponential, Normal, TDist, Skellam, Binomial, Erlang, InverseGamma, Chi,
+    Chisq, BetaPrime, FDist, AffineDistribution, MixtureModel, truncated,
+    logcdf, logpdf, quantile
 # Loads `EpiAwareADToolsSurvivalDistributionsExt`, whose GeneralizedGamma hook
 # methods the survival scenarios below differentiate.
 import SurvivalDistributions as SD
@@ -550,6 +550,38 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         "logccdf_ad_safe Skellam",
         (θ, obs) -> sum(x -> logccdf_ad_safe(Skellam(θ[1], θ[2]), x), obs),
         θ_skellam, (Constant(obs_skellam),)
+    )
+    _push!(
+        "pdf_ad_safe Skellam",
+        (θ, obs) -> sum(x -> pdf_ad_safe(Skellam(θ[1], θ[2]), x), obs),
+        θ_skellam, (Constant(obs_skellam),)
+    )
+    obs_disc_off = [-1.45, -0.25, 1.35, 3.25]
+    _push!(
+        "cdf_ad_safe AffineDistribution Skellam",
+        (θ, obs) -> sum(
+            x -> cdf_ad_safe(AffineDistribution(θ[1], θ[2], Skellam(θ[3], θ[4])), x),
+            obs,
+        ),
+        [0.5, 1.5, 2.3, 1.7], (Constant(obs_disc_off),)
+    )
+    _push!(
+        "logcdf_ad_safe AffineDistribution Skellam -",
+        (θ, obs) -> sum(
+            x -> logcdf_ad_safe(
+                AffineDistribution(θ[1], θ[2], Skellam(θ[3], θ[4])), x
+            ),
+            obs,
+        ),
+        [0.5, -1.5, 2.3, 1.7], (Constant(obs_disc_off),)
+    )
+    _push!(
+        "logccdf_ad_safe AffineDistribution Binomial -",
+        (θ, obs) -> sum(
+            x -> logccdf_ad_safe(AffineDistribution(θ[1], θ[2], Binomial(5, 0.3)), x),
+            obs,
+        ),
+        [0.5, -1.5], (Constant(obs_disc_off),)
     )
     _push!(
         "_skellam_cdf direct (k < 0)",
