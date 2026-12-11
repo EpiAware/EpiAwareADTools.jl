@@ -474,3 +474,154 @@ end
     @test_throws DomainError quantile_ad_safe(Gamma(2.0, 1.0), -0.1)
     @test_throws DomainError quantile_ad_safe(Gamma(2.0, 1.0), 1.1)
 end
+
+@testitem "Skellam pdf_ad_safe and _logpdf_ad_safe handle integer, non-integer, and AD inputs" begin
+    using EpiAwareADTools
+    using Distributions: Skellam, pdf, logpdf
+    using ForwardDiff: Dual, gradient, derivative, value
+
+    d = Skellam(3.0, 1.5)
+    @test pdf_ad_safe(d, 2) ≈ pdf(d, 2)
+    @test pdf_ad_safe(d, 2.0) ≈ pdf(d, 2)
+    @test pdf_ad_safe(d, 1.5) === 0.0
+    @test pdf_ad_safe(d, -Inf) === 0.0
+    @test pdf_ad_safe(d, Inf) === 0.0
+    @test isnan(pdf_ad_safe(d, NaN))
+    @test EpiAwareADTools._logpdf_ad_safe(d, 2.0) ≈ logpdf(d, 2)
+    @test EpiAwareADTools._logpdf_ad_safe(d, 1.5) === -Inf
+    @test isnan(EpiAwareADTools._logpdf_ad_safe(d, NaN))
+
+    d32 = Skellam(3.0f0, 1.5f0)
+    @test pdf_ad_safe(d32, 2.0f0) isa Float32
+    @test pdf_ad_safe(d32, 1.5f0) === 0.0f0
+    @test EpiAwareADTools._logpdf_ad_safe(d32, 1.5f0) === -Inf32
+
+    # Active Skellam parameters with non-integer t and Dual t must not yield NaN partials.
+    g_half = gradient(θ -> pdf_ad_safe(Skellam(θ[1], θ[2]), 1.5), [3.0, 1.5])
+    @test g_half == [0.0, 0.0]
+    g_log_half = gradient(
+        θ -> EpiAwareADTools._logpdf_ad_safe(Skellam(θ[1], θ[2]), 1.5), [3.0, 1.5]
+    )
+    @test g_log_half == [0.0, 0.0]
+    @test derivative(t -> pdf_ad_safe(Skellam(3.0, 1.5), t), 2.0) === 0.0
+    g_both = gradient(
+        θ -> pdf_ad_safe(Skellam(θ[1], θ[2]), θ[3]), [3.0, 1.5, 2.0]
+    )
+    @test all(isfinite, g_both)
+    @test iszero(g_both[3])
+    @test g_both[1:2] ≈ gradient(θ -> pdf(Skellam(θ[1], θ[2]), 2), [3.0, 1.5])
+end
+
+@testitem "DiscreteAffineDistribution freezes z on active μ and σ without index derivatives" begin
+    using EpiAwareADTools
+    using Distributions: AffineDistribution, DiscreteNonParametric, Binomial,
+        Skellam, cdf, logcdf, ccdf, logccdf
+    using ForwardDiff: ForwardDiff, gradient
+
+    # 1. DiscreteNonParametric: Distributions.pdf returns 0.0 for Dual support points.
+    probs = [0.2, 0.5, 0.3]
+    for σ_sign in (1.0, -1.0)
+        θ0 = [0.5, σ_sign * 2.0, probs[1], probs[2]]
+        # z = 1.0 is an interior support point with finite logcdf and logccdf.
+        u = 0.5 + σ_sign * 2.0 * 1.0
+        for (hook, ref_fn) in (
+                (cdf_ad_safe, cdf),
+                (logcdf_ad_safe, logcdf),
+                (ccdf_ad_safe, ccdf),
+                (logccdf_ad_safe, logccdf),
+            )
+            f = θ -> hook(
+                AffineDistribution(
+                    θ[1], θ[2],
+                    DiscreteNonParametric([0, 1, 2], [θ[3], θ[4], 1 - θ[3] - θ[4]])
+                ),
+                u,
+            )
+            ref = ref_fn(
+                AffineDistribution(0.5, σ_sign * 2.0, DiscreteNonParametric([0, 1, 2], probs)),
+                u,
+            )
+            val = f(ForwardDiff.Dual.(θ0, 0.0))
+            @test ForwardDiff.value(val) ≈ ref rtol = 1.0e-12
+            g = gradient(f, θ0)
+            @test g[1] === 0.0
+            @test g[2] === 0.0
+            g_inner = gradient(
+                p -> ref_fn(
+                    AffineDistribution(
+                        0.5, σ_sign * 2.0,
+                        DiscreteNonParametric([0, 1, 2], [p[1], p[2], 1 - p[1] - p[2]])
+                    ),
+                    u,
+                ),
+                [probs[1], probs[2]],
+            )
+            @test g[3:4] ≈ g_inner rtol = 1.0e-12
+        end
+    end
+
+    # 2. Binomial: must not leak betalogpdf index derivative into μ / σ.
+    for σ0 in (1.5, -1.5)
+        θb = [0.5, σ0, 0.3]
+        u = 0.5 + σ0 * 2.0 # exact integer z = 2.0
+        for (hook, ref_fn) in (
+                (cdf_ad_safe, cdf),
+                (logcdf_ad_safe, logcdf),
+                (ccdf_ad_safe, ccdf),
+                (logccdf_ad_safe, logccdf),
+            )
+            f = θ -> hook(AffineDistribution(θ[1], θ[2], Binomial(5, θ[3])), u)
+            g = gradient(f, θb)
+            @test g[1] === 0.0
+            @test g[2] === 0.0
+            @test g[3] ≈ ForwardDiff.derivative(
+                p -> ref_fn(AffineDistribution(0.5, σ0, Binomial(5, p)), u),
+                0.3,
+            ) rtol = 1.0e-12
+        end
+    end
+
+    # 3. Skellam: integer and half-integer z must not produce NaN partials.
+    for σ0 in (1.5, -1.5), z_val in (2.0, 1.5)
+        θs = [0.5, σ0, 3.0, 1.5]
+        u = 0.5 + σ0 * z_val
+        for hook in (cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe)
+            f = θ -> hook(AffineDistribution(θ[1], θ[2], Skellam(θ[3], θ[4])), u)
+            g = gradient(f, θs)
+            @test g[1] === 0.0
+            @test g[2] === 0.0
+            @test all(isfinite, g)
+            g_inner = gradient(
+                λ -> hook(AffineDistribution(0.5, σ0, Skellam(λ[1], λ[2])), u),
+                [3.0, 1.5],
+            )
+            @test g[3:4] ≈ g_inner rtol = 1.0e-12
+        end
+    end
+end
+
+@testitem "UnivariateMixture log hooks are allocation-free and boundary-safe" begin
+    using EpiAwareADTools
+    using Distributions: Gamma, Beta, MixtureModel
+
+    homog = MixtureModel([Gamma(2.0, 1.0), Gamma(3.0, 2.0)], [0.4, 0.6])
+    alloc_logcdf(d, x) = @allocated logcdf_ad_safe(d, x)
+    alloc_logccdf(d, x) = @allocated logccdf_ad_safe(d, x)
+    alloc_logpdf(d, x) = @allocated EpiAwareADTools._logpdf_ad_safe(d, x)
+    # Warm up first, then check zero heap allocation on second call.
+    alloc_logcdf(homog, 1.5)
+    alloc_logccdf(homog, 1.5)
+    alloc_logpdf(homog, 1.5)
+    @test alloc_logcdf(homog, 1.5) == 0
+    @test alloc_logccdf(homog, 1.5) == 0
+    @test alloc_logpdf(homog, 1.5) == 0
+
+    zero_wt = MixtureModel([Gamma(2.0, 1.0), Beta(2.0, 3.0)], [0.0, 1.0])
+    @test logcdf_ad_safe(zero_wt, 0.4) ≈ logcdf_ad_safe(Beta(2.0, 3.0), 0.4)
+    @test logccdf_ad_safe(zero_wt, 0.4) ≈ logccdf_ad_safe(Beta(2.0, 3.0), 0.4)
+    @test EpiAwareADTools._logpdf_ad_safe(zero_wt, 0.4) ≈
+        EpiAwareADTools._logpdf_ad_safe(Beta(2.0, 3.0), 0.4)
+    @test logcdf_ad_safe(homog, -1.0) === -Inf
+    @test logccdf_ad_safe(homog, -1.0) === 0.0
+    @test EpiAwareADTools._logpdf_ad_safe(homog, -1.0) === -Inf
+end
