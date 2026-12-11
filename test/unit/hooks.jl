@@ -338,3 +338,131 @@ end
     @test ccdf_ad_safe(d, 25) > 0.0
     @test isfinite(logccdf_ad_safe(d, 25))
 end
+
+@testitem "hooks agree with Distributions on derived Gamma and Beta families" begin
+    using EpiAwareADTools
+    using Distributions: Erlang, InverseGamma, Chi, Chisq, BetaPrime, FDist,
+        Gamma, Beta, Normal, Binomial, AffineDistribution, MixtureModel,
+        cdf, logcdf, ccdf, logccdf, pdf
+
+    families = (
+        ("Erlang", Erlang(3, 1.5), (0.5, 2.0, 6.0)),
+        ("InverseGamma", InverseGamma(3.5, 2.0), (0.3, 1.2, 4.0)),
+        ("Chi", Chi(4.0), (0.4, 1.5, 3.5)),
+        ("Chisq", Chisq(4.0), (0.5, 2.5, 8.0)),
+        ("BetaPrime", BetaPrime(2.0, 3.0), (0.2, 1.0, 5.0)),
+        ("FDist", FDist(4.0, 6.0), (0.2, 1.0, 5.0)),
+        (
+            "AffineGammaPos",
+            AffineDistribution(0.5, 1.5, Gamma(2.3, 1.2)),
+            (1.0, 3.0, 7.0),
+        ),
+        (
+            "AffineGammaNeg",
+            AffineDistribution(2.0, -1.5, Gamma(2.3, 1.2)),
+            (-5.0, -1.0, 1.5),
+        ),
+        (
+            "AffineBinomPos",
+            AffineDistribution(1.0, 2.0, Binomial(5, 0.4)),
+            (0.0, 3.0, 7.0),
+        ),
+        (
+            "AffineBinomNeg",
+            AffineDistribution(1.0, -2.0, Binomial(5, 0.4)),
+            (-9.0, -3.0, 0.5),
+        ),
+        (
+            "MixtureModel",
+            MixtureModel([Gamma(2.0, 1.0), Beta(2.0, 3.0)], [0.4, 0.6]),
+            (0.2, 0.8, 3.0),
+        ),
+    )
+
+    for (name, d, xs) in families
+        for x in xs
+            @test isapprox(cdf_ad_safe(d, x), cdf(d, x); rtol = 1.0e-12)
+            @test isapprox(logcdf_ad_safe(d, x), logcdf(d, x); rtol = 1.0e-12)
+            @test isapprox(ccdf_ad_safe(d, x), ccdf(d, x); rtol = 1.0e-12)
+            @test isapprox(logccdf_ad_safe(d, x), logccdf(d, x); rtol = 1.0e-12)
+            @test isapprox(pdf_ad_safe(d, x), pdf(d, x); rtol = 1.0e-12)
+        end
+    end
+
+    # Boundary guards on positive-support families (including InverseGamma x <= 0
+    # where Distributions.pdf throws DomainError).
+    for d in (
+            Erlang(3, 1.5), InverseGamma(3.5, 2.0), Chi(4.0), Chisq(4.0),
+            BetaPrime(2.0, 3.0), FDist(4.0, 6.0),
+        )
+        for x in (-0.5, 0.0)
+            @test cdf_ad_safe(d, x) === 0.0
+            @test logcdf_ad_safe(d, x) === -Inf
+            @test ccdf_ad_safe(d, x) === 1.0
+            @test logccdf_ad_safe(d, x) === 0.0
+            @test pdf_ad_safe(d, x) === 0.0
+        end
+    end
+
+    # +Inf boundary on BetaPrime and FDist.
+    for d in (BetaPrime(2.0, 3.0), FDist(4.0, 6.0))
+        @test cdf_ad_safe(d, Inf) === 1.0
+        @test logcdf_ad_safe(d, Inf) === 0.0
+        @test ccdf_ad_safe(d, Inf) === 0.0
+        @test logccdf_ad_safe(d, Inf) === -Inf
+    end
+
+    # Far right tail on BetaPrime and FDist preserves accuracy.
+    for d in (BetaPrime(2.0, 3.0), FDist(4.0, 6.0))
+        @test logccdf_ad_safe(d, 1.0e6) ≈ logccdf(d, 1.0e6) rtol = 1.0e-9
+    end
+
+    # Degenerate Erlang(0, theta) point mass at 0.
+    d0 = Erlang(0, 1.5)
+    @test cdf_ad_safe(d0, -0.5) === 0.0
+    @test cdf_ad_safe(d0, 0.0) === 1.0
+    @test ccdf_ad_safe(d0, 1.0) === 0.0
+    @test logccdf_ad_safe(d0, 1.0) === -Inf
+end
+
+@testitem "quantile_ad_safe matches Distributions in bulk, tails, and bounds" begin
+    using EpiAwareADTools
+    using Distributions: Normal, LogNormal, Exponential, Weibull, Gamma, Beta,
+        Erlang, InverseGamma, Chi, Chisq, BetaPrime, FDist, TDist,
+        AffineDistribution, MixtureModel, quantile, cquantile, minimum, maximum
+
+    dists = (
+        Normal(1.0, 2.0),
+        LogNormal(0.5, 0.6),
+        Exponential(1.5),
+        Weibull(2.0, 1.5),
+        Gamma(2.5, 1.5),
+        Beta(2.0, 3.0),
+        Erlang(3, 1.5),
+        InverseGamma(3.5, 2.0),
+        Chi(4.0),
+        Chisq(4.0),
+        BetaPrime(2.0, 3.0),
+        FDist(4.0, 6.0),
+        TDist(5.0),
+        AffineDistribution(0.5, 1.5, Gamma(2.5, 1.5)),
+        AffineDistribution(0.5, -1.5, Gamma(2.5, 1.5)),
+        MixtureModel([Gamma(2.0, 1.0), Beta(2.0, 3.0)], [0.4, 0.6]),
+    )
+
+    for d in dists
+        @test quantile_ad_safe(d, 0.0) == minimum(d)
+        @test quantile_ad_safe(d, 1.0) == maximum(d)
+        @test isapprox(quantile_ad_safe(d, 0.4), quantile(d, 0.4); rtol = 1.0e-11)
+        @test isapprox(
+            quantile_ad_safe(d, 1.0e-12), quantile(d, 1.0e-12); rtol = 1.0e-9
+        )
+        @test isapprox(
+            quantile_ad_safe(d, 1.0 - 1.0e-12), cquantile(d, 1.0 - (1.0 - 1.0e-12));
+            rtol = 1.0e-9
+        )
+    end
+
+    @test_throws DomainError quantile_ad_safe(Gamma(2.0, 1.0), -0.1)
+    @test_throws DomainError quantile_ad_safe(Gamma(2.0, 1.0), 1.1)
+end

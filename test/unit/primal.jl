@@ -142,3 +142,30 @@ end
     @test occursin("DuckNoParams", msg)
     @test occursin("primal_distribution", msg)
 end
+
+@testitem "primal_distribution rebuilds AffineDistribution and MixtureModel" begin
+    using Distributions: Gamma, Beta, Normal, Binomial, LocationScale,
+        AffineDistribution, MixtureModel, params, probs, components
+    using ForwardDiff: Dual
+    using EpiAwareADTools: primal_distribution
+
+    aff = AffineDistribution(
+        Dual{:t}(1.0, 1.0), Dual{:t}(2.0, 0.0), Gamma(Dual{:t}(2.5, 1.0), 1.5)
+    )
+    pa = primal_distribution(aff)
+    @test pa isa AffineDistribution{Float64}
+    @test pa == AffineDistribution(1.0, 2.0, Gamma(2.5, 1.5))
+
+    aff_neg = AffineDistribution(1.0, -2.0, Binomial(5, Dual{:t}(0.3, 1.0)))
+    pan = primal_distribution(aff_neg)
+    @test pan == AffineDistribution(1.0, -2.0, Binomial(5, 0.3))
+
+    mix = MixtureModel(
+        [Gamma(Dual{:t}(2.0, 1.0), 1.5), Beta(Dual{:t}(2.0, 0.0), 3.0)],
+        [Dual{:t}(0.4, 1.0), Dual{:t}(0.6, -1.0)],
+    )
+    pm = primal_distribution(mix)
+    @test pm isa MixtureModel
+    @test components(pm) == [Gamma(2.0, 1.5), Beta(2.0, 3.0)]
+    @test probs(pm) ≈ [0.4, 0.6]
+end
