@@ -1,399 +1,399 @@
-|                                                                               | v0.2.4           | v0.2.3           | v0.2.2           | v0.2.1           | v0.2.0           | 288e181ddb874c...  |
-|:------------------------------------------------------------------------------|:----------------:|:----------------:|:----------------:|:----------------:|:----------------:|:------------------:|
-| Baseline/Beta/ccdf                                                            | 16.1 ± 3.5 μs    | 15.9 ± 3.6 μs    | 15.8 ± 3.5 μs    | 15.9 ± 3.6 μs    | 15.8 ± 3.6 μs    | 15.7 ± 3.4 μs      |
-| Baseline/Beta/cdf                                                             | 16.2 ± 3.7 μs    | 15.9 ± 3.6 μs    | 15.8 ± 3.6 μs    | 16 ± 3.7 μs      | 15.9 ± 3.7 μs    | 15.6 ± 3.3 μs      |
-| Baseline/Beta/logccdf                                                         | 18.1 ± 3.6 μs    | 18 ± 3.5 μs      | 17.8 ± 3.5 μs    | 18 ± 3.6 μs      | 18 ± 3.5 μs      | 17.9 ± 3.5 μs      |
-| Baseline/Beta/logcdf                                                          | 18.7 ± 3.6 μs    | 18.2 ± 3.5 μs    | 18.2 ± 3.6 μs    | 19.2 ± 3.6 μs    | 18.3 ± 3.7 μs    | 18.2 ± 1.7 μs      |
-| Baseline/Beta/pdf                                                             | 6.68 ± 0.13 μs   | 6.6 ± 0.13 μs    | 6.58 ± 0.15 μs   | 6.6 ± 0.13 μs    | 6.61 ± 0.14 μs   | 6.67 ± 0.15 μs     |
-| Baseline/Gamma/ccdf                                                           | 3.15 ± 0.1 μs    | 3.12 ± 0.089 μs  | 3.12 ± 0.092 μs  | 3.13 ± 0.099 μs  | 3.12 ± 0.095 μs  | 3.22 ± 0.11 μs     |
-| Baseline/Gamma/cdf                                                            | 3.15 ± 0.1 μs    | 3.12 ± 0.098 μs  | 3.12 ± 0.093 μs  | 3.13 ± 0.1 μs    | 3.12 ± 0.098 μs  | 3.22 ± 0.11 μs     |
-| Baseline/Gamma/logccdf                                                        | 5.37 ± 0.12 μs   | 5.39 ± 0.1 μs    | 5.36 ± 0.11 μs   | 5.36 ± 0.11 μs   | 5.36 ± 0.1 μs    | 5.39 ± 0.13 μs     |
-| Baseline/Gamma/logcdf                                                         | 5.04 ± 0.11 μs   | 5.05 ± 0.12 μs   | 5.05 ± 0.11 μs   | 5.03 ± 0.12 μs   | 5.06 ± 0.11 μs   | 5.06 ± 0.14 μs     |
-| Baseline/Gamma/pdf                                                            | 3.59 ± 0.11 μs   | 3.78 ± 0.13 μs   | 3.6 ± 0.11 μs    | 3.62 ± 0.13 μs   | 3.61 ± 0.12 μs   | 3.61 ± 0.14 μs     |
-| Hooks/Beta/ccdf_ad_safe                                                       | 10.9 ± 3.3 μs    | 10.8 ± 3.4 μs    | 10.9 ± 3.3 μs    | 10.9 ± 3.4 μs    | 10.9 ± 3.4 μs    | 10.7 ± 3.1 μs      |
-| Hooks/Beta/cdf_ad_safe                                                        | 10.8 ± 3.4 μs    | 10.7 ± 3.3 μs    | 10.8 ± 3.3 μs    | 10.8 ± 3.4 μs    | 10.8 ± 3.2 μs    | 10.7 ± 3.2 μs      |
-| Hooks/Beta/logccdf_ad_safe                                                    | 12.3 ± 3.3 μs    | 12.3 ± 3.3 μs    | 12.3 ± 3.3 μs    | 12.2 ± 3.2 μs    | 12.2 ± 3.3 μs    | 12.1 ± 3.1 μs      |
-| Hooks/Beta/logcdf_ad_safe                                                     | 12.3 ± 3.3 μs    | 12.4 ± 3.4 μs    | 12.3 ± 3.3 μs    | 12.3 ± 3.2 μs    | 12.3 ± 3.3 μs    | 12.2 ± 3.2 μs      |
-| Hooks/Beta/pdf_ad_safe                                                        | 4.08 ± 0.015 μs  | 4.09 ± 0.021 μs  | 4.08 ± 0.012 μs  | 4.08 ± 0.013 μs  | 4.09 ± 0.021 μs  | 4.09 ± 0.027 μs    |
-| Hooks/Gamma/ccdf_ad_safe                                                      | 2.17 ± 0.031 μs  | 2.17 ± 0.03 μs   | 2.19 ± 0.98 μs   | 2.17 ± 0.029 μs  | 2.17 ± 0.031 μs  | 2.17 ± 0.034 μs    |
-| Hooks/Gamma/cdf_ad_safe                                                       | 2.11 ± 0.03 μs   | 2.11 ± 0.032 μs  | 2.11 ± 0.029 μs  | 2.11 ± 0.029 μs  | 2.1 ± 0.029 μs   | 2.11 ± 0.034 μs    |
-| Hooks/Gamma/logccdf_ad_safe                                                   | 3.95 ± 0.028 μs  | 3.95 ± 0.031 μs  | 3.95 ± 0.032 μs  | 3.95 ± 0.032 μs  | 3.95 ± 0.03 μs   | 3.95 ± 0.031 μs    |
-| Hooks/Gamma/logcdf_ad_safe                                                    | 3.53 ± 0.03 μs   | 3.53 ± 0.029 μs  | 3.53 ± 0.03 μs   | 3.53 ± 0.03 μs   | 3.53 ± 0.03 μs   | 3.53 ± 0.031 μs    |
-| Hooks/Gamma/pdf_ad_safe                                                       | 2.27 ± 0.016 μs  | 2.27 ± 0.049 μs  | 2.27 ± 0.051 μs  | 2.27 ± 0.016 μs  | 2.27 ± 0.013 μs  | 2.27 ± 0.014 μs    |
-| Hooks/Normal (fall-through)/cdf_ad_safe                                       | 0.972 ± 0.026 μs | 0.972 ± 0.021 μs | 0.978 ± 0.023 μs | 0.974 ± 0.016 μs | 0.973 ± 0.017 μs | 1 ± 0.026 μs       |
-| Hooks/Normal (fall-through)/logcdf_ad_safe                                    | 2.57 ± 0.028 μs  | 2.57 ± 0.032 μs  | 2.56 ± 0.046 μs  | 2.57 ± 0.041 μs  | 2.56 ± 0.033 μs  | 2.57 ± 0.06 μs     |
-| Hooks/Normal (fall-through)/pdf_ad_safe                                       | 0.465 ± 0.003 μs | 0.465 ± 0.003 μs | 0.465 ± 0.003 μs | 0.465 ± 0.003 μs | 0.465 ± 0.003 μs | 0.465 ± 0.004 μs   |
-| Hooks/_beta_cdf/broadcast                                                     | 10.8 ± 3.3 μs    | 10.7 ± 3.3 μs    | 10.8 ± 3.3 μs    | 10.8 ± 3.4 μs    | 10.9 ± 3.4 μs    | 10.7 ± 3 μs        |
-| Hooks/_beta_cdf/scalar                                                        | 0.07 ± 0.001 μs  | 0.068 ± 0.001 μs | 0.07 ± 0.001 μs  | 0.07 ± 0.001 μs  | 0.07 ± 0.001 μs  | 0.07 ± 0.008 μs    |
-| Hooks/_gamma_cdf/broadcast                                                    | 2.1 ± 0.03 μs    | 2.1 ± 0.031 μs   | 2.1 ± 0.03 μs    | 2.1 ± 0.03 μs    | 2.1 ± 0.034 μs   | 2.1 ± 0.032 μs     |
-| Hooks/_gamma_cdf/scalar                                                       | 22 ± 1 ns        | 22 ± 0 ns        | 22 ± 0 ns        | 22 ± 0 ns        | 22 ± 0 ns        | 22 ± 0 ns          |
-| AD gradients/logcdf_ad_safe Skellam/Mooncake reverse                          |                  |                  |                  |                  |                  | 0.0755 ± 0.0053 ms |
-| AD gradients/ccdf_ad_safe Skellam/ReverseDiff (tape)                          |                  |                  |                  |                  |                  | 31 ± 0.73 μs       |
-| AD gradients/logccdf_ad_safe location-scale TDist/Mooncake forward            |                  |                  |                  |                  |                  | 21.1 ± 1.2 μs      |
-| AD gradients/nondifferentiable captured value/ForwardDiff                     |                  |                  |                  |                  |                  | 0.377 ± 0.022 μs   |
-| AD gradients/primal_distribution left-truncated window/ReverseDiff (compiled) |                  |                  |                  |                  |                  | 3.31 ± 0.36 μs     |
-| AD gradients/_t_cdf direct/ForwardDiff                                        |                  |                  |                  |                  |                  | 1.05 ± 0.014 μs    |
-| AD gradients/logccdf_ad_safe GeneralizedGamma/Mooncake reverse                |                  |                  |                  |                  |                  | 14.2 ± 0.78 μs     |
-| AD gradients/ccdf_ad_safe Beta/Mooncake forward                               |                  |                  |                  |                  |                  | 12.6 ± 0.56 μs     |
-| AD gradients/_gamma_cdf direct/Enzyme forward                                 |                  |                  |                  |                  |                  | 4.82 ± 0.12 μs     |
-| AD gradients/cdf_ad_safe location-scale TDist/ForwardDiff                     |                  |                  |                  |                  |                  | 2.94 ± 0.19 μs     |
-| AD gradients/pdf_ad_safe GeneralizedGamma/ForwardDiff                         |                  |                  |                  |                  |                  | 1.28 ± 0.046 μs    |
-| AD gradients/logcdf_ad_safe LogNormal/Mooncake reverse                        |                  |                  |                  |                  |                  | 13.5 ± 0.79 μs     |
-| AD gradients/pdf_ad_safe LogNormal/Mooncake reverse                           |                  |                  |                  |                  |                  | 18.5 ± 3.9 μs      |
-| AD gradients/pdf_ad_safe Beta/ReverseDiff (tape)                              |                  |                  |                  |                  |                  | 18.7 ± 1 μs        |
-| AD gradients/logcdf_ad_safe Skellam/ReverseDiff (compiled)                    |                  |                  |                  |                  |                  | 30.8 ± 1.2 μs      |
-| AD gradients/logcdf_ad_safe Gamma/ReverseDiff (tape)                          |                  |                  |                  |                  |                  | 5.05 ± 0.5 μs      |
-| AD gradients/ad_eltype seeds a differentiable buffer/Enzyme reverse           |                  |                  |                  |                  |                  | 0.083 ± 0.007 μs   |
-| AD gradients/ad_eltype seeds a differentiable buffer/Mooncake forward         |                  |                  |                  |                  |                  | 4.27 ± 0.35 μs     |
-| AD gradients/ccdf_ad_safe Gamma/Enzyme forward                                |                  |                  |                  |                  |                  | 5.55 ± 0.19 μs     |
-| AD gradients/logccdf_ad_safe Weibull/ReverseDiff (tape)                       |                  |                  |                  |                  |                  | 5.22 ± 0.56 μs     |
-| AD gradients/ccdf_ad_safe Beta/ReverseDiff (compiled)                         |                  |                  |                  |                  |                  | 9.07 ± 0.53 μs     |
-| AD gradients/pdf_ad_safe GeneralizedGamma/Enzyme forward                      |                  |                  |                  |                  |                  | 5.65 ± 0.31 μs     |
-| AD gradients/logsumexp_stream geometric/ForwardDiff                           |                  |                  |                  |                  |                  | 1.58 ± 0.014 μs    |
-| AD gradients/_t_cdf direct/ReverseDiff (tape)                                 |                  |                  |                  |                  |                  | 3.21 ± 0.26 μs     |
-| AD gradients/_skellam_cdf direct (k >= 0)/Mooncake reverse                    |                  |                  |                  |                  |                  | 12.5 ± 0.35 μs     |
-| AD gradients/pdf_ad_safe Beta/ForwardDiff                                     |                  |                  |                  |                  |                  | 1.07 ± 0.029 μs    |
-| AD gradients/logccdf_ad_safe Weibull/Mooncake forward                         |                  |                  |                  |                  |                  | 6.09 ± 0.52 μs     |
-| AD gradients/nondifferentiable array argument/Mooncake reverse                |                  |                  |                  |                  |                  | 3.86 ± 0.37 μs     |
-| AD gradients/ccdf_ad_safe Gamma/Mooncake forward                              |                  |                  |                  |                  |                  | 8.08 ± 0.43 μs     |
-| AD gradients/cdf_ad_safe Weibull/Enzyme reverse                               |                  |                  |                  |                  |                  | 0.225 ± 0.007 μs   |
-| AD gradients/cdf_ad_safe Gamma/Enzyme reverse                                 |                  |                  |                  |                  |                  | 1.03 ± 0.038 μs    |
-| AD gradients/logcdf_ad_safe LogNormal/ReverseDiff (compiled)                  |                  |                  |                  |                  |                  | 10.9 ± 0.78 μs     |
-| AD gradients/nondifferentiable wrapped term/ReverseDiff (tape)                |                  |                  |                  |                  |                  | 0.795 ± 0.055 μs   |
-| AD gradients/logcdf_ad_safe location-scale TDist/ReverseDiff (compiled)       |                  |                  |                  |                  |                  | 25.4 ± 1.3 μs      |
-| AD gradients/logccdf_ad_safe Skellam/Mooncake reverse                         |                  |                  |                  |                  |                  | 0.0756 ± 0.0052 ms |
-| AD gradients/logcdf_ad_safe TDist/Mooncake forward                            |                  |                  |                  |                  |                  | 12.5 ± 0.58 μs     |
-| AD gradients/cdf_ad_safe Gamma/ReverseDiff (tape)                             |                  |                  |                  |                  |                  | 4.56 ± 0.6 μs      |
-| AD gradients/logcdf_ad_safe GeneralizedGamma/Mooncake forward                 |                  |                  |                  |                  |                  | 16.9 ± 0.58 μs     |
-| AD gradients/cdf_ad_safe location-scale TDist/ReverseDiff (compiled)          |                  |                  |                  |                  |                  | 25.3 ± 1.8 μs      |
-| AD gradients/ccdf_ad_safe GeneralizedGamma/Enzyme forward                     |                  |                  |                  |                  |                  | 6.64 ± 0.12 μs     |
-| AD gradients/logcdf GeneralizedGamma/ReverseDiff (compiled)                   |                  |                  |                  |                  |                  | 13.1 ± 0.83 μs     |
-| AD gradients/pdf_ad_safe Gamma/Mooncake reverse                               |                  |                  |                  |                  |                  | 23.5 ± 3 μs        |
-| AD gradients/logccdf_ad_safe Beta/ReverseDiff (tape)                          |                  |                  |                  |                  |                  | 7.87 ± 0.62 μs     |
-| AD gradients/logcdf_ad_safe GeneralizedGamma/Enzyme forward                   |                  |                  |                  |                  |                  | 7.37 ± 0.28 μs     |
-| AD gradients/cdf_ad_safe LogNormal/ReverseDiff (tape)                         |                  |                  |                  |                  |                  | 8.41 ± 0.59 μs     |
-| AD gradients/ccdf_ad_safe Weibull/Enzyme reverse                              |                  |                  |                  |                  |                  | 0.205 ± 0.005 μs   |
-| AD gradients/logcdf GeneralizedGamma/ReverseDiff (tape)                       |                  |                  |                  |                  |                  | 13.2 ± 0.77 μs     |
-| AD gradients/ccdf_ad_safe Skellam/Enzyme reverse                              |                  |                  |                  |                  |                  | 26 ± 0.85 μs       |
-| AD gradients/ccdf_ad_safe GeneralizedGamma/Mooncake reverse                   |                  |                  |                  |                  |                  | 14.3 ± 1.1 μs      |
-| AD gradients/pdf_ad_safe Gamma/ReverseDiff (compiled)                         |                  |                  |                  |                  |                  | 14.9 ± 1.1 μs      |
-| AD gradients/logcdf_ad_safe TDist/Enzyme reverse                              |                  |                  |                  |                  |                  | 2.71 ± 0.11 μs     |
-| AD gradients/logccdf_ad_safe Skellam/Enzyme forward                           |                  |                  |                  |                  |                  | 0.0516 ± 0.0017 ms |
-| AD gradients/logccdf_ad_safe Gamma/Mooncake forward                           |                  |                  |                  |                  |                  | 8.62 ± 0.4 μs      |
-| AD gradients/_skellam_cdf direct (k < 0)/Mooncake reverse                     |                  |                  |                  |                  |                  | 13.7 ± 0.62 μs     |
-| AD gradients/logcdf_ad_safe Weibull/ForwardDiff                               |                  |                  |                  |                  |                  | 0.591 ± 0.011 μs   |
-| AD gradients/nondifferentiable array argument/Mooncake forward                |                  |                  |                  |                  |                  | 4.38 ± 0.4 μs      |
-| AD gradients/ad_eltype seeds a differentiable buffer/Enzyme forward           |                  |                  |                  |                  |                  | 4.57 ± 0.1 μs      |
-| AD gradients/logcdf_ad_safe Gamma/ReverseDiff (compiled)                      |                  |                  |                  |                  |                  | 4.83 ± 0.56 μs     |
-| AD gradients/pdf_ad_safe Beta/ReverseDiff (compiled)                          |                  |                  |                  |                  |                  | 18.7 ± 1 μs        |
-| AD gradients/_skellam_cdf direct (k < 0)/Enzyme reverse                       |                  |                  |                  |                  |                  | 4.49 ± 0.26 μs     |
-| AD gradients/ccdf_ad_safe Gamma/ReverseDiff (compiled)                        |                  |                  |                  |                  |                  | 6.32 ± 0.32 μs     |
-| AD gradients/ccdf_ad_safe TDist/ReverseDiff (tape)                            |                  |                  |                  |                  |                  | 15.5 ± 0.67 μs     |
-| AD gradients/fixed_draw pinned realisation/Enzyme reverse                     |                  |                  |                  |                  |                  | 0.048 ± 0.004 μs   |
-| AD gradients/logsumexp_stream geometric/Mooncake reverse                      |                  |                  |                  |                  |                  | 12.2 ± 2.2 μs      |
-| AD gradients/logccdf_ad_safe Weibull/Mooncake reverse                         |                  |                  |                  |                  |                  | 17.1 ± 2.6 μs      |
-| AD gradients/_skellam_cdf direct (k < 0)/ReverseDiff (compiled)               |                  |                  |                  |                  |                  | 5.14 ± 0.093 μs    |
-| AD gradients/cdf_ad_safe Beta/ReverseDiff (compiled)                          |                  |                  |                  |                  |                  | 7.25 ± 0.42 μs     |
-| AD gradients/cdf_ad_safe Gamma/ForwardDiff                                    |                  |                  |                  |                  |                  | 1.38 ± 0.042 μs    |
-| AD gradients/_beta_cdf direct/Mooncake forward                                |                  |                  |                  |                  |                  | 5.65 ± 0.31 μs     |
-| AD gradients/logcdf_ad_safe location-scale TDist/ForwardDiff                  |                  |                  |                  |                  |                  | 3.15 ± 0.029 μs    |
-| AD gradients/logccdf_ad_safe Weibull/Enzyme reverse                           |                  |                  |                  |                  |                  | 0.189 ± 0.004 μs   |
-| AD gradients/logccdf_ad_safe TDist/Enzyme reverse                             |                  |                  |                  |                  |                  | 2.65 ± 0.17 μs     |
-| AD gradients/logccdf_ad_safe location-scale TDist/ForwardDiff                 |                  |                  |                  |                  |                  | 3.08 ± 0.11 μs     |
-| AD gradients/primal_distribution truncated window/Enzyme forward              |                  |                  |                  |                  |                  | 4.75 ± 0.073 μs    |
-| AD gradients/logsumexp_stream geometric/ReverseDiff (compiled)                |                  |                  |                  |                  |                  | 0.083 ± 0.016 ms   |
-| AD gradients/logcdf_ad_safe LogNormal/Enzyme reverse                          |                  |                  |                  |                  |                  | 0.362 ± 0.013 μs   |
-| AD gradients/logccdf_ad_safe Gamma/Enzyme forward                             |                  |                  |                  |                  |                  | 5.68 ± 0.21 μs     |
-| AD gradients/pdf_ad_safe Weibull/Mooncake reverse                             |                  |                  |                  |                  |                  | 23.5 ± 3.5 μs      |
-| AD gradients/ccdf_ad_safe Beta/Enzyme forward                                 |                  |                  |                  |                  |                  | 7.25 ± 0.087 μs    |
-| AD gradients/_gamma_cdf direct/Mooncake reverse                               |                  |                  |                  |                  |                  | 4.42 ± 0.34 μs     |
-| AD gradients/cdf_ad_safe GeneralizedGamma/Mooncake forward                    |                  |                  |                  |                  |                  | 16.7 ± 0.64 μs     |
-| AD gradients/logccdf_ad_safe Gamma/ReverseDiff (tape)                         |                  |                  |                  |                  |                  | 4.79 ± 0.41 μs     |
-| AD gradients/logccdf_ad_safe GeneralizedGamma/ForwardDiff                     |                  |                  |                  |                  |                  | 2.46 ± 0.031 μs    |
-| AD gradients/_skellam_cdf direct (k >= 0)/Mooncake forward                    |                  |                  |                  |                  |                  | 19.5 ± 0.73 μs     |
-| AD gradients/pdf_ad_safe GeneralizedGamma/Mooncake forward                    |                  |                  |                  |                  |                  | 15.2 ± 0.85 μs     |
-| AD gradients/nondifferentiable wrapped term/ReverseDiff (compiled)            |                  |                  |                  |                  |                  | 0.815 ± 0.059 μs   |
-| AD gradients/cdf_ad_safe Beta/Enzyme reverse                                  |                  |                  |                  |                  |                  | 2.58 ± 0.086 μs    |
-| AD gradients/pdf_ad_safe LogNormal/ReverseDiff (tape)                         |                  |                  |                  |                  |                  | 12 ± 0.88 μs       |
-| AD gradients/cdf_ad_safe GeneralizedGamma/ReverseDiff (compiled)              |                  |                  |                  |                  |                  | 12.5 ± 0.86 μs     |
-| AD gradients/cdf_ad_safe Skellam/Mooncake reverse                             |                  |                  |                  |                  |                  | 0.0736 ± 0.0048 ms |
-| AD gradients/ccdf_ad_safe Skellam/Enzyme forward                              |                  |                  |                  |                  |                  | 30.3 ± 0.96 μs     |
-| AD gradients/pdf_ad_safe LogNormal/ReverseDiff (compiled)                     |                  |                  |                  |                  |                  | 12 ± 0.81 μs       |
-| AD gradients/ccdf_ad_safe LogNormal/Mooncake forward                          |                  |                  |                  |                  |                  | 8.76 ± 0.52 μs     |
-| AD gradients/ccdf_ad_safe Weibull/ReverseDiff (tape)                          |                  |                  |                  |                  |                  | 6.04 ± 0.57 μs     |
-| AD gradients/nondifferentiable wrapped term/ForwardDiff                       |                  |                  |                  |                  |                  | 0.339 ± 0.011 μs   |
-| AD gradients/cdf_ad_safe Skellam/Enzyme forward                               |                  |                  |                  |                  |                  | 29.4 ± 1.8 μs      |
-| AD gradients/pdf_ad_safe Beta/Enzyme reverse                                  |                  |                  |                  |                  |                  | 2.47 ± 0.26 μs     |
-| AD gradients/pdf_ad_safe GeneralizedGamma/Mooncake reverse                    |                  |                  |                  |                  |                  | 15.4 ± 0.87 μs     |
-| AD gradients/cdf_ad_safe LogNormal/Mooncake reverse                           |                  |                  |                  |                  |                  | 18.3 ± 4.5 μs      |
-| AD gradients/_t_cdf direct/Mooncake forward                                   |                  |                  |                  |                  |                  | 6.99 ± 0.3 μs      |
-| AD gradients/logccdf_ad_safe LogNormal/Enzyme forward                         |                  |                  |                  |                  |                  | 4.71 ± 0.15 μs     |
-| AD gradients/ccdf_ad_safe GeneralizedGamma/ReverseDiff (tape)                 |                  |                  |                  |                  |                  | 14.8 ± 0.92 μs     |
-| AD gradients/cdf_ad_safe TDist/ForwardDiff                                    |                  |                  |                  |                  |                  | 2.4 ± 0.022 μs     |
-| AD gradients/logccdf_ad_safe Gamma/ReverseDiff (compiled)                     |                  |                  |                  |                  |                  | 4.79 ± 0.38 μs     |
-| AD gradients/logpdf Gamma at shape 1/Enzyme forward                           |                  |                  |                  |                  |                  | 4.73 ± 0.16 μs     |
-| AD gradients/logcdf_ad_safe Weibull/Enzyme forward                            |                  |                  |                  |                  |                  | 4.64 ± 0.17 μs     |
-| AD gradients/logccdf_ad_safe location-scale TDist/Enzyme forward              |                  |                  |                  |                  |                  | 7.33 ± 0.37 μs     |
-| AD gradients/logccdf_ad_safe Skellam/ReverseDiff (tape)                       |                  |                  |                  |                  |                  | 30.9 ± 0.86 μs     |
-| AD gradients/logcdf_ad_safe TDist/ReverseDiff (compiled)                      |                  |                  |                  |                  |                  | 15.3 ± 0.82 μs     |
-| AD gradients/fixed_draw pinned realisation/Mooncake forward                   |                  |                  |                  |                  |                  | 4.09 ± 0.3 μs      |
-| AD gradients/logccdf_ad_safe location-scale TDist/ReverseDiff (tape)          |                  |                  |                  |                  |                  | 25.1 ± 1.6 μs      |
-| AD gradients/ccdf_ad_safe Gamma/Enzyme reverse                                |                  |                  |                  |                  |                  | 1.01 ± 0.014 μs    |
-| AD gradients/logccdf_ad_safe Skellam/Enzyme reverse                           |                  |                  |                  |                  |                  | 0.0468 ± 0.0016 ms |
-| AD gradients/cdf_ad_safe Gamma/Mooncake reverse                               |                  |                  |                  |                  |                  | 18.9 ± 2.5 μs      |
-| AD gradients/logcdf_ad_safe Gamma/Mooncake reverse                            |                  |                  |                  |                  |                  | 19.1 ± 2.7 μs      |
-| AD gradients/cdf_ad_safe GeneralizedGamma/Mooncake reverse                    |                  |                  |                  |                  |                  | 14.4 ± 0.91 μs     |
-| AD gradients/logcdf_ad_safe location-scale TDist/Mooncake forward             |                  |                  |                  |                  |                  | 21.5 ± 0.86 μs     |
-| AD gradients/logcdf_ad_safe TDist/Mooncake reverse                            |                  |                  |                  |                  |                  | 21 ± 4.3 μs        |
-| AD gradients/ccdf_ad_safe location-scale TDist/ReverseDiff (compiled)         |                  |                  |                  |                  |                  | 26.1 ± 1.5 μs      |
-| AD gradients/cdf_ad_safe Skellam/ForwardDiff                                  |                  |                  |                  |                  |                  | 25.8 ± 0.16 μs     |
-| AD gradients/ccdf_ad_safe LogNormal/ReverseDiff (compiled)                    |                  |                  |                  |                  |                  | 8.31 ± 0.72 μs     |
-| AD gradients/logcdf_ad_safe TDist/ReverseDiff (tape)                          |                  |                  |                  |                  |                  | 15.4 ± 0.85 μs     |
-| AD gradients/nondifferentiable captured value/Mooncake forward                |                  |                  |                  |                  |                  | 4.17 ± 0.31 μs     |
-| AD gradients/cdf_ad_safe Skellam/Mooncake forward                             |                  |                  |                  |                  |                  | 0.103 ± 0.0024 ms  |
-| AD gradients/pdf_ad_safe Gamma/Enzyme reverse                                 |                  |                  |                  |                  |                  | 0.402 ± 0.005 μs   |
-| AD gradients/cdf_ad_safe Weibull/ReverseDiff (compiled)                       |                  |                  |                  |                  |                  | 6.3 ± 0.68 μs      |
-| AD gradients/cdf_ad_safe Weibull/ReverseDiff (tape)                           |                  |                  |                  |                  |                  | 6.52 ± 0.59 μs     |
-| AD gradients/logcdf GeneralizedGamma/ForwardDiff                              |                  |                  |                  |                  |                  | 2.38 ± 0.038 μs    |
-| AD gradients/logsumexp_stream geometric/ReverseDiff (tape)                    |                  |                  |                  |                  |                  | 0.083 ± 0.017 ms   |
-| AD gradients/nondifferentiable array argument/Enzyme reverse                  |                  |                  |                  |                  |                  | 0.056 ± 0.002 μs   |
-| AD gradients/pdf_ad_safe Beta/Enzyme forward                                  |                  |                  |                  |                  |                  | 5.1 ± 0.27 μs      |
-| AD gradients/primal_distribution truncated window/Mooncake reverse            |                  |                  |                  |                  |                  | 14.8 ± 0.81 μs     |
-| AD gradients/cdf_ad_safe LogNormal/Mooncake forward                           |                  |                  |                  |                  |                  | 8.56 ± 0.36 μs     |
-| AD gradients/ccdf_ad_safe LogNormal/ForwardDiff                               |                  |                  |                  |                  |                  | 0.695 ± 0.2 μs     |
-| AD gradients/logcdf_ad_safe Beta/Enzyme forward                               |                  |                  |                  |                  |                  | 7.92 ± 0.29 μs     |
-| AD gradients/_beta_cdf direct/ReverseDiff (tape)                              |                  |                  |                  |                  |                  | 0.97 ± 0.051 μs    |
-| AD gradients/_t_cdf direct/Enzyme reverse                                     |                  |                  |                  |                  |                  | 0.65 ± 0.006 μs    |
-| AD gradients/_skellam_cdf direct (k < 0)/Mooncake forward                     |                  |                  |                  |                  |                  | 20.8 ± 0.81 μs     |
-| AD gradients/ccdf_ad_safe Gamma/ForwardDiff                                   |                  |                  |                  |                  |                  | 1.35 ± 0.026 μs    |
-| AD gradients/pdf_ad_safe Beta/Mooncake reverse                                |                  |                  |                  |                  |                  | 24.2 ± 3.7 μs      |
-| AD gradients/logccdf_ad_safe location-scale TDist/Mooncake reverse            |                  |                  |                  |                  |                  | 20.2 ± 1.4 μs      |
-| AD gradients/primal_distribution left-truncated window/Enzyme forward         |                  |                  |                  |                  |                  | 4.67 ± 0.17 μs     |
-| AD gradients/_beta_cdf direct/Enzyme forward                                  |                  |                  |                  |                  |                  | 4.95 ± 0.15 μs     |
-| AD gradients/fixed_draw pinned realisation/ReverseDiff (tape)                 |                  |                  |                  |                  |                  | 0.82 ± 0.12 μs     |
-| AD gradients/logccdf_ad_safe Beta/Enzyme reverse                              |                  |                  |                  |                  |                  | 3.31 ± 0.13 μs     |
-| AD gradients/logcdf GeneralizedGamma/Enzyme reverse                           |                  |                  |                  |                  |                  | 3.15 ± 0.014 μs    |
-| AD gradients/logccdf_ad_safe Gamma/Mooncake reverse                           |                  |                  |                  |                  |                  | 19.4 ± 2.4 μs      |
-| AD gradients/cdf_ad_safe TDist/ReverseDiff (tape)                             |                  |                  |                  |                  |                  | 15.5 ± 0.78 μs     |
-| AD gradients/logccdf_ad_safe Beta/ReverseDiff (compiled)                      |                  |                  |                  |                  |                  | 7.91 ± 0.62 μs     |
-| AD gradients/logccdf_ad_safe Weibull/Enzyme forward                           |                  |                  |                  |                  |                  | 4.61 ± 0.17 μs     |
-| AD gradients/logcdf_ad_safe Gamma/Enzyme forward                              |                  |                  |                  |                  |                  | 5.87 ± 0.083 μs    |
-| AD gradients/ccdf_ad_safe Skellam/Mooncake forward                            |                  |                  |                  |                  |                  | 0.103 ± 0.0038 ms  |
-| AD gradients/ccdf_ad_safe location-scale TDist/Mooncake reverse               |                  |                  |                  |                  |                  | 20 ± 1 μs          |
-| AD gradients/logccdf_ad_safe TDist/Enzyme forward                             |                  |                  |                  |                  |                  | 6.81 ± 0.086 μs    |
-| AD gradients/primal_distribution left-truncated window/ReverseDiff (tape)     |                  |                  |                  |                  |                  | 3.26 ± 0.38 μs     |
-| AD gradients/_skellam_cdf direct (k >= 0)/ReverseDiff (tape)                  |                  |                  |                  |                  |                  | 4.56 ± 0.16 μs     |
-| AD gradients/primal_distribution left-truncated window/Mooncake reverse       |                  |                  |                  |                  |                  | 11.3 ± 0.65 μs     |
-| AD gradients/cdf_ad_safe LogNormal/ReverseDiff (compiled)                     |                  |                  |                  |                  |                  | 8.46 ± 0.56 μs     |
-| AD gradients/logccdf_ad_safe GeneralizedGamma/ReverseDiff (tape)              |                  |                  |                  |                  |                  | 12.6 ± 0.59 μs     |
-| AD gradients/logcdf GeneralizedGamma/Enzyme forward                           |                  |                  |                  |                  |                  | 7.4 ± 0.11 μs      |
-| AD gradients/pdf_ad_safe Weibull/Enzyme reverse                               |                  |                  |                  |                  |                  | 0.303 ± 0.014 μs   |
-| AD gradients/pdf_ad_safe Gamma/Mooncake forward                               |                  |                  |                  |                  |                  | 10 ± 0.56 μs       |
-| AD gradients/ccdf_ad_safe Beta/Mooncake reverse                               |                  |                  |                  |                  |                  | 23.1 ± 3.2 μs      |
-| AD gradients/nondifferentiable wrapped term/Mooncake reverse                  |                  |                  |                  |                  |                  | 3.95 ± 0.31 μs     |
-| AD gradients/ccdf_ad_safe Beta/Enzyme reverse                                 |                  |                  |                  |                  |                  | 2.65 ± 0.046 μs    |
-| AD gradients/cdf_ad_safe GeneralizedGamma/Enzyme reverse                      |                  |                  |                  |                  |                  | 2.38 ± 0.013 μs    |
-| AD gradients/cdf_ad_safe Gamma/Mooncake forward                               |                  |                  |                  |                  |                  | 8.03 ± 0.51 μs     |
-| AD gradients/_gamma_cdf direct/Enzyme reverse                                 |                  |                  |                  |                  |                  | 0.304 ± 0.004 μs   |
-| AD gradients/logcdf_ad_safe Skellam/ReverseDiff (tape)                        |                  |                  |                  |                  |                  | 30.9 ± 1.1 μs      |
-| AD gradients/nondifferentiable array argument/ReverseDiff (compiled)          |                  |                  |                  |                  |                  | 0.846 ± 0.13 μs    |
-| AD gradients/logcdf_ad_safe Beta/Mooncake forward                             |                  |                  |                  |                  |                  | 12.8 ± 0.6 μs      |
-| AD gradients/logcdf_ad_safe LogNormal/Mooncake forward                        |                  |                  |                  |                  |                  | 11.8 ± 0.56 μs     |
-| AD gradients/_beta_cdf direct/ForwardDiff                                     |                  |                  |                  |                  |                  | 0.793 ± 0.028 μs   |
-| AD gradients/fixed_draw pinned realisation/ForwardDiff                        |                  |                  |                  |                  |                  | 0.385 ± 0.01 μs    |
-| AD gradients/pdf_ad_safe Beta/Mooncake forward                                |                  |                  |                  |                  |                  | 11.6 ± 0.63 μs     |
-| AD gradients/ccdf_ad_safe Weibull/Mooncake reverse                            |                  |                  |                  |                  |                  | 10.2 ± 0.81 μs     |
-| AD gradients/pdf_ad_safe Gamma/ForwardDiff                                    |                  |                  |                  |                  |                  | 0.696 ± 0.019 μs   |
-| AD gradients/pdf_ad_safe GeneralizedGamma/Enzyme reverse                      |                  |                  |                  |                  |                  | 1.34 ± 0.043 μs    |
-| AD gradients/cdf_ad_safe LogNormal/ForwardDiff                                |                  |                  |                  |                  |                  | 0.576 ± 0.012 μs   |
-| AD gradients/nondifferentiable captured value/Mooncake reverse                |                  |                  |                  |                  |                  | 3.82 ± 0.36 μs     |
-| AD gradients/logpdf Gamma at shape 1/Mooncake reverse                         |                  |                  |                  |                  |                  | 23.3 ± 3.6 μs      |
-| AD gradients/logccdf_ad_safe Skellam/ReverseDiff (compiled)                   |                  |                  |                  |                  |                  | 30.8 ± 1.3 μs      |
-| AD gradients/logcdf_ad_safe LogNormal/ReverseDiff (tape)                      |                  |                  |                  |                  |                  | 11.1 ± 0.72 μs     |
-| AD gradients/pdf_ad_safe Weibull/ReverseDiff (tape)                           |                  |                  |                  |                  |                  | 17.1 ± 0.97 μs     |
-| AD gradients/_skellam_cdf direct (k < 0)/ReverseDiff (tape)                   |                  |                  |                  |                  |                  | 5.12 ± 0.17 μs     |
-| AD gradients/logcdf_ad_safe Beta/ReverseDiff (tape)                           |                  |                  |                  |                  |                  | 7.52 ± 0.35 μs     |
-| AD gradients/ccdf_ad_safe GeneralizedGamma/ReverseDiff (compiled)             |                  |                  |                  |                  |                  | 14.3 ± 1.1 μs      |
-| AD gradients/logcdf_ad_safe GeneralizedGamma/Mooncake reverse                 |                  |                  |                  |                  |                  | 14 ± 0.85 μs       |
-| AD gradients/ccdf_ad_safe Skellam/Mooncake reverse                            |                  |                  |                  |                  |                  | 0.0751 ± 0.0057 ms |
-| AD gradients/logccdf_ad_safe Beta/Enzyme forward                              |                  |                  |                  |                  |                  | 8.02 ± 0.15 μs     |
-| AD gradients/logcdf_ad_safe Skellam/ForwardDiff                               |                  |                  |                  |                  |                  | 24.5 ± 0.88 μs     |
-| AD gradients/pdf_ad_safe LogNormal/Enzyme forward                             |                  |                  |                  |                  |                  | 4.63 ± 0.11 μs     |
-| AD gradients/ccdf_ad_safe location-scale TDist/Mooncake forward               |                  |                  |                  |                  |                  | 21.4 ± 0.82 μs     |
-| AD gradients/_gamma_cdf direct/ReverseDiff (tape)                             |                  |                  |                  |                  |                  | 0.829 ± 0.048 μs   |
-| AD gradients/cdf_ad_safe Beta/ForwardDiff                                     |                  |                  |                  |                  |                  | 3.21 ± 0.12 μs     |
-| AD gradients/cdf_ad_safe Skellam/ReverseDiff (compiled)                       |                  |                  |                  |                  |                  | 30 ± 1.2 μs        |
-| AD gradients/logcdf_ad_safe Gamma/ForwardDiff                                 |                  |                  |                  |                  |                  | 1.42 ± 0.024 μs    |
-| AD gradients/logcdf_ad_safe Gamma/Mooncake forward                            |                  |                  |                  |                  |                  | 8.53 ± 0.49 μs     |
-| AD gradients/logcdf GeneralizedGamma/Mooncake forward                         |                  |                  |                  |                  |                  | 17 ± 0.53 μs       |
-| AD gradients/cdf_ad_safe location-scale TDist/Mooncake forward                |                  |                  |                  |                  |                  | 21.1 ± 1 μs        |
-| AD gradients/logpdf Gamma at shape 1/Enzyme reverse                           |                  |                  |                  |                  |                  | 0.311 ± 0.008 μs   |
-| AD gradients/pdf_ad_safe Weibull/ReverseDiff (compiled)                       |                  |                  |                  |                  |                  | 16.9 ± 1 μs        |
-| AD gradients/logccdf_ad_safe LogNormal/Mooncake forward                       |                  |                  |                  |                  |                  | 11.8 ± 0.57 μs     |
-| AD gradients/primal_distribution truncated window/Mooncake forward            |                  |                  |                  |                  |                  | 13.2 ± 0.6 μs      |
-| AD gradients/fixed_draw pinned realisation/Enzyme forward                     |                  |                  |                  |                  |                  | 4.51 ± 0.08 μs     |
-| AD gradients/logcdf_ad_safe Weibull/Mooncake forward                          |                  |                  |                  |                  |                  | 8.55 ± 0.46 μs     |
-| AD gradients/logpdf Gamma at shape 1/ForwardDiff                              |                  |                  |                  |                  |                  | 0.622 ± 0.045 μs   |
-| AD gradients/logccdf_ad_safe Skellam/ForwardDiff                              |                  |                  |                  |                  |                  | 25.9 ± 0.76 μs     |
-| AD gradients/ccdf_ad_safe GeneralizedGamma/ForwardDiff                        |                  |                  |                  |                  |                  | 2.36 ± 0.047 μs    |
-| AD gradients/ccdf_ad_safe TDist/Enzyme reverse                                |                  |                  |                  |                  |                  | 2.24 ± 0.044 μs    |
-| AD gradients/logccdf_ad_safe GeneralizedGamma/ReverseDiff (compiled)          |                  |                  |                  |                  |                  | 12.6 ± 0.57 μs     |
-| AD gradients/logsumexp_stream geometric/Enzyme forward                        |                  |                  |                  |                  |                  | 5.53 ± 0.2 μs      |
-| AD gradients/pdf_ad_safe Gamma/ReverseDiff (tape)                             |                  |                  |                  |                  |                  | 15.3 ± 1 μs        |
-| AD gradients/cdf_ad_safe Beta/ReverseDiff (tape)                              |                  |                  |                  |                  |                  | 7.22 ± 0.35 μs     |
-| AD gradients/ccdf_ad_safe GeneralizedGamma/Enzyme reverse                     |                  |                  |                  |                  |                  | 2.38 ± 0.014 μs    |
-| AD gradients/pdf_ad_safe LogNormal/Mooncake forward                           |                  |                  |                  |                  |                  | 8.53 ± 0.41 μs     |
-| AD gradients/logcdf_ad_safe Beta/Mooncake reverse                             |                  |                  |                  |                  |                  | 22.7 ± 3.2 μs      |
-| AD gradients/pdf_ad_safe Weibull/Enzyme forward                               |                  |                  |                  |                  |                  | 4.63 ± 0.24 μs     |
-| AD gradients/cdf_ad_safe TDist/Enzyme reverse                                 |                  |                  |                  |                  |                  | 2.26 ± 0.17 μs     |
-| AD gradients/logcdf_ad_safe Weibull/ReverseDiff (tape)                        |                  |                  |                  |                  |                  | 5.63 ± 0.43 μs     |
-| AD gradients/cdf_ad_safe Beta/Enzyme forward                                  |                  |                  |                  |                  |                  | 7.21 ± 0.082 μs    |
-| AD gradients/cdf_ad_safe TDist/Mooncake reverse                               |                  |                  |                  |                  |                  | 19.9 ± 3.7 μs      |
-| AD gradients/ccdf_ad_safe TDist/ReverseDiff (compiled)                        |                  |                  |                  |                  |                  | 15.4 ± 0.8 μs      |
-| AD gradients/logcdf_ad_safe location-scale TDist/ReverseDiff (tape)           |                  |                  |                  |                  |                  | 25.5 ± 1.1 μs      |
-| AD gradients/ccdf_ad_safe LogNormal/Enzyme reverse                            |                  |                  |                  |                  |                  | 0.29 ± 0.004 μs    |
-| AD gradients/logccdf_ad_safe TDist/ReverseDiff (compiled)                     |                  |                  |                  |                  |                  | 15.3 ± 1 μs        |
-| AD gradients/logccdf_ad_safe LogNormal/ReverseDiff (compiled)                 |                  |                  |                  |                  |                  | 9.41 ± 0.76 μs     |
-| AD gradients/logccdf_ad_safe Beta/Mooncake forward                            |                  |                  |                  |                  |                  | 13 ± 0.62 μs       |
-| AD gradients/ccdf_ad_safe Beta/ForwardDiff                                    |                  |                  |                  |                  |                  | 3.19 ± 0.12 μs     |
-| AD gradients/cdf_ad_safe TDist/Mooncake forward                               |                  |                  |                  |                  |                  | 11.6 ± 0.57 μs     |
-| AD gradients/logccdf_ad_safe location-scale TDist/ReverseDiff (compiled)      |                  |                  |                  |                  |                  | 25.6 ± 1.6 μs      |
-| AD gradients/nondifferentiable wrapped term/Mooncake forward                  |                  |                  |                  |                  |                  | 4.17 ± 0.26 μs     |
-| AD gradients/logccdf_ad_safe Weibull/ReverseDiff (compiled)                   |                  |                  |                  |                  |                  | 5.43 ± 0.56 μs     |
-| AD gradients/_skellam_cdf direct (k >= 0)/Enzyme forward                      |                  |                  |                  |                  |                  | 8.82 ± 0.27 μs     |
-| AD gradients/_t_cdf direct/Enzyme forward                                     |                  |                  |                  |                  |                  | 5.13 ± 0.18 μs     |
-| AD gradients/logcdf_ad_safe Weibull/Mooncake reverse                          |                  |                  |                  |                  |                  | 22 ± 3.2 μs        |
-| AD gradients/primal_distribution truncated window/ReverseDiff (tape)          |                  |                  |                  |                  |                  | 3.74 ± 0.46 μs     |
-| AD gradients/nondifferentiable array argument/Enzyme forward                  |                  |                  |                  |                  |                  | 4.55 ± 0.075 μs    |
-| AD gradients/ad_eltype seeds a differentiable buffer/ForwardDiff              |                  |                  |                  |                  |                  | 0.389 ± 0.021 μs   |
-| AD gradients/cdf_ad_safe Skellam/ReverseDiff (tape)                           |                  |                  |                  |                  |                  | 30 ± 1 μs          |
-| AD gradients/logcdf_ad_safe location-scale TDist/Enzyme reverse               |                  |                  |                  |                  |                  | 3.13 ± 0.19 μs     |
-| AD gradients/_t_cdf direct/Mooncake reverse                                   |                  |                  |                  |                  |                  | 6.67 ± 0.35 μs     |
-| AD gradients/cdf_ad_safe Weibull/Mooncake reverse                             |                  |                  |                  |                  |                  | 9.89 ± 0.75 μs     |
-| AD gradients/logccdf_ad_safe GeneralizedGamma/Enzyme forward                  |                  |                  |                  |                  |                  | 6.6 ± 0.29 μs      |
-| AD gradients/logpdf Gamma at shape 1/Mooncake forward                         |                  |                  |                  |                  |                  | 9.7 ± 0.66 μs      |
-| AD gradients/nondifferentiable wrapped term/Enzyme reverse                    |                  |                  |                  |                  |                  | 0.045 ± 0.003 μs   |
-| AD gradients/logcdf_ad_safe GeneralizedGamma/ReverseDiff (compiled)           |                  |                  |                  |                  |                  | 13.3 ± 0.75 μs     |
-| AD gradients/cdf_ad_safe LogNormal/Enzyme forward                             |                  |                  |                  |                  |                  | 4.48 ± 0.2 μs      |
-| AD gradients/logcdf_ad_safe location-scale TDist/Enzyme forward               |                  |                  |                  |                  |                  | 7.59 ± 0.099 μs    |
-| AD gradients/logccdf_ad_safe LogNormal/ForwardDiff                            |                  |                  |                  |                  |                  | 0.638 ± 0.011 μs   |
-| AD gradients/logsumexp_stream geometric/Mooncake forward                      |                  |                  |                  |                  |                  | 8.37 ± 0.4 μs      |
-| AD gradients/pdf_ad_safe Weibull/ForwardDiff                                  |                  |                  |                  |                  |                  | 0.604 ± 0.01 μs    |
-| AD gradients/ccdf_ad_safe location-scale TDist/ReverseDiff (tape)             |                  |                  |                  |                  |                  | 26.4 ± 1.4 μs      |
-| AD gradients/cdf_ad_safe location-scale TDist/Mooncake reverse                |                  |                  |                  |                  |                  | 19.8 ± 1.6 μs      |
-| AD gradients/cdf_ad_safe TDist/Enzyme forward                                 |                  |                  |                  |                  |                  | 6.25 ± 0.22 μs     |
-| AD gradients/logccdf_ad_safe Gamma/ForwardDiff                                |                  |                  |                  |                  |                  | 1.46 ± 0.053 μs    |
-| AD gradients/logcdf_ad_safe TDist/Enzyme forward                              |                  |                  |                  |                  |                  | 6.75 ± 0.16 μs     |
-| AD gradients/ccdf_ad_safe GeneralizedGamma/Mooncake forward                   |                  |                  |                  |                  |                  | 16.3 ± 0.97 μs     |
-| AD gradients/logcdf_ad_safe Beta/ReverseDiff (compiled)                       |                  |                  |                  |                  |                  | 7.29 ± 0.42 μs     |
-| AD gradients/logcdf_ad_safe GeneralizedGamma/ForwardDiff                      |                  |                  |                  |                  |                  | 2.37 ± 0.041 μs    |
-| AD gradients/_gamma_cdf direct/ReverseDiff (compiled)                         |                  |                  |                  |                  |                  | 0.833 ± 0.047 μs   |
-| AD gradients/logcdf_ad_safe Weibull/Enzyme reverse                            |                  |                  |                  |                  |                  | 0.257 ± 0.003 μs   |
-| AD gradients/_gamma_cdf direct/ForwardDiff                                    |                  |                  |                  |                  |                  | 0.647 ± 0.016 μs   |
-| AD gradients/_skellam_cdf direct (k < 0)/Enzyme forward                       |                  |                  |                  |                  |                  | 9.22 ± 0.3 μs      |
-| AD gradients/logccdf_ad_safe LogNormal/Enzyme reverse                         |                  |                  |                  |                  |                  | 0.358 ± 0.004 μs   |
-| AD gradients/ccdf_ad_safe Gamma/ReverseDiff (tape)                            |                  |                  |                  |                  |                  | 6.24 ± 0.39 μs     |
-| AD gradients/nondifferentiable captured value/ReverseDiff (compiled)          |                  |                  |                  |                  |                  | 1.14 ± 0.16 μs     |
-| AD gradients/logcdf_ad_safe GeneralizedGamma/ReverseDiff (tape)               |                  |                  |                  |                  |                  | 13.2 ± 0.81 μs     |
-| AD gradients/ccdf_ad_safe Gamma/Mooncake reverse                              |                  |                  |                  |                  |                  | 18.8 ± 2.8 μs      |
-| AD gradients/_skellam_cdf direct (k >= 0)/ReverseDiff (compiled)              |                  |                  |                  |                  |                  | 4.75 ± 0.09 μs     |
-| AD gradients/logccdf_ad_safe GeneralizedGamma/Mooncake forward                |                  |                  |                  |                  |                  | 17.1 ± 0.69 μs     |
-| AD gradients/ccdf_ad_safe Weibull/Mooncake forward                            |                  |                  |                  |                  |                  | 9.18 ± 0.58 μs     |
-| AD gradients/pdf_ad_safe GeneralizedGamma/ReverseDiff (tape)                  |                  |                  |                  |                  |                  | 27.7 ± 1.8 μs      |
-| AD gradients/logccdf_ad_safe TDist/Mooncake reverse                           |                  |                  |                  |                  |                  | 21.8 ± 4.2 μs      |
-| AD gradients/logccdf_ad_safe GeneralizedGamma/Enzyme reverse                  |                  |                  |                  |                  |                  | 2.5 ± 0.012 μs     |
-| AD gradients/logccdf_ad_safe TDist/Mooncake forward                           |                  |                  |                  |                  |                  | 13.2 ± 0.68 μs     |
-| AD gradients/ccdf_ad_safe LogNormal/Mooncake reverse                          |                  |                  |                  |                  |                  | 18.3 ± 4 μs        |
-| AD gradients/ccdf_ad_safe TDist/Mooncake reverse                              |                  |                  |                  |                  |                  | 19.6 ± 3.9 μs      |
-| AD gradients/_beta_cdf direct/ReverseDiff (compiled)                          |                  |                  |                  |                  |                  | 0.935 ± 0.047 μs   |
-| AD gradients/logcdf_ad_safe Skellam/Enzyme reverse                            |                  |                  |                  |                  |                  | 0.0468 ± 0.0015 ms |
-| AD gradients/nondifferentiable wrapped term/Enzyme forward                    |                  |                  |                  |                  |                  | 4.48 ± 0.17 μs     |
-| AD gradients/logcdf_ad_safe Skellam/Mooncake forward                          |                  |                  |                  |                  |                  | 0.103 ± 0.0039 ms  |
-| AD gradients/pdf_ad_safe Weibull/Mooncake forward                             |                  |                  |                  |                  |                  | 9.42 ± 0.55 μs     |
-| AD gradients/primal_distribution truncated window/Enzyme reverse              |                  |                  |                  |                  |                  | 0.243 ± 0.008 μs   |
-| AD gradients/cdf_ad_safe Weibull/Mooncake forward                             |                  |                  |                  |                  |                  | 9.24 ± 0.58 μs     |
-| AD gradients/nondifferentiable captured value/Enzyme forward                  |                  |                  |                  |                  |                  | 4.52 ± 0.071 μs    |
-| AD gradients/cdf_ad_safe location-scale TDist/ReverseDiff (tape)              |                  |                  |                  |                  |                  | 25.3 ± 1.4 μs      |
-| AD gradients/cdf_ad_safe GeneralizedGamma/ForwardDiff                         |                  |                  |                  |                  |                  | 2.33 ± 0.091 μs    |
-| AD gradients/ad_eltype seeds a differentiable buffer/ReverseDiff (tape)       |                  |                  |                  |                  |                  | 5.22 ± 0.46 μs     |
-| AD gradients/ccdf_ad_safe LogNormal/Enzyme forward                            |                  |                  |                  |                  |                  | 4.71 ± 0.07 μs     |
-| AD gradients/logccdf_ad_safe TDist/ForwardDiff                                |                  |                  |                  |                  |                  | 2.5 ± 0.097 μs     |
-| AD gradients/logcdf GeneralizedGamma/Mooncake reverse                         |                  |                  |                  |                  |                  | 14.1 ± 0.7 μs      |
-| AD gradients/logcdf_ad_safe Skellam/Enzyme forward                            |                  |                  |                  |                  |                  | 0.0516 ± 0.0016 ms |
-| AD gradients/logsumexp_stream geometric/Enzyme reverse                        |                  |                  |                  |                  |                  | 1.85 ± 0.06 μs     |
-| AD gradients/fixed_draw pinned realisation/ReverseDiff (compiled)             |                  |                  |                  |                  |                  | 0.82 ± 0.083 μs    |
-| AD gradients/ccdf_ad_safe TDist/Mooncake forward                              |                  |                  |                  |                  |                  | 11.5 ± 0.45 μs     |
-| AD gradients/cdf_ad_safe location-scale TDist/Enzyme reverse                  |                  |                  |                  |                  |                  | 2.46 ± 0.11 μs     |
-| AD gradients/logccdf_ad_safe Gamma/Enzyme reverse                             |                  |                  |                  |                  |                  | 1.17 ± 0.009 μs    |
-| AD gradients/cdf_ad_safe Skellam/Enzyme reverse                               |                  |                  |                  |                  |                  | 24.7 ± 1.5 μs      |
-| AD gradients/ad_eltype seeds a differentiable buffer/Mooncake reverse         |                  |                  |                  |                  |                  | 5.11 ± 0.5 μs      |
-| AD gradients/_beta_cdf direct/Enzyme reverse                                  |                  |                  |                  |                  |                  | 0.437 ± 0.009 μs   |
-| AD gradients/nondifferentiable captured value/Enzyme reverse                  |                  |                  |                  |                  |                  | 0.048 ± 0.003 μs   |
-| AD gradients/ccdf_ad_safe Skellam/ForwardDiff                                 |                  |                  |                  |                  |                  | 25.2 ± 0.92 μs     |
-| AD gradients/logcdf_ad_safe LogNormal/ForwardDiff                             |                  |                  |                  |                  |                  | 0.584 ± 0.019 μs   |
-| AD gradients/ccdf_ad_safe LogNormal/ReverseDiff (tape)                        |                  |                  |                  |                  |                  | 8.24 ± 0.55 μs     |
-| AD gradients/cdf_ad_safe Beta/Mooncake forward                                |                  |                  |                  |                  |                  | 12.3 ± 0.61 μs     |
-| AD gradients/ad_eltype seeds a differentiable buffer/ReverseDiff (compiled)   |                  |                  |                  |                  |                  | 5.19 ± 0.44 μs     |
-| AD gradients/ccdf_ad_safe location-scale TDist/ForwardDiff                    |                  |                  |                  |                  |                  | 3.06 ± 0.1 μs      |
-| AD gradients/logcdf_ad_safe Beta/Enzyme reverse                               |                  |                  |                  |                  |                  | 3.33 ± 0.055 μs    |
-| AD gradients/_beta_cdf direct/Mooncake reverse                                |                  |                  |                  |                  |                  | 4.67 ± 0.34 μs     |
-| AD gradients/cdf_ad_safe TDist/ReverseDiff (compiled)                         |                  |                  |                  |                  |                  | 15.6 ± 0.7 μs      |
-| AD gradients/nondifferentiable array argument/ReverseDiff (tape)              |                  |                  |                  |                  |                  | 0.849 ± 0.13 μs    |
-| AD gradients/logccdf_ad_safe LogNormal/ReverseDiff (tape)                     |                  |                  |                  |                  |                  | 9.43 ± 0.7 μs      |
-| AD gradients/pdf_ad_safe Gamma/Enzyme forward                                 |                  |                  |                  |                  |                  | 4.85 ± 0.075 μs    |
-| AD gradients/primal_distribution left-truncated window/ForwardDiff            |                  |                  |                  |                  |                  | 0.605 ± 0.02 μs    |
-| AD gradients/logccdf_ad_safe LogNormal/Mooncake reverse                       |                  |                  |                  |                  |                  | 13.1 ± 0.88 μs     |
-| AD gradients/cdf_ad_safe Beta/Mooncake reverse                                |                  |                  |                  |                  |                  | 22.8 ± 3.3 μs      |
-| AD gradients/primal_distribution left-truncated window/Enzyme reverse         |                  |                  |                  |                  |                  | 0.322 ± 0.014 μs   |
-| AD gradients/cdf_ad_safe Weibull/Enzyme forward                               |                  |                  |                  |                  |                  | 4.67 ± 0.1 μs      |
-| AD gradients/cdf_ad_safe Weibull/ForwardDiff                                  |                  |                  |                  |                  |                  | 0.546 ± 0.026 μs   |
-| AD gradients/primal_distribution left-truncated window/Mooncake forward       |                  |                  |                  |                  |                  | 10.3 ± 0.5 μs      |
-| AD gradients/logccdf_ad_safe Skellam/Mooncake forward                         |                  |                  |                  |                  |                  | 0.104 ± 0.0014 ms  |
-| AD gradients/_gamma_cdf direct/Mooncake forward                               |                  |                  |                  |                  |                  | 5.21 ± 0.37 μs     |
-| AD gradients/logcdf_ad_safe Weibull/ReverseDiff (compiled)                    |                  |                  |                  |                  |                  | 5.42 ± 0.42 μs     |
-| AD gradients/cdf_ad_safe Gamma/Enzyme forward                                 |                  |                  |                  |                  |                  | 5.54 ± 0.2 μs      |
-| AD gradients/ccdf_ad_safe Weibull/Enzyme forward                              |                  |                  |                  |                  |                  | 4.63 ± 0.17 μs     |
-| AD gradients/logccdf_ad_safe Beta/Mooncake reverse                            |                  |                  |                  |                  |                  | 22.7 ± 2.8 μs      |
-| AD gradients/_skellam_cdf direct (k >= 0)/Enzyme reverse                      |                  |                  |                  |                  |                  | 4.13 ± 0.15 μs     |
-| AD gradients/logcdf_ad_safe LogNormal/Enzyme forward                          |                  |                  |                  |                  |                  | 4.68 ± 0.095 μs    |
-| AD gradients/fixed_draw pinned realisation/Mooncake reverse                   |                  |                  |                  |                  |                  | 3.86 ± 0.37 μs     |
-| AD gradients/_t_cdf direct/ReverseDiff (compiled)                             |                  |                  |                  |                  |                  | 3.17 ± 0.27 μs     |
-| AD gradients/logccdf_ad_safe TDist/ReverseDiff (tape)                         |                  |                  |                  |                  |                  | 15.4 ± 0.82 μs     |
-| AD gradients/pdf_ad_safe LogNormal/ForwardDiff                                |                  |                  |                  |                  |                  | 0.546 ± 0.009 μs   |
-| AD gradients/logpdf Gamma at shape 1/ReverseDiff (tape)                       |                  |                  |                  |                  |                  | 14.5 ± 1 μs        |
-| AD gradients/primal_distribution truncated window/ForwardDiff                 |                  |                  |                  |                  |                  | 0.597 ± 0.021 μs   |
-| AD gradients/primal_distribution truncated window/ReverseDiff (compiled)      |                  |                  |                  |                  |                  | 3.74 ± 0.46 μs     |
-| AD gradients/pdf_ad_safe GeneralizedGamma/ReverseDiff (compiled)              |                  |                  |                  |                  |                  | 28 ± 1.9 μs        |
-| AD gradients/ccdf_ad_safe TDist/ForwardDiff                                   |                  |                  |                  |                  |                  | 2.41 ± 0.041 μs    |
-| AD gradients/cdf_ad_safe Gamma/ReverseDiff (compiled)                         |                  |                  |                  |                  |                  | 4.56 ± 0.42 μs     |
-| AD gradients/_skellam_cdf direct (k >= 0)/ForwardDiff                         |                  |                  |                  |                  |                  | 4.55 ± 0.16 μs     |
-| AD gradients/logcdf_ad_safe Gamma/Enzyme reverse                              |                  |                  |                  |                  |                  | 1.33 ± 0.009 μs    |
-| AD gradients/ccdf_ad_safe location-scale TDist/Enzyme reverse                 |                  |                  |                  |                  |                  | 2.44 ± 0.11 μs     |
-| AD gradients/ccdf_ad_safe Weibull/ReverseDiff (compiled)                      |                  |                  |                  |                  |                  | 6.01 ± 0.53 μs     |
-| AD gradients/cdf_ad_safe GeneralizedGamma/Enzyme forward                      |                  |                  |                  |                  |                  | 6.55 ± 0.24 μs     |
-| AD gradients/logcdf_ad_safe GeneralizedGamma/Enzyme reverse                   |                  |                  |                  |                  |                  | 3.06 ± 0.1 μs      |
-| AD gradients/ccdf_ad_safe Skellam/ReverseDiff (compiled)                      |                  |                  |                  |                  |                  | 30.1 ± 1.6 μs      |
-| AD gradients/nondifferentiable captured value/ReverseDiff (tape)              |                  |                  |                  |                  |                  | 1.17 ± 0.18 μs     |
-| AD gradients/ccdf_ad_safe TDist/Enzyme forward                                |                  |                  |                  |                  |                  | 6.23 ± 0.23 μs     |
-| AD gradients/ccdf_ad_safe location-scale TDist/Enzyme forward                 |                  |                  |                  |                  |                  | 6.9 ± 0.095 μs     |
-| AD gradients/nondifferentiable array argument/ForwardDiff                     |                  |                  |                  |                  |                  | 0.362 ± 0.082 μs   |
-| AD gradients/logcdf_ad_safe TDist/ForwardDiff                                 |                  |                  |                  |                  |                  | 2.37 ± 0.077 μs    |
-| AD gradients/cdf_ad_safe location-scale TDist/Enzyme forward                  |                  |                  |                  |                  |                  | 6.73 ± 0.3 μs      |
-| AD gradients/logcdf_ad_safe location-scale TDist/Mooncake reverse             |                  |                  |                  |                  |                  | 19.9 ± 1.2 μs      |
-| AD gradients/logpdf Gamma at shape 1/ReverseDiff (compiled)                   |                  |                  |                  |                  |                  | 14.3 ± 1 μs        |
-| AD gradients/_skellam_cdf direct (k < 0)/ForwardDiff                          |                  |                  |                  |                  |                  | 4.92 ± 0.19 μs     |
-| AD gradients/ccdf_ad_safe Beta/ReverseDiff (tape)                             |                  |                  |                  |                  |                  | 9.15 ± 0.41 μs     |
-| AD gradients/logcdf_ad_safe Beta/ForwardDiff                                  |                  |                  |                  |                  |                  | 3.26 ± 0.17 μs     |
-| AD gradients/ccdf_ad_safe Weibull/ForwardDiff                                 |                  |                  |                  |                  |                  | 0.531 ± 0.022 μs   |
-| AD gradients/pdf_ad_safe LogNormal/Enzyme reverse                             |                  |                  |                  |                  |                  | 0.202 ± 0.003 μs   |
-| AD gradients/cdf_ad_safe GeneralizedGamma/ReverseDiff (tape)                  |                  |                  |                  |                  |                  | 12.4 ± 0.82 μs     |
-| AD gradients/cdf_ad_safe LogNormal/Enzyme reverse                             |                  |                  |                  |                  |                  | 0.285 ± 0.007 μs   |
-| AD gradients/logccdf_ad_safe Weibull/ForwardDiff                              |                  |                  |                  |                  |                  | 0.505 ± 0.024 μs   |
-| AD gradients/logccdf_ad_safe location-scale TDist/Enzyme reverse              |                  |                  |                  |                  |                  | 3.03 ± 0.14 μs     |
-| AD gradients/logccdf_ad_safe Beta/ForwardDiff                                 |                  |                  |                  |                  |                  | 3.28 ± 0.038 μs    |
-| time_to_load                                                                  | 0.343 ± 0.0064 s | 0.34 ± 0.0055 s  | 0.338 ± 0.0051 s | 0.338 ± 0.0023 s | 0.338 ± 0.0012 s | 0.339 ± 0.0041 s   |
+|                                                                               | v0.2.4           | v0.2.3           | v0.2.2           | v0.2.1           | v0.2.0           | e4a9f69fb7495f...   |
+|:------------------------------------------------------------------------------|:----------------:|:----------------:|:----------------:|:----------------:|:----------------:|:-------------------:|
+| Baseline/Beta/ccdf                                                            | 16.1 ± 3.5 μs    | 15.9 ± 3.6 μs    | 15.8 ± 3.5 μs    | 15.9 ± 3.6 μs    | 15.8 ± 3.6 μs    | 10.5 ± 3 μs         |
+| Baseline/Beta/cdf                                                             | 16.2 ± 3.7 μs    | 15.9 ± 3.6 μs    | 15.8 ± 3.6 μs    | 16 ± 3.7 μs      | 15.9 ± 3.7 μs    | 10.5 ± 2.9 μs       |
+| Baseline/Beta/logccdf                                                         | 18.1 ± 3.6 μs    | 18 ± 3.5 μs      | 17.8 ± 3.5 μs    | 18 ± 3.6 μs      | 18 ± 3.5 μs      | 12 ± 3 μs           |
+| Baseline/Beta/logcdf                                                          | 18.7 ± 3.6 μs    | 18.2 ± 3.5 μs    | 18.2 ± 3.6 μs    | 19.2 ± 3.6 μs    | 18.3 ± 3.7 μs    | 12.1 ± 2.2 μs       |
+| Baseline/Beta/pdf                                                             | 6.68 ± 0.13 μs   | 6.6 ± 0.13 μs    | 6.58 ± 0.15 μs   | 6.6 ± 0.13 μs    | 6.61 ± 0.14 μs   | 4.33 ± 0.14 μs      |
+| Baseline/Gamma/ccdf                                                           | 3.15 ± 0.1 μs    | 3.12 ± 0.089 μs  | 3.12 ± 0.092 μs  | 3.13 ± 0.099 μs  | 3.12 ± 0.095 μs  | 1.99 ± 0.12 μs      |
+| Baseline/Gamma/cdf                                                            | 3.15 ± 0.1 μs    | 3.12 ± 0.098 μs  | 3.12 ± 0.093 μs  | 3.13 ± 0.1 μs    | 3.12 ± 0.098 μs  | 2 ± 0.14 μs         |
+| Baseline/Gamma/logccdf                                                        | 5.37 ± 0.12 μs   | 5.39 ± 0.1 μs    | 5.36 ± 0.11 μs   | 5.36 ± 0.11 μs   | 5.36 ± 0.1 μs    | 3.55 ± 0.16 μs      |
+| Baseline/Gamma/logcdf                                                         | 5.04 ± 0.11 μs   | 5.05 ± 0.12 μs   | 5.05 ± 0.11 μs   | 5.03 ± 0.12 μs   | 5.06 ± 0.11 μs   | 3.47 ± 0.18 μs      |
+| Baseline/Gamma/pdf                                                            | 3.59 ± 0.11 μs   | 3.78 ± 0.13 μs   | 3.6 ± 0.11 μs    | 3.62 ± 0.13 μs   | 3.61 ± 0.12 μs   | 2.13 ± 0.14 μs      |
+| Hooks/Beta/ccdf_ad_safe                                                       | 15.6 ± 5.1 μs    | 15.6 ± 5 μs      | 15.6 ± 4.6 μs    | 15.5 ± 5 μs      | 15.7 ± 5 μs      | 15.5 ± 4.9 μs       |
+| Hooks/Beta/cdf_ad_safe                                                        | 15.5 ± 5 μs      | 15.5 ± 5 μs      | 15.5 ± 5.1 μs    | 15.5 ± 4.9 μs    | 15.7 ± 4.9 μs    | 15.6 ± 4.9 μs       |
+| Hooks/Beta/logccdf_ad_safe                                                    | 17.2 ± 4.7 μs    | 17.1 ± 4.9 μs    | 17.2 ± 4.9 μs    | 17.2 ± 4.8 μs    | 17.4 ± 1.1 μs    | 17.3 ± 5 μs         |
+| Hooks/Beta/logcdf_ad_safe                                                     | 17.1 ± 4.8 μs    | 17 ± 4.7 μs      | 17.1 ± 4.8 μs    | 17 ± 4.9 μs      | 16.7 ± 4.5 μs    | 16.8 ± 4.7 μs       |
+| Hooks/Beta/pdf_ad_safe                                                        | 5.6 ± 0.021 μs   | 5.59 ± 0.04 μs   | 5.69 ± 0.051 μs  | 5.57 ± 0.029 μs  | 5.6 ± 0.031 μs   | 5.66 ± 0.03 μs      |
+| Hooks/Gamma/ccdf_ad_safe                                                      | 3.02 ± 0.011 μs  | 3.01 ± 0.011 μs  | 3 ± 0.011 μs     | 3 ± 0.019 μs     | 2.99 ± 0.019 μs  | 3 ± 0.011 μs        |
+| Hooks/Gamma/cdf_ad_safe                                                       | 2.94 ± 0.011 μs  | 2.94 ± 0.021 μs  | 2.94 ± 0.019 μs  | 2.94 ± 0.019 μs  | 2.94 ± 0.011 μs  | 2.94 ± 0.02 μs      |
+| Hooks/Gamma/logccdf_ad_safe                                                   | 4.98 ± 0.02 μs   | 4.95 ± 0.02 μs   | 4.98 ± 0.03 μs   | 4.98 ± 0.021 μs  | 4.97 ± 0.03 μs   | 4.98 ± 0.03 μs      |
+| Hooks/Gamma/logcdf_ad_safe                                                    | 4.36 ± 0.011 μs  | 4.36 ± 0.01 μs   | 4.35 ± 0.011 μs  | 4.35 ± 0.011 μs  | 4.35 ± 0.02 μs   | 4.36 ± 0.01 μs      |
+| Hooks/Gamma/pdf_ad_safe                                                       | 2.93 ± 0.011 μs  | 2.94 ± 0.01 μs   | 2.94 ± 0.011 μs  | 2.93 ± 0.011 μs  | 2.93 ± 0.011 μs  | 2.94 ± 0.02 μs      |
+| Hooks/Normal (fall-through)/cdf_ad_safe                                       | 1.25 ± 0.02 μs   | 1.24 ± 0.02 μs   | 1.13 ± 0.02 μs   | 1.14 ± 0.019 μs  | 1.21 ± 0.021 μs  | 1.17 ± 0.02 μs      |
+| Hooks/Normal (fall-through)/logcdf_ad_safe                                    | 3.17 ± 0.01 μs   | 3.17 ± 0.011 μs  | 3.18 ± 0.011 μs  | 3.18 ± 0.01 μs   | 3.17 ± 0.011 μs  | 3.2 ± 0.019 μs      |
+| Hooks/Normal (fall-through)/pdf_ad_safe                                       | 0.561 ± 0.001 μs | 0.561 ± 0.001 μs | 0.561 ± 0.01 μs  | 0.571 ± 0.02 μs  | 0.561 ± 0.001 μs | 0.561 ± 0.001 μs    |
+| Hooks/_beta_cdf/broadcast                                                     | 15.6 ± 5.1 μs    | 15.5 ± 5 μs      | 15.6 ± 5 μs      | 15.5 ± 4.7 μs    | 15.3 ± 4.5 μs    | 15.4 ± 2 μs         |
+| Hooks/_beta_cdf/scalar                                                        | 0.07 ± 0 μs      | 0.07 ± 0 μs      | 0.07 ± 0 μs      | 0.07 ± 0 μs      | 0.07 ± 0 μs      | 0.07 ± 0 μs         |
+| Hooks/_gamma_cdf/broadcast                                                    | 2.95 ± 0.019 μs  | 2.97 ± 0.02 μs   | 2.94 ± 0.011 μs  | 2.96 ± 0.011 μs  | 2.94 ± 0.02 μs   | 2.95 ± 0.02 μs      |
+| Hooks/_gamma_cdf/scalar                                                       | 20 ± 10 ns       | 20 ± 10 ns       | 20 ± 10 ns       | 20 ± 10 ns       | 20 ± 10 ns       | 20 ± 10 ns          |
+| AD gradients/logcdf_ad_safe Skellam/Mooncake reverse                          |                  |                  |                  |                  |                  | 0.0872 ± 0.0048 ms  |
+| AD gradients/ccdf_ad_safe Skellam/ReverseDiff (tape)                          |                  |                  |                  |                  |                  | 0.0339 ± 0.00075 ms |
+| AD gradients/logccdf_ad_safe location-scale TDist/Mooncake forward            |                  |                  |                  |                  |                  | 24.2 ± 0.87 μs      |
+| AD gradients/nondifferentiable captured value/ForwardDiff                     |                  |                  |                  |                  |                  | 0.371 ± 0.03 μs     |
+| AD gradients/primal_distribution left-truncated window/ReverseDiff (compiled) |                  |                  |                  |                  |                  | 3.42 ± 0.23 μs      |
+| AD gradients/_t_cdf direct/ForwardDiff                                        |                  |                  |                  |                  |                  | 1.04 ± 0.01 μs      |
+| AD gradients/logccdf_ad_safe GeneralizedGamma/Mooncake reverse                |                  |                  |                  |                  |                  | 17.4 ± 0.83 μs      |
+| AD gradients/ccdf_ad_safe Beta/Mooncake forward                               |                  |                  |                  |                  |                  | 14 ± 0.51 μs        |
+| AD gradients/_gamma_cdf direct/Enzyme forward                                 |                  |                  |                  |                  |                  | 5.22 ± 0.081 μs     |
+| AD gradients/cdf_ad_safe location-scale TDist/ForwardDiff                     |                  |                  |                  |                  |                  | 3.15 ± 0.05 μs      |
+| AD gradients/pdf_ad_safe GeneralizedGamma/ForwardDiff                         |                  |                  |                  |                  |                  | 1.45 ± 0.019 μs     |
+| AD gradients/logcdf_ad_safe LogNormal/Mooncake reverse                        |                  |                  |                  |                  |                  | 15.2 ± 0.94 μs      |
+| AD gradients/pdf_ad_safe LogNormal/Mooncake reverse                           |                  |                  |                  |                  |                  | 21.6 ± 6 μs         |
+| AD gradients/pdf_ad_safe Beta/ReverseDiff (tape)                              |                  |                  |                  |                  |                  | 18.6 ± 0.58 μs      |
+| AD gradients/logcdf_ad_safe Skellam/ReverseDiff (compiled)                    |                  |                  |                  |                  |                  | 0.0338 ± 0.00044 ms |
+| AD gradients/logcdf_ad_safe Gamma/ReverseDiff (tape)                          |                  |                  |                  |                  |                  | 5.25 ± 0.51 μs      |
+| AD gradients/ad_eltype seeds a differentiable buffer/Enzyme reverse           |                  |                  |                  |                  |                  | 0.09 ± 0.011 μs     |
+| AD gradients/ad_eltype seeds a differentiable buffer/Mooncake forward         |                  |                  |                  |                  |                  | 4.96 ± 0.5 μs       |
+| AD gradients/ccdf_ad_safe Gamma/Enzyme forward                                |                  |                  |                  |                  |                  | 6.06 ± 0.07 μs      |
+| AD gradients/logccdf_ad_safe Weibull/ReverseDiff (tape)                       |                  |                  |                  |                  |                  | 5.3 ± 0.44 μs       |
+| AD gradients/ccdf_ad_safe Beta/ReverseDiff (compiled)                         |                  |                  |                  |                  |                  | 9.37 ± 0.36 μs      |
+| AD gradients/pdf_ad_safe GeneralizedGamma/Enzyme forward                      |                  |                  |                  |                  |                  | 5.98 ± 0.07 μs      |
+| AD gradients/logsumexp_stream geometric/ForwardDiff                           |                  |                  |                  |                  |                  | 1.65 ± 0.02 μs      |
+| AD gradients/_t_cdf direct/ReverseDiff (tape)                                 |                  |                  |                  |                  |                  | 3.26 ± 0.28 μs      |
+| AD gradients/_skellam_cdf direct (k >= 0)/Mooncake reverse                    |                  |                  |                  |                  |                  | 13.7 ± 0.44 μs      |
+| AD gradients/pdf_ad_safe Beta/ForwardDiff                                     |                  |                  |                  |                  |                  | 1.13 ± 0.089 μs     |
+| AD gradients/logccdf_ad_safe Weibull/Mooncake forward                         |                  |                  |                  |                  |                  | 6.65 ± 0.6 μs       |
+| AD gradients/nondifferentiable array argument/Mooncake reverse                |                  |                  |                  |                  |                  | 4.35 ± 0.54 μs      |
+| AD gradients/ccdf_ad_safe Gamma/Mooncake forward                              |                  |                  |                  |                  |                  | 9.2 ± 0.47 μs       |
+| AD gradients/cdf_ad_safe Weibull/Enzyme reverse                               |                  |                  |                  |                  |                  | 0.251 ± 0.011 μs    |
+| AD gradients/cdf_ad_safe Gamma/Enzyme reverse                                 |                  |                  |                  |                  |                  | 1.24 ± 0.001 μs     |
+| AD gradients/logcdf_ad_safe LogNormal/ReverseDiff (compiled)                  |                  |                  |                  |                  |                  | 11.3 ± 0.52 μs      |
+| AD gradients/nondifferentiable wrapped term/ReverseDiff (tape)                |                  |                  |                  |                  |                  | 0.821 ± 0.03 μs     |
+| AD gradients/logcdf_ad_safe location-scale TDist/ReverseDiff (compiled)       |                  |                  |                  |                  |                  | 25.8 ± 0.76 μs      |
+| AD gradients/logccdf_ad_safe Skellam/Mooncake reverse                         |                  |                  |                  |                  |                  | 0.0865 ± 0.0048 ms  |
+| AD gradients/logcdf_ad_safe TDist/Mooncake forward                            |                  |                  |                  |                  |                  | 14.8 ± 0.6 μs       |
+| AD gradients/cdf_ad_safe Gamma/ReverseDiff (tape)                             |                  |                  |                  |                  |                  | 4.9 ± 0.49 μs       |
+| AD gradients/logcdf_ad_safe GeneralizedGamma/Mooncake forward                 |                  |                  |                  |                  |                  | 20.8 ± 0.76 μs      |
+| AD gradients/cdf_ad_safe location-scale TDist/ReverseDiff (compiled)          |                  |                  |                  |                  |                  | 26.1 ± 0.77 μs      |
+| AD gradients/ccdf_ad_safe GeneralizedGamma/Enzyme forward                     |                  |                  |                  |                  |                  | 7.54 ± 0.14 μs      |
+| AD gradients/logcdf GeneralizedGamma/ReverseDiff (compiled)                   |                  |                  |                  |                  |                  | 14.2 ± 0.64 μs      |
+| AD gradients/pdf_ad_safe Gamma/Mooncake reverse                               |                  |                  |                  |                  |                  | 27.2 ± 3.5 μs       |
+| AD gradients/logccdf_ad_safe Beta/ReverseDiff (tape)                          |                  |                  |                  |                  |                  | 8.29 ± 0.53 μs      |
+| AD gradients/logcdf_ad_safe GeneralizedGamma/Enzyme forward                   |                  |                  |                  |                  |                  | 8.67 ± 0.1 μs       |
+| AD gradients/cdf_ad_safe LogNormal/ReverseDiff (tape)                         |                  |                  |                  |                  |                  | 8.89 ± 0.47 μs      |
+| AD gradients/ccdf_ad_safe Weibull/Enzyme reverse                              |                  |                  |                  |                  |                  | 0.241 ± 0.001 μs    |
+| AD gradients/logcdf GeneralizedGamma/ReverseDiff (tape)                       |                  |                  |                  |                  |                  | 14.2 ± 0.66 μs      |
+| AD gradients/ccdf_ad_safe Skellam/Enzyme reverse                              |                  |                  |                  |                  |                  | 28.4 ± 0.099 μs     |
+| AD gradients/ccdf_ad_safe GeneralizedGamma/Mooncake reverse                   |                  |                  |                  |                  |                  | 17.5 ± 1.1 μs       |
+| AD gradients/pdf_ad_safe Gamma/ReverseDiff (compiled)                         |                  |                  |                  |                  |                  | 16.1 ± 0.7 μs       |
+| AD gradients/logcdf_ad_safe TDist/Enzyme reverse                              |                  |                  |                  |                  |                  | 3.15 ± 0.08 μs      |
+| AD gradients/logccdf_ad_safe Skellam/Enzyme forward                           |                  |                  |                  |                  |                  | 0.0573 ± 0.00027 ms |
+| AD gradients/logccdf_ad_safe Gamma/Mooncake forward                           |                  |                  |                  |                  |                  | 9.9 ± 0.5 μs        |
+| AD gradients/_skellam_cdf direct (k < 0)/Mooncake reverse                     |                  |                  |                  |                  |                  | 15 ± 0.59 μs        |
+| AD gradients/logcdf_ad_safe Weibull/ForwardDiff                               |                  |                  |                  |                  |                  | 0.681 ± 0.01 μs     |
+| AD gradients/nondifferentiable array argument/Mooncake forward                |                  |                  |                  |                  |                  | 4.77 ± 0.55 μs      |
+| AD gradients/ad_eltype seeds a differentiable buffer/Enzyme forward           |                  |                  |                  |                  |                  | 4.88 ± 0.11 μs      |
+| AD gradients/logcdf_ad_safe Gamma/ReverseDiff (compiled)                      |                  |                  |                  |                  |                  | 5.27 ± 0.55 μs      |
+| AD gradients/pdf_ad_safe Beta/ReverseDiff (compiled)                          |                  |                  |                  |                  |                  | 18.5 ± 0.57 μs      |
+| AD gradients/_skellam_cdf direct (k < 0)/Enzyme reverse                       |                  |                  |                  |                  |                  | 5.13 ± 0.03 μs      |
+| AD gradients/ccdf_ad_safe Gamma/ReverseDiff (compiled)                        |                  |                  |                  |                  |                  | 6.46 ± 0.31 μs      |
+| AD gradients/ccdf_ad_safe TDist/ReverseDiff (tape)                            |                  |                  |                  |                  |                  | 16.3 ± 0.57 μs      |
+| AD gradients/fixed_draw pinned realisation/Enzyme reverse                     |                  |                  |                  |                  |                  | 0.041 ± 0.01 μs     |
+| AD gradients/logsumexp_stream geometric/Mooncake reverse                      |                  |                  |                  |                  |                  | 13 ± 2.7 μs         |
+| AD gradients/logccdf_ad_safe Weibull/Mooncake reverse                         |                  |                  |                  |                  |                  | 19.9 ± 2.8 μs       |
+| AD gradients/_skellam_cdf direct (k < 0)/ReverseDiff (compiled)               |                  |                  |                  |                  |                  | 5.74 ± 0.1 μs       |
+| AD gradients/cdf_ad_safe Beta/ReverseDiff (compiled)                          |                  |                  |                  |                  |                  | 7.46 ± 0.39 μs      |
+| AD gradients/cdf_ad_safe Gamma/ForwardDiff                                    |                  |                  |                  |                  |                  | 1.66 ± 0.04 μs      |
+| AD gradients/_beta_cdf direct/Mooncake forward                                |                  |                  |                  |                  |                  | 6.25 ± 0.34 μs      |
+| AD gradients/logcdf_ad_safe location-scale TDist/ForwardDiff                  |                  |                  |                  |                  |                  | 3.23 ± 0.06 μs      |
+| AD gradients/logccdf_ad_safe Weibull/Enzyme reverse                           |                  |                  |                  |                  |                  | 0.2 ± 0.001 μs      |
+| AD gradients/logccdf_ad_safe TDist/Enzyme reverse                             |                  |                  |                  |                  |                  | 3.23 ± 0.15 μs      |
+| AD gradients/logccdf_ad_safe location-scale TDist/ForwardDiff                 |                  |                  |                  |                  |                  | 3.24 ± 0.031 μs     |
+| AD gradients/primal_distribution truncated window/Enzyme forward              |                  |                  |                  |                  |                  | 5.06 ± 0.11 μs      |
+| AD gradients/logsumexp_stream geometric/ReverseDiff (compiled)                |                  |                  |                  |                  |                  | 0.084 ± 0.021 ms    |
+| AD gradients/logcdf_ad_safe LogNormal/Enzyme reverse                          |                  |                  |                  |                  |                  | 0.341 ± 0.009 μs    |
+| AD gradients/logccdf_ad_safe Gamma/Enzyme forward                             |                  |                  |                  |                  |                  | 6.26 ± 0.09 μs      |
+| AD gradients/pdf_ad_safe Weibull/Mooncake reverse                             |                  |                  |                  |                  |                  | 27.1 ± 4.2 μs       |
+| AD gradients/ccdf_ad_safe Beta/Enzyme forward                                 |                  |                  |                  |                  |                  | 7.83 ± 0.09 μs      |
+| AD gradients/_gamma_cdf direct/Mooncake reverse                               |                  |                  |                  |                  |                  | 5.07 ± 0.48 μs      |
+| AD gradients/cdf_ad_safe GeneralizedGamma/Mooncake forward                    |                  |                  |                  |                  |                  | 20.8 ± 0.75 μs      |
+| AD gradients/logccdf_ad_safe Gamma/ReverseDiff (tape)                         |                  |                  |                  |                  |                  | 5.07 ± 0.32 μs      |
+| AD gradients/logccdf_ad_safe GeneralizedGamma/ForwardDiff                     |                  |                  |                  |                  |                  | 3.24 ± 0.03 μs      |
+| AD gradients/_skellam_cdf direct (k >= 0)/Mooncake forward                    |                  |                  |                  |                  |                  | 21.8 ± 0.41 μs      |
+| AD gradients/pdf_ad_safe GeneralizedGamma/Mooncake forward                    |                  |                  |                  |                  |                  | 17.9 ± 0.69 μs      |
+| AD gradients/nondifferentiable wrapped term/ReverseDiff (compiled)            |                  |                  |                  |                  |                  | 0.822 ± 0.031 μs    |
+| AD gradients/cdf_ad_safe Beta/Enzyme reverse                                  |                  |                  |                  |                  |                  | 2.99 ± 0.011 μs     |
+| AD gradients/pdf_ad_safe LogNormal/ReverseDiff (tape)                         |                  |                  |                  |                  |                  | 12.2 ± 0.58 μs      |
+| AD gradients/cdf_ad_safe GeneralizedGamma/ReverseDiff (compiled)              |                  |                  |                  |                  |                  | 13.6 ± 0.66 μs      |
+| AD gradients/cdf_ad_safe Skellam/Mooncake reverse                             |                  |                  |                  |                  |                  | 0.0865 ± 0.0039 ms  |
+| AD gradients/ccdf_ad_safe Skellam/Enzyme forward                              |                  |                  |                  |                  |                  | 0.0335 ± 0.00016 ms |
+| AD gradients/pdf_ad_safe LogNormal/ReverseDiff (compiled)                     |                  |                  |                  |                  |                  | 12.2 ± 0.55 μs      |
+| AD gradients/ccdf_ad_safe LogNormal/Mooncake forward                          |                  |                  |                  |                  |                  | 9.68 ± 0.64 μs      |
+| AD gradients/ccdf_ad_safe Weibull/ReverseDiff (tape)                          |                  |                  |                  |                  |                  | 6.02 ± 0.4 μs       |
+| AD gradients/nondifferentiable wrapped term/ForwardDiff                       |                  |                  |                  |                  |                  | 0.371 ± 0.001 μs    |
+| AD gradients/cdf_ad_safe Skellam/Enzyme forward                               |                  |                  |                  |                  |                  | 0.0335 ± 0.00015 ms |
+| AD gradients/pdf_ad_safe Beta/Enzyme reverse                                  |                  |                  |                  |                  |                  | 2.66 ± 0.26 μs      |
+| AD gradients/pdf_ad_safe GeneralizedGamma/Mooncake reverse                    |                  |                  |                  |                  |                  | 17.9 ± 0.86 μs      |
+| AD gradients/cdf_ad_safe LogNormal/Mooncake reverse                           |                  |                  |                  |                  |                  | 21.6 ± 6.1 μs       |
+| AD gradients/_t_cdf direct/Mooncake forward                                   |                  |                  |                  |                  |                  | 7.7 ± 0.37 μs       |
+| AD gradients/logccdf_ad_safe LogNormal/Enzyme forward                         |                  |                  |                  |                  |                  | 5.05 ± 0.07 μs      |
+| AD gradients/ccdf_ad_safe GeneralizedGamma/ReverseDiff (tape)                 |                  |                  |                  |                  |                  | 15.7 ± 0.7 μs       |
+| AD gradients/cdf_ad_safe TDist/ForwardDiff                                    |                  |                  |                  |                  |                  | 2.58 ± 0.019 μs     |
+| AD gradients/logccdf_ad_safe Gamma/ReverseDiff (compiled)                     |                  |                  |                  |                  |                  | 5.09 ± 0.38 μs      |
+| AD gradients/logpdf Gamma at shape 1/Enzyme forward                           |                  |                  |                  |                  |                  | 5.13 ± 0.1 μs       |
+| AD gradients/logcdf_ad_safe Weibull/Enzyme forward                            |                  |                  |                  |                  |                  | 5.04 ± 0.061 μs     |
+| AD gradients/logccdf_ad_safe location-scale TDist/Enzyme forward              |                  |                  |                  |                  |                  | 8.4 ± 0.1 μs        |
+| AD gradients/logccdf_ad_safe Skellam/ReverseDiff (tape)                       |                  |                  |                  |                  |                  | 0.0339 ± 0.00067 ms |
+| AD gradients/logcdf_ad_safe TDist/ReverseDiff (compiled)                      |                  |                  |                  |                  |                  | 16.2 ± 0.63 μs      |
+| AD gradients/fixed_draw pinned realisation/Mooncake forward                   |                  |                  |                  |                  |                  | 4.52 ± 0.39 μs      |
+| AD gradients/logccdf_ad_safe location-scale TDist/ReverseDiff (tape)          |                  |                  |                  |                  |                  | 26.3 ± 0.81 μs      |
+| AD gradients/ccdf_ad_safe Gamma/Enzyme reverse                                |                  |                  |                  |                  |                  | 1.25 ± 0.001 μs     |
+| AD gradients/logccdf_ad_safe Skellam/Enzyme reverse                           |                  |                  |                  |                  |                  | 0.0522 ± 0.00016 ms |
+| AD gradients/cdf_ad_safe Gamma/Mooncake reverse                               |                  |                  |                  |                  |                  | 22 ± 2.9 μs         |
+| AD gradients/logcdf_ad_safe Gamma/Mooncake reverse                            |                  |                  |                  |                  |                  | 22.4 ± 3 μs         |
+| AD gradients/cdf_ad_safe GeneralizedGamma/Mooncake reverse                    |                  |                  |                  |                  |                  | 17.5 ± 1 μs         |
+| AD gradients/logcdf_ad_safe location-scale TDist/Mooncake forward             |                  |                  |                  |                  |                  | 24.2 ± 0.89 μs      |
+| AD gradients/logcdf_ad_safe TDist/Mooncake reverse                            |                  |                  |                  |                  |                  | 24.7 ± 5.8 μs       |
+| AD gradients/ccdf_ad_safe location-scale TDist/ReverseDiff (compiled)         |                  |                  |                  |                  |                  | 27.1 ± 0.79 μs      |
+| AD gradients/cdf_ad_safe Skellam/ForwardDiff                                  |                  |                  |                  |                  |                  | 28.6 ± 0.11 μs      |
+| AD gradients/ccdf_ad_safe LogNormal/ReverseDiff (compiled)                    |                  |                  |                  |                  |                  | 8.55 ± 0.49 μs      |
+| AD gradients/logcdf_ad_safe TDist/ReverseDiff (tape)                          |                  |                  |                  |                  |                  | 16.3 ± 0.56 μs      |
+| AD gradients/nondifferentiable captured value/Mooncake forward                |                  |                  |                  |                  |                  | 4.57 ± 0.39 μs      |
+| AD gradients/cdf_ad_safe Skellam/Mooncake forward                             |                  |                  |                  |                  |                  | 0.123 ± 0.0014 ms   |
+| AD gradients/pdf_ad_safe Gamma/Enzyme reverse                                 |                  |                  |                  |                  |                  | 0.421 ± 0.01 μs     |
+| AD gradients/cdf_ad_safe Weibull/ReverseDiff (compiled)                       |                  |                  |                  |                  |                  | 6.49 ± 0.47 μs      |
+| AD gradients/cdf_ad_safe Weibull/ReverseDiff (tape)                           |                  |                  |                  |                  |                  | 6.49 ± 0.49 μs      |
+| AD gradients/logcdf GeneralizedGamma/ForwardDiff                              |                  |                  |                  |                  |                  | 3.1 ± 0.15 μs       |
+| AD gradients/logsumexp_stream geometric/ReverseDiff (tape)                    |                  |                  |                  |                  |                  | 0.0858 ± 0.023 ms   |
+| AD gradients/nondifferentiable array argument/Enzyme reverse                  |                  |                  |                  |                  |                  | 0.06 ± 0.001 μs     |
+| AD gradients/pdf_ad_safe Beta/Enzyme forward                                  |                  |                  |                  |                  |                  | 5.76 ± 0.091 μs     |
+| AD gradients/primal_distribution truncated window/Mooncake reverse            |                  |                  |                  |                  |                  | 17.1 ± 0.95 μs      |
+| AD gradients/cdf_ad_safe LogNormal/Mooncake forward                           |                  |                  |                  |                  |                  | 9.33 ± 0.48 μs      |
+| AD gradients/ccdf_ad_safe LogNormal/ForwardDiff                               |                  |                  |                  |                  |                  | 0.581 ± 0.09 μs     |
+| AD gradients/logcdf_ad_safe Beta/Enzyme forward                               |                  |                  |                  |                  |                  | 8.86 ± 0.11 μs      |
+| AD gradients/_beta_cdf direct/ReverseDiff (tape)                              |                  |                  |                  |                  |                  | 1.07 ± 0.02 μs      |
+| AD gradients/_t_cdf direct/Enzyme reverse                                     |                  |                  |                  |                  |                  | 0.711 ± 0.01 μs     |
+| AD gradients/_skellam_cdf direct (k < 0)/Mooncake forward                     |                  |                  |                  |                  |                  | 23.3 ± 0.45 μs      |
+| AD gradients/ccdf_ad_safe Gamma/ForwardDiff                                   |                  |                  |                  |                  |                  | 1.64 ± 0.011 μs     |
+| AD gradients/pdf_ad_safe Beta/Mooncake reverse                                |                  |                  |                  |                  |                  | 29.1 ± 4.1 μs       |
+| AD gradients/logccdf_ad_safe location-scale TDist/Mooncake reverse            |                  |                  |                  |                  |                  | 22.9 ± 1.3 μs       |
+| AD gradients/primal_distribution left-truncated window/Enzyme forward         |                  |                  |                  |                  |                  | 5.04 ± 0.051 μs     |
+| AD gradients/_beta_cdf direct/Enzyme forward                                  |                  |                  |                  |                  |                  | 5.37 ± 0.07 μs      |
+| AD gradients/fixed_draw pinned realisation/ReverseDiff (tape)                 |                  |                  |                  |                  |                  | 0.832 ± 0.091 μs    |
+| AD gradients/logccdf_ad_safe Beta/Enzyme reverse                              |                  |                  |                  |                  |                  | 3.83 ± 0.05 μs      |
+| AD gradients/logcdf GeneralizedGamma/Enzyme reverse                           |                  |                  |                  |                  |                  | 3.99 ± 0.011 μs     |
+| AD gradients/logccdf_ad_safe Gamma/Mooncake reverse                           |                  |                  |                  |                  |                  | 22.4 ± 2.5 μs       |
+| AD gradients/cdf_ad_safe TDist/ReverseDiff (tape)                             |                  |                  |                  |                  |                  | 16.4 ± 0.73 μs      |
+| AD gradients/logccdf_ad_safe Beta/ReverseDiff (compiled)                      |                  |                  |                  |                  |                  | 8.26 ± 0.49 μs      |
+| AD gradients/logccdf_ad_safe Weibull/Enzyme forward                           |                  |                  |                  |                  |                  | 5 ± 0.93 μs         |
+| AD gradients/logcdf_ad_safe Gamma/Enzyme forward                              |                  |                  |                  |                  |                  | 6.44 ± 0.08 μs      |
+| AD gradients/ccdf_ad_safe Skellam/Mooncake forward                            |                  |                  |                  |                  |                  | 0.117 ± 0.0013 ms   |
+| AD gradients/ccdf_ad_safe location-scale TDist/Mooncake reverse               |                  |                  |                  |                  |                  | 23 ± 3.6 μs         |
+| AD gradients/logccdf_ad_safe TDist/Enzyme forward                             |                  |                  |                  |                  |                  | 7.54 ± 0.08 μs      |
+| AD gradients/primal_distribution left-truncated window/ReverseDiff (tape)     |                  |                  |                  |                  |                  | 3.4 ± 0.22 μs       |
+| AD gradients/_skellam_cdf direct (k >= 0)/ReverseDiff (tape)                  |                  |                  |                  |                  |                  | 5.24 ± 0.059 μs     |
+| AD gradients/primal_distribution left-truncated window/Mooncake reverse       |                  |                  |                  |                  |                  | 12.7 ± 0.73 μs      |
+| AD gradients/cdf_ad_safe LogNormal/ReverseDiff (compiled)                     |                  |                  |                  |                  |                  | 8.94 ± 0.44 μs      |
+| AD gradients/logccdf_ad_safe GeneralizedGamma/ReverseDiff (tape)              |                  |                  |                  |                  |                  | 13.5 ± 0.45 μs      |
+| AD gradients/logcdf GeneralizedGamma/Enzyme forward                           |                  |                  |                  |                  |                  | 8.68 ± 0.1 μs       |
+| AD gradients/pdf_ad_safe Weibull/Enzyme reverse                               |                  |                  |                  |                  |                  | 0.39 ± 0.01 μs      |
+| AD gradients/pdf_ad_safe Gamma/Mooncake forward                               |                  |                  |                  |                  |                  | 11.2 ± 0.63 μs      |
+| AD gradients/ccdf_ad_safe Beta/Mooncake reverse                               |                  |                  |                  |                  |                  | 25.9 ± 3.3 μs       |
+| AD gradients/nondifferentiable wrapped term/Mooncake reverse                  |                  |                  |                  |                  |                  | 4.23 ± 0.42 μs      |
+| AD gradients/ccdf_ad_safe Beta/Enzyme reverse                                 |                  |                  |                  |                  |                  | 2.97 ± 0.011 μs     |
+| AD gradients/cdf_ad_safe GeneralizedGamma/Enzyme reverse                      |                  |                  |                  |                  |                  | 2.81 ± 0.01 μs      |
+| AD gradients/cdf_ad_safe Gamma/Mooncake forward                               |                  |                  |                  |                  |                  | 9.43 ± 0.55 μs      |
+| AD gradients/_gamma_cdf direct/Enzyme reverse                                 |                  |                  |                  |                  |                  | 0.36 ± 0.01 μs      |
+| AD gradients/logcdf_ad_safe Skellam/ReverseDiff (tape)                        |                  |                  |                  |                  |                  | 0.0339 ± 0.00044 ms |
+| AD gradients/nondifferentiable array argument/ReverseDiff (compiled)          |                  |                  |                  |                  |                  | 0.851 ± 0.06 μs     |
+| AD gradients/logcdf_ad_safe Beta/Mooncake forward                             |                  |                  |                  |                  |                  | 14.4 ± 0.56 μs      |
+| AD gradients/logcdf_ad_safe LogNormal/Mooncake forward                        |                  |                  |                  |                  |                  | 13.1 ± 0.72 μs      |
+| AD gradients/_beta_cdf direct/ForwardDiff                                     |                  |                  |                  |                  |                  | 0.852 ± 0.011 μs    |
+| AD gradients/fixed_draw pinned realisation/ForwardDiff                        |                  |                  |                  |                  |                  | 0.381 ± 0.011 μs    |
+| AD gradients/pdf_ad_safe Beta/Mooncake forward                                |                  |                  |                  |                  |                  | 12.8 ± 0.66 μs      |
+| AD gradients/ccdf_ad_safe Weibull/Mooncake reverse                            |                  |                  |                  |                  |                  | 11.5 ± 0.81 μs      |
+| AD gradients/pdf_ad_safe Gamma/ForwardDiff                                    |                  |                  |                  |                  |                  | 0.782 ± 0.011 μs    |
+| AD gradients/pdf_ad_safe GeneralizedGamma/Enzyme reverse                      |                  |                  |                  |                  |                  | 1.44 ± 0.001 μs     |
+| AD gradients/cdf_ad_safe LogNormal/ForwardDiff                                |                  |                  |                  |                  |                  | 0.571 ± 0.011 μs    |
+| AD gradients/nondifferentiable captured value/Mooncake reverse                |                  |                  |                  |                  |                  | 4.29 ± 0.45 μs      |
+| AD gradients/logpdf Gamma at shape 1/Mooncake reverse                         |                  |                  |                  |                  |                  | 26.9 ± 3.5 μs       |
+| AD gradients/logccdf_ad_safe Skellam/ReverseDiff (compiled)                   |                  |                  |                  |                  |                  | 0.034 ± 0.00068 ms  |
+| AD gradients/logcdf_ad_safe LogNormal/ReverseDiff (tape)                      |                  |                  |                  |                  |                  | 11.4 ± 0.6 μs       |
+| AD gradients/pdf_ad_safe Weibull/ReverseDiff (tape)                           |                  |                  |                  |                  |                  | 16.9 ± 0.57 μs      |
+| AD gradients/_skellam_cdf direct (k < 0)/ReverseDiff (tape)                   |                  |                  |                  |                  |                  | 5.74 ± 0.09 μs      |
+| AD gradients/logcdf_ad_safe Beta/ReverseDiff (tape)                           |                  |                  |                  |                  |                  | 7.83 ± 0.32 μs      |
+| AD gradients/ccdf_ad_safe GeneralizedGamma/ReverseDiff (compiled)             |                  |                  |                  |                  |                  | 15.7 ± 0.76 μs      |
+| AD gradients/logcdf_ad_safe GeneralizedGamma/Mooncake reverse                 |                  |                  |                  |                  |                  | 17.3 ± 0.83 μs      |
+| AD gradients/ccdf_ad_safe Skellam/Mooncake reverse                            |                  |                  |                  |                  |                  | 0.0867 ± 0.0047 ms  |
+| AD gradients/logccdf_ad_safe Beta/Enzyme forward                              |                  |                  |                  |                  |                  | 8.9 ± 0.13 μs       |
+| AD gradients/logcdf_ad_safe Skellam/ForwardDiff                               |                  |                  |                  |                  |                  | 28.7 ± 0.12 μs      |
+| AD gradients/pdf_ad_safe LogNormal/Enzyme forward                             |                  |                  |                  |                  |                  | 4.98 ± 0.08 μs      |
+| AD gradients/ccdf_ad_safe location-scale TDist/Mooncake forward               |                  |                  |                  |                  |                  | 23.9 ± 0.95 μs      |
+| AD gradients/_gamma_cdf direct/ReverseDiff (tape)                             |                  |                  |                  |                  |                  | 0.901 ± 0.029 μs    |
+| AD gradients/cdf_ad_safe Beta/ForwardDiff                                     |                  |                  |                  |                  |                  | 3.47 ± 0.031 μs     |
+| AD gradients/cdf_ad_safe Skellam/ReverseDiff (compiled)                       |                  |                  |                  |                  |                  | 0.0329 ± 0.0003 ms  |
+| AD gradients/logcdf_ad_safe Gamma/ForwardDiff                                 |                  |                  |                  |                  |                  | 1.73 ± 0.09 μs      |
+| AD gradients/logcdf_ad_safe Gamma/Mooncake forward                            |                  |                  |                  |                  |                  | 9.88 ± 1 μs         |
+| AD gradients/logcdf GeneralizedGamma/Mooncake forward                         |                  |                  |                  |                  |                  | 21 ± 0.7 μs         |
+| AD gradients/cdf_ad_safe location-scale TDist/Mooncake forward                |                  |                  |                  |                  |                  | 23.8 ± 0.86 μs      |
+| AD gradients/logpdf Gamma at shape 1/Enzyme reverse                           |                  |                  |                  |                  |                  | 0.33 ± 0.01 μs      |
+| AD gradients/pdf_ad_safe Weibull/ReverseDiff (compiled)                       |                  |                  |                  |                  |                  | 16.9 ± 0.62 μs      |
+| AD gradients/logccdf_ad_safe LogNormal/Mooncake forward                       |                  |                  |                  |                  |                  | 13.2 ± 0.63 μs      |
+| AD gradients/primal_distribution truncated window/Mooncake forward            |                  |                  |                  |                  |                  | 15.1 ± 0.57 μs      |
+| AD gradients/fixed_draw pinned realisation/Enzyme forward                     |                  |                  |                  |                  |                  | 4.82 ± 0.072 μs     |
+| AD gradients/logcdf_ad_safe Weibull/Mooncake forward                          |                  |                  |                  |                  |                  | 9.57 ± 0.6 μs       |
+| AD gradients/logpdf Gamma at shape 1/ForwardDiff                              |                  |                  |                  |                  |                  | 0.702 ± 0.031 μs    |
+| AD gradients/logccdf_ad_safe Skellam/ForwardDiff                              |                  |                  |                  |                  |                  | 28.7 ± 0.13 μs      |
+| AD gradients/ccdf_ad_safe GeneralizedGamma/ForwardDiff                        |                  |                  |                  |                  |                  | 3.04 ± 0.081 μs     |
+| AD gradients/ccdf_ad_safe TDist/Enzyme reverse                                |                  |                  |                  |                  |                  | 2.58 ± 0.1 μs       |
+| AD gradients/logccdf_ad_safe GeneralizedGamma/ReverseDiff (compiled)          |                  |                  |                  |                  |                  | 13.5 ± 0.47 μs      |
+| AD gradients/logsumexp_stream geometric/Enzyme forward                        |                  |                  |                  |                  |                  | 5.28 ± 0.07 μs      |
+| AD gradients/pdf_ad_safe Gamma/ReverseDiff (tape)                             |                  |                  |                  |                  |                  | 16.2 ± 0.8 μs       |
+| AD gradients/cdf_ad_safe Beta/ReverseDiff (tape)                              |                  |                  |                  |                  |                  | 7.48 ± 0.39 μs      |
+| AD gradients/ccdf_ad_safe GeneralizedGamma/Enzyme reverse                     |                  |                  |                  |                  |                  | 2.83 ± 0.011 μs     |
+| AD gradients/pdf_ad_safe LogNormal/Mooncake forward                           |                  |                  |                  |                  |                  | 9.2 ± 0.5 μs        |
+| AD gradients/logcdf_ad_safe Beta/Mooncake reverse                             |                  |                  |                  |                  |                  | 26.8 ± 2.9 μs       |
+| AD gradients/pdf_ad_safe Weibull/Enzyme forward                               |                  |                  |                  |                  |                  | 5.09 ± 0.071 μs     |
+| AD gradients/cdf_ad_safe TDist/Enzyme reverse                                 |                  |                  |                  |                  |                  | 2.64 ± 0.09 μs      |
+| AD gradients/logcdf_ad_safe Weibull/ReverseDiff (tape)                        |                  |                  |                  |                  |                  | 5.74 ± 0.41 μs      |
+| AD gradients/cdf_ad_safe Beta/Enzyme forward                                  |                  |                  |                  |                  |                  | 7.87 ± 0.1 μs       |
+| AD gradients/cdf_ad_safe TDist/Mooncake reverse                               |                  |                  |                  |                  |                  | 22.9 ± 5.5 μs       |
+| AD gradients/ccdf_ad_safe TDist/ReverseDiff (compiled)                        |                  |                  |                  |                  |                  | 16.3 ± 0.64 μs      |
+| AD gradients/logcdf_ad_safe location-scale TDist/ReverseDiff (tape)           |                  |                  |                  |                  |                  | 25.7 ± 0.72 μs      |
+| AD gradients/ccdf_ad_safe LogNormal/Enzyme reverse                            |                  |                  |                  |                  |                  | 0.22 ± 0.01 μs      |
+| AD gradients/logccdf_ad_safe TDist/ReverseDiff (compiled)                     |                  |                  |                  |                  |                  | 16.4 ± 0.73 μs      |
+| AD gradients/logccdf_ad_safe LogNormal/ReverseDiff (compiled)                 |                  |                  |                  |                  |                  | 9.74 ± 0.56 μs      |
+| AD gradients/logccdf_ad_safe Beta/Mooncake forward                            |                  |                  |                  |                  |                  | 14.7 ± 0.61 μs      |
+| AD gradients/ccdf_ad_safe Beta/ForwardDiff                                    |                  |                  |                  |                  |                  | 3.49 ± 0.041 μs     |
+| AD gradients/cdf_ad_safe TDist/Mooncake forward                               |                  |                  |                  |                  |                  | 13.2 ± 0.64 μs      |
+| AD gradients/logccdf_ad_safe location-scale TDist/ReverseDiff (compiled)      |                  |                  |                  |                  |                  | 26.4 ± 0.84 μs      |
+| AD gradients/nondifferentiable wrapped term/Mooncake forward                  |                  |                  |                  |                  |                  | 4.67 ± 0.35 μs      |
+| AD gradients/logccdf_ad_safe Weibull/ReverseDiff (compiled)                   |                  |                  |                  |                  |                  | 5.32 ± 0.46 μs      |
+| AD gradients/_skellam_cdf direct (k >= 0)/Enzyme forward                      |                  |                  |                  |                  |                  | 9.62 ± 0.09 μs      |
+| AD gradients/_t_cdf direct/Enzyme forward                                     |                  |                  |                  |                  |                  | 5.51 ± 0.079 μs     |
+| AD gradients/logcdf_ad_safe Weibull/Mooncake reverse                          |                  |                  |                  |                  |                  | 25.5 ± 3.2 μs       |
+| AD gradients/primal_distribution truncated window/ReverseDiff (tape)          |                  |                  |                  |                  |                  | 3.78 ± 0.37 μs      |
+| AD gradients/nondifferentiable array argument/Enzyme forward                  |                  |                  |                  |                  |                  | 4.9 ± 0.11 μs       |
+| AD gradients/ad_eltype seeds a differentiable buffer/ForwardDiff              |                  |                  |                  |                  |                  | 0.481 ± 0.12 μs     |
+| AD gradients/cdf_ad_safe Skellam/ReverseDiff (tape)                           |                  |                  |                  |                  |                  | 0.033 ± 0.00034 ms  |
+| AD gradients/logcdf_ad_safe location-scale TDist/Enzyme reverse               |                  |                  |                  |                  |                  | 3.67 ± 0.07 μs      |
+| AD gradients/_t_cdf direct/Mooncake reverse                                   |                  |                  |                  |                  |                  | 7.31 ± 0.49 μs      |
+| AD gradients/cdf_ad_safe Weibull/Mooncake reverse                             |                  |                  |                  |                  |                  | 11.5 ± 0.91 μs      |
+| AD gradients/logccdf_ad_safe GeneralizedGamma/Enzyme forward                  |                  |                  |                  |                  |                  | 7.57 ± 0.07 μs      |
+| AD gradients/logpdf Gamma at shape 1/Mooncake forward                         |                  |                  |                  |                  |                  | 10.9 ± 0.63 μs      |
+| AD gradients/nondifferentiable wrapped term/Enzyme reverse                    |                  |                  |                  |                  |                  | 0.04 ± 0.01 μs      |
+| AD gradients/logcdf_ad_safe GeneralizedGamma/ReverseDiff (compiled)           |                  |                  |                  |                  |                  | 14.3 ± 1.3 μs       |
+| AD gradients/cdf_ad_safe LogNormal/Enzyme forward                             |                  |                  |                  |                  |                  | 4.95 ± 0.07 μs      |
+| AD gradients/logcdf_ad_safe location-scale TDist/Enzyme forward               |                  |                  |                  |                  |                  | 8.37 ± 0.09 μs      |
+| AD gradients/logccdf_ad_safe LogNormal/ForwardDiff                            |                  |                  |                  |                  |                  | 0.651 ± 0.01 μs     |
+| AD gradients/logsumexp_stream geometric/Mooncake forward                      |                  |                  |                  |                  |                  | 8.07 ± 0.54 μs      |
+| AD gradients/pdf_ad_safe Weibull/ForwardDiff                                  |                  |                  |                  |                  |                  | 0.662 ± 0.01 μs     |
+| AD gradients/ccdf_ad_safe location-scale TDist/ReverseDiff (tape)             |                  |                  |                  |                  |                  | 27.1 ± 0.79 μs      |
+| AD gradients/cdf_ad_safe location-scale TDist/Mooncake reverse                |                  |                  |                  |                  |                  | 22.5 ± 1.2 μs       |
+| AD gradients/cdf_ad_safe TDist/Enzyme forward                                 |                  |                  |                  |                  |                  | 6.86 ± 0.071 μs     |
+| AD gradients/logccdf_ad_safe Gamma/ForwardDiff                                |                  |                  |                  |                  |                  | 1.82 ± 0.041 μs     |
+| AD gradients/logcdf_ad_safe TDist/Enzyme forward                              |                  |                  |                  |                  |                  | 7.46 ± 0.07 μs      |
+| AD gradients/ccdf_ad_safe GeneralizedGamma/Mooncake forward                   |                  |                  |                  |                  |                  | 21.1 ± 0.9 μs       |
+| AD gradients/logcdf_ad_safe Beta/ReverseDiff (compiled)                       |                  |                  |                  |                  |                  | 7.83 ± 0.32 μs      |
+| AD gradients/logcdf_ad_safe GeneralizedGamma/ForwardDiff                      |                  |                  |                  |                  |                  | 3.04 ± 0.15 μs      |
+| AD gradients/_gamma_cdf direct/ReverseDiff (compiled)                         |                  |                  |                  |                  |                  | 0.902 ± 0.021 μs    |
+| AD gradients/logcdf_ad_safe Weibull/Enzyme reverse                            |                  |                  |                  |                  |                  | 0.301 ± 0.001 μs    |
+| AD gradients/_gamma_cdf direct/ForwardDiff                                    |                  |                  |                  |                  |                  | 0.712 ± 0.02 μs     |
+| AD gradients/_skellam_cdf direct (k < 0)/Enzyme forward                       |                  |                  |                  |                  |                  | 10.1 ± 0.1 μs       |
+| AD gradients/logccdf_ad_safe LogNormal/Enzyme reverse                         |                  |                  |                  |                  |                  | 0.34 ± 0.01 μs      |
+| AD gradients/ccdf_ad_safe Gamma/ReverseDiff (tape)                            |                  |                  |                  |                  |                  | 6.49 ± 0.31 μs      |
+| AD gradients/nondifferentiable captured value/ReverseDiff (compiled)          |                  |                  |                  |                  |                  | 1.16 ± 0.11 μs      |
+| AD gradients/logcdf_ad_safe GeneralizedGamma/ReverseDiff (tape)               |                  |                  |                  |                  |                  | 14.2 ± 0.63 μs      |
+| AD gradients/ccdf_ad_safe Gamma/Mooncake reverse                              |                  |                  |                  |                  |                  | 22 ± 2.7 μs         |
+| AD gradients/_skellam_cdf direct (k >= 0)/ReverseDiff (compiled)              |                  |                  |                  |                  |                  | 5.24 ± 0.06 μs      |
+| AD gradients/logccdf_ad_safe GeneralizedGamma/Mooncake forward                |                  |                  |                  |                  |                  | 21.2 ± 0.58 μs      |
+| AD gradients/ccdf_ad_safe Weibull/Mooncake forward                            |                  |                  |                  |                  |                  | 10.4 ± 0.73 μs      |
+| AD gradients/pdf_ad_safe GeneralizedGamma/ReverseDiff (tape)                  |                  |                  |                  |                  |                  | 28.3 ± 0.82 μs      |
+| AD gradients/logccdf_ad_safe TDist/Mooncake reverse                           |                  |                  |                  |                  |                  | 25.6 ± 5.8 μs       |
+| AD gradients/logccdf_ad_safe GeneralizedGamma/Enzyme reverse                  |                  |                  |                  |                  |                  | 2.96 ± 0.021 μs     |
+| AD gradients/logccdf_ad_safe TDist/Mooncake forward                           |                  |                  |                  |                  |                  | 14.9 ± 0.75 μs      |
+| AD gradients/ccdf_ad_safe LogNormal/Mooncake reverse                          |                  |                  |                  |                  |                  | 21.9 ± 5.5 μs       |
+| AD gradients/ccdf_ad_safe TDist/Mooncake reverse                              |                  |                  |                  |                  |                  | 21.7 ± 5.6 μs       |
+| AD gradients/_beta_cdf direct/ReverseDiff (compiled)                          |                  |                  |                  |                  |                  | 1.07 ± 0.02 μs      |
+| AD gradients/logcdf_ad_safe Skellam/Enzyme reverse                            |                  |                  |                  |                  |                  | 0.0522 ± 0.00014 ms |
+| AD gradients/nondifferentiable wrapped term/Enzyme forward                    |                  |                  |                  |                  |                  | 4.82 ± 0.07 μs      |
+| AD gradients/logcdf_ad_safe Skellam/Mooncake forward                          |                  |                  |                  |                  |                  | 0.122 ± 0.0012 ms   |
+| AD gradients/pdf_ad_safe Weibull/Mooncake forward                             |                  |                  |                  |                  |                  | 10.8 ± 0.62 μs      |
+| AD gradients/primal_distribution truncated window/Enzyme reverse              |                  |                  |                  |                  |                  | 0.261 ± 0.001 μs    |
+| AD gradients/cdf_ad_safe Weibull/Mooncake forward                             |                  |                  |                  |                  |                  | 10.5 ± 0.75 μs      |
+| AD gradients/nondifferentiable captured value/Enzyme forward                  |                  |                  |                  |                  |                  | 4.81 ± 0.08 μs      |
+| AD gradients/cdf_ad_safe location-scale TDist/ReverseDiff (tape)              |                  |                  |                  |                  |                  | 26.1 ± 0.79 μs      |
+| AD gradients/cdf_ad_safe GeneralizedGamma/ForwardDiff                         |                  |                  |                  |                  |                  | 3.04 ± 0.06 μs      |
+| AD gradients/ad_eltype seeds a differentiable buffer/ReverseDiff (tape)       |                  |                  |                  |                  |                  | 5.2 ± 0.42 μs       |
+| AD gradients/ccdf_ad_safe LogNormal/Enzyme forward                            |                  |                  |                  |                  |                  | 4.96 ± 0.089 μs     |
+| AD gradients/logccdf_ad_safe TDist/ForwardDiff                                |                  |                  |                  |                  |                  | 2.71 ± 0.02 μs      |
+| AD gradients/logcdf GeneralizedGamma/Mooncake reverse                         |                  |                  |                  |                  |                  | 16.9 ± 0.87 μs      |
+| AD gradients/logcdf_ad_safe Skellam/Enzyme forward                            |                  |                  |                  |                  |                  | 0.0573 ± 0.00025 ms |
+| AD gradients/logsumexp_stream geometric/Enzyme reverse                        |                  |                  |                  |                  |                  | 1.8 ± 0.041 μs      |
+| AD gradients/fixed_draw pinned realisation/ReverseDiff (compiled)             |                  |                  |                  |                  |                  | 0.831 ± 0.031 μs    |
+| AD gradients/ccdf_ad_safe TDist/Mooncake forward                              |                  |                  |                  |                  |                  | 13 ± 0.49 μs        |
+| AD gradients/cdf_ad_safe location-scale TDist/Enzyme reverse                  |                  |                  |                  |                  |                  | 2.83 ± 0.039 μs     |
+| AD gradients/logccdf_ad_safe Gamma/Enzyme reverse                             |                  |                  |                  |                  |                  | 1.4 ± 0.001 μs      |
+| AD gradients/cdf_ad_safe Skellam/Enzyme reverse                               |                  |                  |                  |                  |                  | 28.4 ± 0.081 μs     |
+| AD gradients/ad_eltype seeds a differentiable buffer/Mooncake reverse         |                  |                  |                  |                  |                  | 5.53 ± 0.64 μs      |
+| AD gradients/_beta_cdf direct/Enzyme reverse                                  |                  |                  |                  |                  |                  | 0.481 ± 0.01 μs     |
+| AD gradients/nondifferentiable captured value/Enzyme reverse                  |                  |                  |                  |                  |                  | 0.05 ± 0.01 μs      |
+| AD gradients/ccdf_ad_safe Skellam/ForwardDiff                                 |                  |                  |                  |                  |                  | 28.7 ± 0.14 μs      |
+| AD gradients/logcdf_ad_safe LogNormal/ForwardDiff                             |                  |                  |                  |                  |                  | 0.612 ± 0.01 μs     |
+| AD gradients/ccdf_ad_safe LogNormal/ReverseDiff (tape)                        |                  |                  |                  |                  |                  | 8.53 ± 0.5 μs       |
+| AD gradients/cdf_ad_safe Beta/Mooncake forward                                |                  |                  |                  |                  |                  | 14 ± 0.56 μs        |
+| AD gradients/ad_eltype seeds a differentiable buffer/ReverseDiff (compiled)   |                  |                  |                  |                  |                  | 5.2 ± 0.44 μs       |
+| AD gradients/ccdf_ad_safe location-scale TDist/ForwardDiff                    |                  |                  |                  |                  |                  | 3.16 ± 0.081 μs     |
+| AD gradients/logcdf_ad_safe Beta/Enzyme reverse                               |                  |                  |                  |                  |                  | 3.85 ± 0.041 μs     |
+| AD gradients/_beta_cdf direct/Mooncake reverse                                |                  |                  |                  |                  |                  | 5.28 ± 0.4 μs       |
+| AD gradients/cdf_ad_safe TDist/ReverseDiff (compiled)                         |                  |                  |                  |                  |                  | 16.3 ± 0.66 μs      |
+| AD gradients/nondifferentiable array argument/ReverseDiff (tape)              |                  |                  |                  |                  |                  | 0.842 ± 0.081 μs    |
+| AD gradients/logccdf_ad_safe LogNormal/ReverseDiff (tape)                     |                  |                  |                  |                  |                  | 9.68 ± 0.5 μs       |
+| AD gradients/pdf_ad_safe Gamma/Enzyme forward                                 |                  |                  |                  |                  |                  | 5.22 ± 0.09 μs      |
+| AD gradients/primal_distribution left-truncated window/ForwardDiff            |                  |                  |                  |                  |                  | 0.651 ± 0.011 μs    |
+| AD gradients/logccdf_ad_safe LogNormal/Mooncake reverse                       |                  |                  |                  |                  |                  | 15 ± 0.91 μs        |
+| AD gradients/cdf_ad_safe Beta/Mooncake reverse                                |                  |                  |                  |                  |                  | 26 ± 3.4 μs         |
+| AD gradients/primal_distribution left-truncated window/Enzyme reverse         |                  |                  |                  |                  |                  | 0.32 ± 0.01 μs      |
+| AD gradients/cdf_ad_safe Weibull/Enzyme forward                               |                  |                  |                  |                  |                  | 5.04 ± 0.089 μs     |
+| AD gradients/cdf_ad_safe Weibull/ForwardDiff                                  |                  |                  |                  |                  |                  | 0.592 ± 0.09 μs     |
+| AD gradients/primal_distribution left-truncated window/Mooncake forward       |                  |                  |                  |                  |                  | 11.4 ± 0.39 μs      |
+| AD gradients/logccdf_ad_safe Skellam/Mooncake forward                         |                  |                  |                  |                  |                  | 0.122 ± 0.0013 ms   |
+| AD gradients/_gamma_cdf direct/Mooncake forward                               |                  |                  |                  |                  |                  | 5.92 ± 0.39 μs      |
+| AD gradients/logcdf_ad_safe Weibull/ReverseDiff (compiled)                    |                  |                  |                  |                  |                  | 5.68 ± 0.38 μs      |
+| AD gradients/cdf_ad_safe Gamma/Enzyme forward                                 |                  |                  |                  |                  |                  | 6.1 ± 0.08 μs       |
+| AD gradients/ccdf_ad_safe Weibull/Enzyme forward                              |                  |                  |                  |                  |                  | 5.01 ± 0.081 μs     |
+| AD gradients/logccdf_ad_safe Beta/Mooncake reverse                            |                  |                  |                  |                  |                  | 26.7 ± 3.5 μs       |
+| AD gradients/_skellam_cdf direct (k >= 0)/Enzyme reverse                      |                  |                  |                  |                  |                  | 4.66 ± 0.031 μs     |
+| AD gradients/logcdf_ad_safe LogNormal/Enzyme forward                          |                  |                  |                  |                  |                  | 5.04 ± 0.09 μs      |
+| AD gradients/fixed_draw pinned realisation/Mooncake reverse                   |                  |                  |                  |                  |                  | 4.3 ± 0.49 μs       |
+| AD gradients/_t_cdf direct/ReverseDiff (compiled)                             |                  |                  |                  |                  |                  | 3.25 ± 0.27 μs      |
+| AD gradients/logccdf_ad_safe TDist/ReverseDiff (tape)                         |                  |                  |                  |                  |                  | 16.3 ± 0.65 μs      |
+| AD gradients/pdf_ad_safe LogNormal/ForwardDiff                                |                  |                  |                  |                  |                  | 0.541 ± 0.01 μs     |
+| AD gradients/logpdf Gamma at shape 1/ReverseDiff (tape)                       |                  |                  |                  |                  |                  | 15 ± 0.69 μs        |
+| AD gradients/primal_distribution truncated window/ForwardDiff                 |                  |                  |                  |                  |                  | 0.641 ± 0.01 μs     |
+| AD gradients/primal_distribution truncated window/ReverseDiff (compiled)      |                  |                  |                  |                  |                  | 3.78 ± 0.32 μs      |
+| AD gradients/pdf_ad_safe GeneralizedGamma/ReverseDiff (compiled)              |                  |                  |                  |                  |                  | 28.3 ± 0.68 μs      |
+| AD gradients/ccdf_ad_safe TDist/ForwardDiff                                   |                  |                  |                  |                  |                  | 2.64 ± 0.02 μs      |
+| AD gradients/cdf_ad_safe Gamma/ReverseDiff (compiled)                         |                  |                  |                  |                  |                  | 4.91 ± 0.51 μs      |
+| AD gradients/_skellam_cdf direct (k >= 0)/ForwardDiff                         |                  |                  |                  |                  |                  | 4.99 ± 0.049 μs     |
+| AD gradients/logcdf_ad_safe Gamma/Enzyme reverse                              |                  |                  |                  |                  |                  | 1.61 ± 0.01 μs      |
+| AD gradients/ccdf_ad_safe location-scale TDist/Enzyme reverse                 |                  |                  |                  |                  |                  | 2.83 ± 0.04 μs      |
+| AD gradients/ccdf_ad_safe Weibull/ReverseDiff (compiled)                      |                  |                  |                  |                  |                  | 5.92 ± 0.44 μs      |
+| AD gradients/cdf_ad_safe GeneralizedGamma/Enzyme forward                      |                  |                  |                  |                  |                  | 7.52 ± 0.1 μs       |
+| AD gradients/logcdf_ad_safe GeneralizedGamma/Enzyme reverse                   |                  |                  |                  |                  |                  | 3.97 ± 0.011 μs     |
+| AD gradients/ccdf_ad_safe Skellam/ReverseDiff (compiled)                      |                  |                  |                  |                  |                  | 0.034 ± 0.00077 ms  |
+| AD gradients/nondifferentiable captured value/ReverseDiff (tape)              |                  |                  |                  |                  |                  | 1.16 ± 0.12 μs      |
+| AD gradients/ccdf_ad_safe TDist/Enzyme forward                                |                  |                  |                  |                  |                  | 6.91 ± 0.061 μs     |
+| AD gradients/ccdf_ad_safe location-scale TDist/Enzyme forward                 |                  |                  |                  |                  |                  | 7.54 ± 0.09 μs      |
+| AD gradients/nondifferentiable array argument/ForwardDiff                     |                  |                  |                  |                  |                  | 0.401 ± 0.1 μs      |
+| AD gradients/logcdf_ad_safe TDist/ForwardDiff                                 |                  |                  |                  |                  |                  | 2.71 ± 0.011 μs     |
+| AD gradients/cdf_ad_safe location-scale TDist/Enzyme forward                  |                  |                  |                  |                  |                  | 7.55 ± 0.091 μs     |
+| AD gradients/logcdf_ad_safe location-scale TDist/Mooncake reverse             |                  |                  |                  |                  |                  | 22.8 ± 1 μs         |
+| AD gradients/logpdf Gamma at shape 1/ReverseDiff (compiled)                   |                  |                  |                  |                  |                  | 14.8 ± 0.63 μs      |
+| AD gradients/_skellam_cdf direct (k < 0)/ForwardDiff                          |                  |                  |                  |                  |                  | 5.49 ± 0.09 μs      |
+| AD gradients/ccdf_ad_safe Beta/ReverseDiff (tape)                             |                  |                  |                  |                  |                  | 9.42 ± 0.38 μs      |
+| AD gradients/logcdf_ad_safe Beta/ForwardDiff                                  |                  |                  |                  |                  |                  | 3.53 ± 0.041 μs     |
+| AD gradients/ccdf_ad_safe Weibull/ForwardDiff                                 |                  |                  |                  |                  |                  | 0.591 ± 0.07 μs     |
+| AD gradients/pdf_ad_safe LogNormal/Enzyme reverse                             |                  |                  |                  |                  |                  | 0.221 ± 0.01 μs     |
+| AD gradients/cdf_ad_safe GeneralizedGamma/ReverseDiff (tape)                  |                  |                  |                  |                  |                  | 13.5 ± 0.62 μs      |
+| AD gradients/cdf_ad_safe LogNormal/Enzyme reverse                             |                  |                  |                  |                  |                  | 0.22 ± 0.01 μs      |
+| AD gradients/logccdf_ad_safe Weibull/ForwardDiff                              |                  |                  |                  |                  |                  | 0.551 ± 0.1 μs      |
+| AD gradients/logccdf_ad_safe location-scale TDist/Enzyme reverse              |                  |                  |                  |                  |                  | 3.66 ± 0.081 μs     |
+| AD gradients/logccdf_ad_safe Beta/ForwardDiff                                 |                  |                  |                  |                  |                  | 3.55 ± 0.089 μs     |
+| time_to_load                                                                  | 0.343 ± 0.0064 s | 0.34 ± 0.0055 s  | 0.338 ± 0.0051 s | 0.338 ± 0.0023 s | 0.338 ± 0.0012 s | 0.475 ± 0.00095 s   |
 
-|                                                                               | v0.2.4                | v0.2.3                | v0.2.2                | v0.2.1                | v0.2.0                | 288e181ddb874c...         |
+|                                                                               | v0.2.4                | v0.2.3                | v0.2.2                | v0.2.1                | v0.2.0                | e4a9f69fb7495f...         |
 |:------------------------------------------------------------------------------|:---------------------:|:---------------------:|:---------------------:|:---------------------:|:---------------------:|:-------------------------:|
 | Baseline/Beta/ccdf                                                            | 0.09 k allocs: 14 kB  | 0.09 k allocs: 14 kB  | 0.09 k allocs: 14 kB  | 0.09 k allocs: 14 kB  | 0.09 k allocs: 14 kB  | 0.09 k allocs: 14 kB      |
 | Baseline/Beta/cdf                                                             | 0.09 k allocs: 14 kB  | 0.09 k allocs: 14 kB  | 0.09 k allocs: 14 kB  | 0.09 k allocs: 14 kB  | 0.09 k allocs: 14 kB  | 0.09 k allocs: 14 kB      |

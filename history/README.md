@@ -1,6 +1,6 @@
 # EpiAwareADTools.jl benchmark history
 
-Revisions: v0.2.4,v0.2.3,v0.2.2,v0.2.1,v0.2.0,288e181ddb874c0b22597ba8f5da1c43d353a152
+Revisions: v0.2.4,v0.2.3,v0.2.2,v0.2.1,v0.2.0,e4a9f69fb7495f91870dd0ba0abe11557fa43be7
 
 See `table.md` for the ratio summary and the PNG
 files in this folder for per-benchmark timelines.
