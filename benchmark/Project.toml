@@ -25,7 +25,14 @@ ADFixtures = {path = "../test/ADFixtures"}
 EpiAwareADTools = {path = ".."}
 
 [compat]
+ADTypes = "1.25.0"
 BenchmarkTools = "1"
+DifferentiationInterface = "0.7.22"
+DifferentiationInterfaceTest = "0.11.0"
 # Floored at 0.25.92: matches the main Project.toml floor (see there for why).
 Distributions = "0.25.92"
+Enzyme = "0.13.221"
 EpiAwarePackageTools = "0.5.3"
+ForwardDiff = "1.5.0"
+Mooncake = "0.5.74"
+ReverseDiff = "1.18.11"
