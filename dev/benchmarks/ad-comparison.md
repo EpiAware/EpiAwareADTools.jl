@@ -210,31 +210,6 @@ status_note = published === nothing ? "" :
 no_data_text = "No measurements are available for this build.";
 ```
 
-```
-Test Summary:               | Total     Time
-Testing benchmarks          |     0  2m03.5s
-  ADTypes.AutoForwardDiff() |     0  2m03.5s
-Test Summary:               | Total     Time
-Testing benchmarks          |     0  1m32.3s
-  ADTypes.AutoReverseDiff() |     0  1m32.3s
-Test Summary:                           | Total     Time
-Testing benchmarks                      |     0  1m16.8s
-  ADTypes.AutoReverseDiff(compile=true) |     0  1m16.8s
-Test Summary:            | Total     Time
-Testing benchmarks       |     0  3m14.7s
-  ADTypes.AutoMooncake() |     0  3m14.7s
-Test Summary:                   | Total     Time
-Testing benchmarks              |     0  2m14.7s
-  ADTypes.AutoMooncakeForward() |     0  2m14.7s
-Test Summary:                                                                                            | Total     Time
-Testing benchmarks                                                                                       |     0  8m56.2s
-  ADTypes.AutoEnzyme(mode=EnzymeCore.ReverseMode{false, true, false, EnzymeCore.FFIABI, false, false}()) |     0  8m56.2s
-Test Summary:                                                                                     | Total     Time
-Testing benchmarks                                                                                |     0  6m05.4s
-  ADTypes.AutoEnzyme(mode=EnzymeCore.ForwardMode{false, EnzymeCore.FFIABI, false, true, false}()) |     0  6m05.4s
-
-```
-
 ```julia
 MarkdownOutput(status_note)
 ```
@@ -250,13 +225,13 @@ have_data ? markdown_table(summarise(rel, n_total)) :
 
 | Backend                | Relative time | Relative allocations | Scenarios |
 |:---------------------- | -------------:| --------------------:| ---------:|
-| Enzyme forward         |          0.89 |                 1.53 |     52/52 |
+| Enzyme reverse         |          0.67 |                 0.44 |     52/52 |
 | ForwardDiff            |           1.0 |                  1.0 |     52/52 |
-| Enzyme reverse         |          1.25 |                 1.56 |     52/52 |
-| Mooncake reverse       |          1.47 |                  1.0 |     52/52 |
-| Mooncake forward       |          3.69 |                 6.51 |     52/52 |
-| ReverseDiff (tape)     |          9.47 |                49.09 |     52/52 |
-| ReverseDiff (compiled) |          9.49 |                49.09 |     52/52 |
+| Enzyme forward         |          4.26 |                 2.32 |     52/52 |
+| ReverseDiff (compiled) |          5.19 |                17.28 |     52/52 |
+| ReverseDiff (tape)     |          5.21 |                17.28 |     52/52 |
+| Mooncake forward       |          7.75 |                15.36 |     52/52 |
+| Mooncake reverse       |          8.61 |                46.28 |     52/52 |
 
 ### Spread across scenarios
 
