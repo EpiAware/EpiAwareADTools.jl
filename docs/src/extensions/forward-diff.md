@@ -14,7 +14,7 @@ primal(x::Dual) = primal(value(x))
 It recurses, so a nested `Dual` from a higher-order tag chain still reduces to the scalar value.
 [`fixed_draw`](@ref) delegates to [`primal`](@ref), so it becomes a genuine stop-gradient on this backend through the same method.
 
-Seven methods each for `gamma_cdf_ad_safe`, `_gamma_logccdf` and `_beta_cdf`, covering every combination of the three arguments in which at least one is a `Dual`.
+Seven methods each for `_gamma_cdf`, `_gamma_logccdf` and `_beta_cdf`, covering every combination of the three arguments in which at least one is a `Dual`.
 All of them route to a shared `_dual_eval` helper that selects the outermost tag and partial width via `promote_type`, peels only `Dual` arguments carrying that outer tag, calls the matching `_value_and_partials` helper, and rebuilds a `Dual` from the analytic partials and the incoming ones.
 `Dual <: Real`, so the seven methods overlap, and the three double-`Dual` methods and the all-`Dual` method are the resolvers for those overlaps.
 The `Dual` slots are deliberately left unparametrised.

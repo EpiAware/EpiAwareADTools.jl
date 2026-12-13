@@ -15,7 +15,7 @@ Two non-differentiability marks:
 
 An `rrule` and an `frule` for each of the four internal CDF primitives:
 
-- `gamma_cdf_ad_safe(k, θ, x) = P(k, x/θ)`, the [gamma-CDF derivative](@ref gamma-cdf).
+- `_gamma_cdf(k, θ, x) = P(k, x/θ)`, the [gamma-CDF derivative](@ref gamma-cdf).
 - `_gamma_logccdf(k, θ, x) = log(Q(k, x/θ))`, its log-space survival companion.
 - `_beta_cdf(α, β, x) = I_x(α, β)`, the [beta-CDF derivative](@ref beta-cdf).
 - `_skellam_cdf(μ1, μ2, k)`, exact Poisson telescoping derivatives for `Skellam` CDFs.

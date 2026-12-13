@@ -7,7 +7,7 @@
 # evaluation hooks (`cdf_ad_safe`, `logcdf_ad_safe`, `ccdf_ad_safe`,
 # `logccdf_ad_safe`, `pdf_ad_safe`) on a `Gamma`/`Beta` (the analytic
 # gamma-/beta-CDF paths) and on a `Normal` (the generic fall-through), the
-# internal `gamma_cdf_ad_safe`/`_beta_cdf` kernels, and the per-backend gradients of
+# internal `_gamma_cdf`/`_beta_cdf` kernels, and the per-backend gradients of
 # each hook from the `test/ADFixtures` registry. Groups follow the
 # CensoredDistributions.jl convention: `SUITE[<group>][<variant>][<operation>]`.
 

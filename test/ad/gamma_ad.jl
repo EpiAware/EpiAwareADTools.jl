@@ -41,7 +41,7 @@
     end
 end
 
-@testitem "gamma_cdf_ad_safe passes Mooncake.TestUtils.test_rule" tags = [
+@testitem "_gamma_cdf passes Mooncake.TestUtils.test_rule" tags = [
     :ad, :mooncake, :mooncake_reverse,
 ] begin
     # Mooncake's canonical rule test, run for both reverse and forward mode.
@@ -52,7 +52,7 @@ end
     # finite differences.
     using Random: MersenneTwister
     using Mooncake: Mooncake
-    using EpiAwareADTools: gamma_cdf_ad_safe
+    using EpiAwareADTools: _gamma_cdf
 
     cases = [
         (2.3, 1.7, 1.9),
@@ -66,7 +66,7 @@ end
 
         Mooncake.TestUtils.test_rule(
             MersenneTwister(20260711),
-            gamma_cdf_ad_safe, k, θ, x;
+            _gamma_cdf, k, θ, x;
             is_primitive = true,
             perf_flag = :none,
             mode = mode
@@ -74,10 +74,10 @@ end
     end
 end
 
-@testitem "Enzyme direct rule on gamma_cdf_ad_safe" tags = [
+@testitem "Enzyme direct rule on _gamma_cdf" tags = [
     :ad, :enzyme, :enzyme_reverse,
 ] begin
-    # Pins the `EnzymeRules.@easy_rule` for `gamma_cdf_ad_safe` in
+    # Pins the `EnzymeRules.@easy_rule` for `_gamma_cdf` in
     # EpiAwareADToolsEnzymeExt (the original `Enzyme.@import_rrule` lift returned
     # the wrong ∂P/∂k, ~8% off). The direct rule should match the ForwardDiff
     # reference on both modes at implementation tolerance — scenario grids only
@@ -86,9 +86,9 @@ end
     using DifferentiationInterface: gradient
     using Enzyme: Enzyme
     using ForwardDiff: ForwardDiff
-    using EpiAwareADTools: gamma_cdf_ad_safe
+    using EpiAwareADTools: _gamma_cdf
 
-    f(v) = gamma_cdf_ad_safe(v[1], v[2], v[3])
+    f(v) = _gamma_cdf(v[1], v[2], v[3])
     cases = [
         [2.3, 1.7, 1.9],
         [0.5, 2.0, 0.3],
@@ -109,7 +109,7 @@ end
     # only EnzymeSpecialFunctionsExt loaded, Enzyme mis-lowers `gamma` to the
     # `loggamma` known-op and returns `ψ(x)` instead of `Γ(x) ψ(x)` — silently
     # wrong by a factor of `Γ(x)` in both modes. `_gamma_cdf_value_and_partials`
-    # calls `pdf(Gamma(...))`, which uses `gamma` outside the `gamma_cdf_ad_safe` rule,
+    # calls `pdf(Gamma(...))`, which uses `gamma` outside the `_gamma_cdf` rule,
     # so this gap would corrupt the shape partial of the whole pipeline.
     using ADTypes: AutoEnzyme, AutoForwardDiff
     using DifferentiationInterface: gradient
@@ -126,32 +126,32 @@ end
     end
 end
 
-@testitem "gamma_cdf_ad_safe rrule zero-input guards" tags = [:ad, :forwarddiff] begin
+@testitem "_gamma_cdf rrule zero-input guards" tags = [:ad, :forwarddiff] begin
     # Exercise the non-positive-input early-return branch that the scenario
     # suite never hits (all gradient grids use strictly positive x). Without
     # this, the x <= 0 path in `_gamma_cdf_value_and_partials` appears as
     # uncovered defensive code in patch coverage.
     using ChainRulesCore: rrule, NoTangent
-    using EpiAwareADTools: gamma_cdf_ad_safe
+    using EpiAwareADTools: _gamma_cdf
 
-    Ω, pb = rrule(gamma_cdf_ad_safe, 2.0, 1.5, 0.0)
+    Ω, pb = rrule(_gamma_cdf, 2.0, 1.5, 0.0)
     @test Ω == 0.0
     @test pb(1.0) == (NoTangent(), 0.0, 0.0, 0.0)
 
-    Ω_neg, pb_neg = rrule(gamma_cdf_ad_safe, 2.0, 1.5, -0.5)
+    Ω_neg, pb_neg = rrule(_gamma_cdf, 2.0, 1.5, -0.5)
     @test Ω_neg == 0.0
     @test pb_neg(1.0) == (NoTangent(), 0.0, 0.0, 0.0)
 end
 
 # AD coverage for `_gamma_logccdf`, the log-space survival companion to
-# `gamma_cdf_ad_safe` (EpiAwareADTools#47). Mirrors the `gamma_cdf_ad_safe` items above at
+# `_gamma_cdf` (EpiAwareADTools#47). Mirrors the `_gamma_cdf` items above at
 # implementation tolerance, plus a tail-specific regression pinning the
-# partials' underflow floor that `gamma_cdf_ad_safe` has no analogue of.
+# partials' underflow floor that `_gamma_cdf` has no analogue of.
 
 @testitem "_gamma_logccdf matches FiniteDifferences away from the tail" tags = [
     :ad, :forwarddiff,
 ] begin
-    # `_gamma_logccdf_value_and_partials` reuses `gamma_cdf_ad_safe`'s shape/scale
+    # `_gamma_logccdf_value_and_partials` reuses `_gamma_cdf`'s shape/scale
     # partials, so this pins that the log-space survival's OWN gradient (not
     # just its value) is correct where the naive `log1p(-F)` formula it
     # replaces used to hold up, following the same finite-difference
@@ -174,7 +174,7 @@ end
 @testitem "_gamma_logccdf passes Mooncake.TestUtils.test_rule" tags = [
     :ad, :mooncake, :mooncake_reverse,
 ] begin
-    # Mirrors `gamma_cdf_ad_safe passes Mooncake.TestUtils.test_rule` for the
+    # Mirrors `_gamma_cdf passes Mooncake.TestUtils.test_rule` for the
     # log-space survival rule.
     using Random: MersenneTwister
     using Mooncake: Mooncake
@@ -203,7 +203,7 @@ end
 @testitem "Enzyme direct rule on _gamma_logccdf" tags = [
     :ad, :enzyme, :enzyme_reverse,
 ] begin
-    # Mirrors `Enzyme direct rule on gamma_cdf_ad_safe` for the log-space survival
+    # Mirrors `Enzyme direct rule on _gamma_cdf` for the log-space survival
     # rule.
     using ADTypes: AutoEnzyme, AutoForwardDiff
     using DifferentiationInterface: gradient
@@ -277,7 +277,7 @@ end
 @testitem "_gamma_logccdf rrule zero-input guards" tags = [
     :ad, :forwarddiff,
 ] begin
-    # Mirrors `gamma_cdf_ad_safe rrule zero-input guards` for the log-space survival
+    # Mirrors `_gamma_cdf rrule zero-input guards` for the log-space survival
     # rule.
     using ChainRulesCore: rrule, NoTangent
     using EpiAwareADTools: _gamma_logccdf
@@ -423,13 +423,13 @@ end
     end
 end
 
-@testitem "gamma_cdf_ad_safe nested Dual Hessian and mixed-tag derivatives" tags = [
+@testitem "_gamma_cdf nested Dual Hessian and mixed-tag derivatives" tags = [
     :ad, :forwarddiff,
 ] begin
     using Distributions: Gamma, logcdf, logccdf
     using FiniteDifferences: central_fdm
     using ForwardDiff: ForwardDiff
-    using EpiAwareADTools: gamma_cdf_ad_safe, cdf_ad_safe, logcdf_ad_safe,
+    using EpiAwareADTools: _gamma_cdf, cdf_ad_safe, logcdf_ad_safe,
         logccdf_ad_safe
 
     fdm = central_fdm(5, 1)
@@ -447,7 +447,7 @@ end
         )
     end
 
-    f(v) = gamma_cdf_ad_safe(v[1], v[2], v[3])
+    f(v) = _gamma_cdf(v[1], v[2], v[3])
     for (x0, rtol) in [
             ([0.3, 1.0, 0.5], 1.0e-8),
             ([2.5, 2.4, 3.0], 1.0e-8),
@@ -468,11 +468,11 @@ end
     x0 = [2.5, 2.4, 3.0]
     H0 = ForwardDiff.hessian(f, x0)
     d2_kθ = ForwardDiff.derivative(
-        k -> ForwardDiff.derivative(θ -> gamma_cdf_ad_safe(k, θ, x0[3]), x0[2]),
+        k -> ForwardDiff.derivative(θ -> _gamma_cdf(k, θ, x0[3]), x0[2]),
         x0[1]
     )
     d2_θk = ForwardDiff.derivative(
-        θ -> ForwardDiff.derivative(k -> gamma_cdf_ad_safe(k, θ, x0[3]), x0[1]),
+        θ -> ForwardDiff.derivative(k -> _gamma_cdf(k, θ, x0[3]), x0[1]),
         x0[2]
     )
     @test isapprox(d2_kθ, H0[1, 2]; atol = 1.0e-12, rtol = 1.0e-12)
@@ -482,13 +482,13 @@ end
     d3 = ForwardDiff.derivative(
         k -> ForwardDiff.derivative(
             k2 -> ForwardDiff.derivative(
-                k3 -> gamma_cdf_ad_safe(k3, 2.4, 3.0), k2
+                k3 -> _gamma_cdf(k3, 2.4, 3.0), k2
             ), k
         ),
         2.5
     )
     d3_fd = fdm(
-        k -> ForwardDiff.hessian(v -> gamma_cdf_ad_safe(v[1], 2.4, 3.0), [k])[1, 1],
+        k -> ForwardDiff.hessian(v -> _gamma_cdf(v[1], 2.4, 3.0), [k])[1, 1],
         2.5
     )
     @test isapprox(d3, d3_fd; rtol = 1.0e-7)
@@ -499,7 +499,7 @@ end
     # Shape >= 1e6 pushes `_grad_p_a_maxiter` above its 10_000 floor and
     # exercises `ceil(Int, n)` with `Dual` inputs stripped to primals.
     H_huge = ForwardDiff.hessian(
-        v -> gamma_cdf_ad_safe(v[1], v[2], 1.0e6), [1.0e6, 1.0]
+        v -> _gamma_cdf(v[1], v[2], 1.0e6), [1.0e6, 1.0]
     )
     @test all(isfinite, H_huge)
     @test isapprox(H_huge, H_huge'; atol = 1.0e-9, rtol = 1.0e-6)

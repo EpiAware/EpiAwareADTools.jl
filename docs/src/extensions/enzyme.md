@@ -21,7 +21,7 @@ The third keeps `deepcopy` over numeric-plus-`missing` conditioning arrays off E
 
 Four `EnzymeRules.@easy_rule` registrations, one per internal CDF primitive:
 
-- `gamma_cdf_ad_safe(k, θ, x)`, with `(dk, dθ, dx)` from `_gamma_cdf_value_and_partials`.
+- `_gamma_cdf(k, θ, x)`, with `(dk, dθ, dx)` from `_gamma_cdf_value_and_partials`.
 - `_gamma_logccdf(k, θ, x)`, from `_gamma_logccdf_value_and_partials`.
 - `_beta_cdf(α, β, x)`, from `_beta_cdf_value_and_partials`.
 - `_skellam_cdf(μ1, μ2, k)`, from `_skellam_cdf_value_and_partials`.
@@ -45,7 +45,7 @@ Those have no shape derivative to find, so an unloaded extension turns a Gamma o
 The `gamma` rule fixes a separate, quieter problem.
 Enzyme's own `EnzymeSpecialFunctionsExt` ships no `gamma` rule and mis-lowers `gamma(x)` to the `loggamma` known operation, returning `ψ(x)` where the derivative is `Γ(x) ψ(x)`.
 That is wrong by a factor of `Γ(x)` in both modes, and it is an upstream Enzyme bug.
-It reaches this package because `_gamma_cdf_value_and_partials` calls `pdf(Gamma(...))`, which uses `gamma` outside the `gamma_cdf_ad_safe` rule.
+It reaches this package because `_gamma_cdf_value_and_partials` calls `pdf(Gamma(...))`, which uses `gamma` outside the `_gamma_cdf` rule.
 The `_beta_cdf` path is not exposed to it, since Enzyme never traces into that helper.
 
 Without the two `inactive` marks, Enzyme differentiates through `primal` and through a wrapped `nondifferentiable` call, which is exactly what both exist to prevent.

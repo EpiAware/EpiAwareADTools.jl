@@ -1,6 +1,6 @@
 module EpiAwareADToolsEnzymeExt
 
-using EpiAwareADTools: primal, gamma_cdf_ad_safe, _gamma_cdf_value_and_partials,
+using EpiAwareADTools: primal, _gamma_cdf, _gamma_cdf_value_and_partials,
     _gamma_logccdf, _gamma_logccdf_value_and_partials,
     _beta_cdf, _beta_cdf_value_and_partials,
     _skellam_cdf, _skellam_cdf_value_and_partials,
@@ -32,13 +32,13 @@ EnzymeRules.inactive(::NonDifferentiable, args...) = nothing
 
 # `EnzymeRules.@easy_rule` expands into both the reverse-mode
 # (`augmented_primal` / `reverse`) and forward-mode (`forward`) rules for
-# `gamma_cdf_ad_safe`. The analytical (dk, dθ, dx) come from
+# `_gamma_cdf`. The analytical (dk, dθ, dx) come from
 # `_gamma_cdf_value_and_partials` in `src/gamma_ad.jl`, the single
 # source-of-truth helper shared with the ChainRules rrule and the ForwardDiff
-# Dual path. Routing `gamma_cdf_ad_safe` through this rule avoids Enzyme
+# Dual path. Routing `_gamma_cdf` through this rule avoids Enzyme
 # differentiating `SpecialFunctions.gamma_inc` directly.
 EnzymeRules.@easy_rule(
-    gamma_cdf_ad_safe(k::Real, θ::Real, x::Real),
+    _gamma_cdf(k::Real, θ::Real, x::Real),
     @setup(
         _vp = _gamma_cdf_value_and_partials(k, θ, x),
         dk = _vp[2],
@@ -48,7 +48,7 @@ EnzymeRules.@easy_rule(
     (dk, dθ, dx)
 )
 
-# `EnzymeRules.@easy_rule` for `_gamma_logccdf`, the `gamma_cdf_ad_safe` rule's
+# `EnzymeRules.@easy_rule` for `_gamma_logccdf`, the `_gamma_cdf` rule's
 # log-space survival counterpart (EpiAwareADTools#47). The analytical
 # (dk, dθ, dx) come from `_gamma_logccdf_value_and_partials` in
 # `src/gamma_ad.jl`, the same source-of-truth helper the ChainRules rrule and
@@ -70,11 +70,11 @@ EnzymeRules.@easy_rule(
 # ships no `gamma` rule and instead mis-lowers `gamma(x)` to the `loggamma`
 # known-op, returning `ψ(x)` — wrong by a factor of `Γ(x)` in both modes
 # (an upstream Enzyme bug). The `_gamma_cdf_value_and_partials`
-# helper calls `pdf(Gamma(...))`, which uses `gamma` outside the `gamma_cdf_ad_safe`
+# helper calls `pdf(Gamma(...))`, which uses `gamma` outside the `_gamma_cdf`
 # rule, so this keeps the shape partial correct.
 EnzymeRules.@easy_rule(gamma(x::Real), (Ω * digamma(x),))
 
-# `EnzymeRules.@easy_rule` for `_beta_cdf`, the `gamma_cdf_ad_safe` rule's counterpart.
+# `EnzymeRules.@easy_rule` for `_beta_cdf`, the `_gamma_cdf` rule's counterpart.
 # The analytical (dα, dβ, dx) come from `_beta_cdf_value_and_partials` in
 # `src/beta_ad.jl`, the same source-of-truth helper the ChainRules rrule and
 # the ForwardDiff Dual path use. Routing `_beta_cdf` through this rule avoids

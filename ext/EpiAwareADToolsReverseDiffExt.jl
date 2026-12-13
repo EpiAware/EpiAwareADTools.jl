@@ -1,6 +1,6 @@
 module EpiAwareADToolsReverseDiffExt
 
-import EpiAwareADTools: primal, gamma_cdf_ad_safe, _gamma_logccdf, _beta_cdf,
+import EpiAwareADTools: primal, _gamma_cdf, _gamma_logccdf, _beta_cdf,
     _skellam_cdf
 using ReverseDiff: ReverseDiff, @grad_from_chainrules, TrackedReal
 
@@ -18,18 +18,18 @@ primal(x::TrackedReal) = primal(ReverseDiff.value(x))
 # when it works. Seven overloads cover every non-trivial Tracked/untracked
 # subset of the three arguments — required because `@grad_from_chainrules` is
 # signature-specific, not abstract.
-@grad_from_chainrules gamma_cdf_ad_safe(
+@grad_from_chainrules _gamma_cdf(
     k::TrackedReal, θ::TrackedReal, x::TrackedReal
 )
-@grad_from_chainrules gamma_cdf_ad_safe(k::TrackedReal, θ::TrackedReal, x::Real)
-@grad_from_chainrules gamma_cdf_ad_safe(k::TrackedReal, θ::Real, x::TrackedReal)
-@grad_from_chainrules gamma_cdf_ad_safe(k::Real, θ::TrackedReal, x::TrackedReal)
-@grad_from_chainrules gamma_cdf_ad_safe(k::TrackedReal, θ::Real, x::Real)
-@grad_from_chainrules gamma_cdf_ad_safe(k::Real, θ::TrackedReal, x::Real)
-@grad_from_chainrules gamma_cdf_ad_safe(k::Real, θ::Real, x::TrackedReal)
+@grad_from_chainrules _gamma_cdf(k::TrackedReal, θ::TrackedReal, x::Real)
+@grad_from_chainrules _gamma_cdf(k::TrackedReal, θ::Real, x::TrackedReal)
+@grad_from_chainrules _gamma_cdf(k::Real, θ::TrackedReal, x::TrackedReal)
+@grad_from_chainrules _gamma_cdf(k::TrackedReal, θ::Real, x::Real)
+@grad_from_chainrules _gamma_cdf(k::Real, θ::TrackedReal, x::Real)
+@grad_from_chainrules _gamma_cdf(k::Real, θ::Real, x::TrackedReal)
 
 # Same lift for `_gamma_logccdf(k, θ, x) = log(Q(k, x/θ))`, the log-space
-# survival companion to `gamma_cdf_ad_safe` (EpiAwareADTools#47), defined in
+# survival companion to `_gamma_cdf` (EpiAwareADTools#47), defined in
 # `EpiAwareADToolsChainRulesCoreExt`.
 @grad_from_chainrules _gamma_logccdf(
     k::TrackedReal, θ::TrackedReal, x::TrackedReal
