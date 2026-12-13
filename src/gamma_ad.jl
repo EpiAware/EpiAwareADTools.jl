@@ -77,7 +77,7 @@ of the same series, the relative error is
 | `1e7` | `8e-10` | `1e-7` | `1e-4` |
 
 Absolute accuracy holds throughout — `∂P/∂a` itself is `O(1e-8)` in the
-worst column — so a `_gamma_cdf` gradient is unaffected. The relative
+worst column — so a `gamma_cdf_ad_safe` gradient is unaffected. The relative
 error matters only to [`_gamma_logccdf_value_and_partials`](@ref), which
 divides by `Q`, and only in the band above its `√eps` switchover — a
 shape whose coefficient of variation is under 3% (EpiAwareADTools#67).
@@ -136,17 +136,25 @@ coverage is supplied by per-backend extensions:
 - `EpiAwareADToolsMooncakeExt` lifts both the rrule and frule into
   Mooncake (reverse and forward mode).
 - `EpiAwareADToolsReverseDiffExt` lifts the rrule into ReverseDiff.
-- `EpiAwareADToolsForwardDiffExt` defines `Dual` methods on `_gamma_cdf`
+- `EpiAwareADToolsForwardDiffExt` defines `Dual` methods on `gamma_cdf_ad_safe`
   directly (forward-mode dispatches on argument types, not via ChainRules).
 
 The α-partial that `gamma_inc`'s `ChainRule` leaves as
-`@not_implemented` is supplied by [`_grad_p_a_series`](@ref), following
+`@not_implemented` is supplied by `_grad_p_a_series`, following
 the series form Moore (1982) introduced as Algorithm AS 187 and that
 Stan (`grad_reg_inc_gamma`) and JAX (`igamma_grad_a`) both use. This
 whole machinery stands in for a differentiable `gamma_inc` upstream
 (SpecialFunctions.jl issue #531) and is deleted once that exists.
+
+# Examples
+```jldoctest
+julia> using EpiAwareADTools, Distributions
+
+julia> gamma_cdf_ad_safe(2.0, 1.5, 3.0) ≈ cdf(Gamma(2.0, 1.5), 3.0)
+true
+```
 """
-function _gamma_cdf(k::Real, θ::Real, x::Real)
+function gamma_cdf_ad_safe(k::Real, θ::Real, x::Real)
     x <= 0 && return zero(k) * zero(θ) * zero(x)
     kp, zp = promote(k, x / θ)
     return first(gamma_inc(kp, zp))
@@ -154,7 +162,7 @@ end
 
 @doc """
 Primal value and analytical partials `(Ω, dk, dθ, dx)` for
-[`_gamma_cdf`](@ref). Shared by every per-backend AD extension so the
+[`gamma_cdf_ad_safe`](@ref). Shared by every per-backend AD extension so the
 formulas live in one place:
 
 - `dx = pdf(Gamma(k, θ), x)`
@@ -162,7 +170,7 @@ formulas live in one place:
 - `dk = _grad_p_a_series(k, x/θ)`
 
 The non-positive-`x` branch returns zeros for the primal and all three
-partials, matching `_gamma_cdf`'s early-return behaviour.
+partials, matching `gamma_cdf_ad_safe`'s early-return behaviour.
 """
 function _gamma_cdf_value_and_partials(k::Real, θ::Real, x::Real)
     if x <= 0
@@ -171,7 +179,7 @@ function _gamma_cdf_value_and_partials(k::Real, θ::Real, x::Real)
         return (z, z, z, z)
     end
     z = x / θ
-    Ω = _gamma_cdf(k, θ, x)
+    Ω = gamma_cdf_ad_safe(k, θ, x)
     f = pdf(Gamma(k, θ), x)
     dk = _grad_p_a_series(k, z)
     dθ = -(x / θ) * f
@@ -216,15 +224,15 @@ end
 
 @doc """
 AD-safe Gamma log survival, `log(Q(k, x/θ))` — the analogue of
-[`_gamma_cdf`](@ref) for the log-space survival rather than the CDF.
+[`gamma_cdf_ad_safe`](@ref) for the log-space survival rather than the CDF.
 
-Unlike the naive `log1p(-_gamma_cdf(k, θ, x))`, this never forms the CDF as a
+Unlike the naive `log1p(-gamma_cdf_ad_safe(k, θ, x))`, this never forms the CDF as a
 literal float and subtracts it from `1`: [`_gamma_logQ`](@ref) reads the
 survival from `SpecialFunctions.gamma_inc`'s own second output, computed
 independently of the CDF, so precision survives far into the right tail
 where the CDF itself has already rounded to exactly `1`
 (EpiAwareADTools#47). AD coverage follows the same per-backend pattern as
-`_gamma_cdf`: [`_gamma_logccdf_value_and_partials`](@ref) supplies the
+`gamma_cdf_ad_safe`: [`_gamma_logccdf_value_and_partials`](@ref) supplies the
 shared primal and partials the ChainRules rule, the ForwardDiff `Dual`
 methods, and the Enzyme rule all consume.
 """

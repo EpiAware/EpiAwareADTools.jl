@@ -15,7 +15,7 @@ import SurvivalDistributions as SD
 # AD backend.
 #
 # The `Gamma` methods of the hooks already differentiate the regularised lower
-# incomplete gamma via `_gamma_cdf`, whose per-backend rules live in this
+# incomplete gamma via `gamma_cdf_ad_safe`, whose per-backend rules live in this
 # package's AD extensions. Routing the inner Gamma through `cdf_ad_safe` (or,
 # for `logccdf_ad_safe`, directly through `_gamma_logccdf` via the already-fixed
 # `logccdf_ad_safe(::Gamma)`) at the transformed point `t^gamma` makes the
@@ -26,7 +26,7 @@ import SurvivalDistributions as SD
 # elementary, so the gradient flows through all three parameters.
 # GeneralizedGamma's constructor promotes its parameters into the inner
 # `Gamma{T}`, so a `Dual` / `Tracked` parameter survives into `d.G` and the
-# `_gamma_cdf` / `_gamma_logccdf` rules do the rest.
+# `gamma_cdf_ad_safe` / `_gamma_logccdf` rules do the rest.
 #
 # `SurvivalDistributions.LogLogistic` needs no special AD routing: its
 # `logccdf` is built from elementary operations (`log1p`/`exp`), so it

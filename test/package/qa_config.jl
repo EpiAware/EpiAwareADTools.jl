@@ -27,7 +27,7 @@ const QA_CONFIG = (
     # extension too, which imports its parent's gamma internals plus
     # ForwardDiff's Dual plumbing — the standard extension pattern.
     ei_ignore = (
-        :Dual, :value, :partials, :_gamma_cdf,
+        :Dual, :value, :partials,
         :_gamma_cdf_value_and_partials, :_gamma_logccdf,
         :_gamma_logccdf_value_and_partials,
     ),
@@ -58,8 +58,8 @@ const QA_CONFIG = (
     # exercised by the dedicated AD harness (test/ad), which proves gradient
     # correctness directly.
     extensions = (
-        # The partial-Dual `_gamma_cdf` overload set: the unparametrised `Dual`
-        # slots keep the "at least one Dual" space unambiguous (a shared-tag
+        # The partial-Dual `gamma_cdf_ad_safe` overload set: the unparametrised
+        # `Dual` slots keep the "at least one Dual" space unambiguous (a shared-tag
         # parametrisation leaves the mixed-tag intersections uncovered and flags
         # all six partial pairs).
         (;

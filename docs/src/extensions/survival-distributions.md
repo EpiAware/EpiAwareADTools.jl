@@ -12,7 +12,7 @@ Four [AD-safe hook](@ref survival-hooks) methods for `SurvivalDistributions.Gene
 - [`logcdf_ad_safe`](@ref) and [`logccdf_ad_safe`](@ref).
 
 All four go through a small internal helper, `_gg_cdf(d, u) = cdf_ad_safe(d.G, u^d.gamma)`, except `logccdf_ad_safe`, which calls `logccdf_ad_safe(d.G, u^d.gamma)` directly.
-A `GeneralizedGamma(σ, ν, γ)` carries an inner `Gamma(ν/γ, σ^γ)`, so routing through the inner Gamma at the transformed point `u^γ` reuses the `Gamma` methods of the hooks, which already differentiate the regularised lower incomplete gamma through `_gamma_cdf`.
+A `GeneralizedGamma(σ, ν, γ)` carries an inner `Gamma(ν/γ, σ^γ)`, so routing through the inner Gamma at the transformed point `u^γ` reuses the `Gamma` methods of the hooks, which already differentiate the regularised lower incomplete gamma through `gamma_cdf_ad_safe`.
 The `u^γ` transform and the inner shape and scale are elementary functions of `ν`, `γ` and `σ`, so the gradient flows through all three parameters.
 The constructor promotes its parameters into the inner `Gamma{T}`, so a `Dual` or tracked parameter survives into `d.G` and the per-backend rules do the rest.
 Each method handles `u <= 0` before touching the inner distribution.

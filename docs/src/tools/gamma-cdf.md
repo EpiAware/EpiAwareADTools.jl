@@ -12,7 +12,7 @@ same wall.
 
 ## The fix
 
-`_gamma_cdf(k, θ, x)` evaluates `P(k, x/θ)` on the primal path through
+`gamma_cdf_ad_safe(k, θ, x)` evaluates `P(k, x/θ)` on the primal path through
 `gamma_inc`, and the extensions supply the derivative analytically:
 
 - `_grad_p_a_series` computes the missing shape partial by term-by-term
@@ -34,12 +34,12 @@ gamma density in `_gamma_cdf_value_and_partials` needs it.
 
 ## The log-survival companion
 
-`_gamma_logccdf(k, θ, x) = log(Q(k, x/θ))` is `_gamma_cdf`'s counterpart for the log survival rather than the CDF.
-Naively computing it as `log1p(-_gamma_cdf(k, θ, x))` underflows to `-Inf` once the CDF rounds to exactly `1` in the working float type.
+`_gamma_logccdf(k, θ, x) = log(Q(k, x/θ))` is `gamma_cdf_ad_safe`'s counterpart for the log survival rather than the CDF.
+Naively computing it as `log1p(-gamma_cdf_ad_safe(k, θ, x))` underflows to `-Inf` once the CDF rounds to exactly `1` in the working float type.
 That is far short of where the stock evaluator, which never forms `1 - F` as a literal float, stays finite (EpiAwareADTools#47).
 `_gamma_logccdf` instead reads the survival from `gamma_inc`'s own independently-computed second output while it stays representable, falling back to `loggamma(k, z) - loggamma(k)` once it does not — the same branch structure `StatsFuns._gammalogccdf` uses for the stock, non-differentiable evaluator.
 `_gamma_logccdf_value_and_partials` forms the `x` and `θ` partials in log space as `exp(logpdf - log Q)`, the ratio `f/Q`, which is well conditioned at any tail depth.
-The shape partial divides `_gamma_cdf_value_and_partials`'s series by `gamma_inc`'s accurate survival while `Q ≥ √eps(T)`, hands over to `_dlogQ_da_tail_series`'s corrected asymptotic expansion beyond, and carries the same per-backend rules as `_gamma_cdf`.
+The shape partial divides `_gamma_cdf_value_and_partials`'s series by `gamma_inc`'s accurate survival while `Q ≥ √eps(T)`, hands over to `_dlogQ_da_tail_series`'s corrected asymptotic expansion beyond, and carries the same per-backend rules as `gamma_cdf_ad_safe`.
 
 This machinery is internal.
 Consumers reach it through the [AD-safe hooks](@ref ad-safe-hooks); the
@@ -50,5 +50,5 @@ Consumers reach it through the [AD-safe hooks](@ref ad-safe-hooks); the
 The whole family stands in for a differentiable `gamma_inc`.
 [SpecialFunctions.jl issue #531](https://github.com/JuliaMath/SpecialFunctions.jl/issues/531)
 tracks the missing shape derivative.
-Once `gamma_inc` carries a complete `ChainRule`, `_gamma_cdf` and its rules are
+Once `gamma_inc` carries a complete `ChainRule`, `gamma_cdf_ad_safe` and its rules are
 deleted and the hooks route through the stock CDF.

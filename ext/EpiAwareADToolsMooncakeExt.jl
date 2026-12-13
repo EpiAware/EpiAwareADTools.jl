@@ -1,7 +1,7 @@
 module EpiAwareADToolsMooncakeExt
 
 using Distributions: Skellam, cdf, pdf
-using EpiAwareADTools: primal, _gamma_cdf, _gamma_logccdf, _beta_cdf,
+using EpiAwareADTools: primal, gamma_cdf_ad_safe, _gamma_logccdf, _beta_cdf,
     _skellam_cdf, NonDifferentiable
 using Mooncake: Mooncake
 
@@ -9,17 +9,17 @@ using Mooncake: Mooncake
 # `EpiAwareADToolsChainRulesCoreExt` into Mooncake's rule registry (default mode
 # generates both reverse `rrule!!` and forward `frule!!`) for every scalar
 # `Real` triple, so callers that pass mixed concrete types (e.g.
-# `_gamma_cdf(k + 1, θ, t)`, a `Float32` parameter, or `BigFloat` for
+# `gamma_cdf_ad_safe(k + 1, θ, t)`, a `Float32` parameter, or `BigFloat` for
 # higher-precision testing) hit the explicit rule rather than falling back to
 # Mooncake tracing the function body. The forward `frule` is what closes the
 # gap: without it the generated `frule!!` calls `ChainRulesCore.frule`, gets
 # `nothing`, and errors with `iterate(::Nothing)`.
 Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
-    typeof(_gamma_cdf), Real, Real, Real,
+    typeof(gamma_cdf_ad_safe), Real, Real, Real,
 }
 
 # Same lift for `_gamma_logccdf(k, θ, x) = log(Q(k, x/θ))`, the log-space
-# survival companion to `_gamma_cdf` (EpiAwareADTools#47).
+# survival companion to `gamma_cdf_ad_safe` (EpiAwareADTools#47).
 Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
     typeof(_gamma_logccdf), Real, Real, Real,
 }

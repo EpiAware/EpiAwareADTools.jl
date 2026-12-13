@@ -42,7 +42,7 @@ Hooks/
                         logccdf_ad_safe, pdf_ad_safe — analytic path)
   Normal (fall-through)/ (cdf_ad_safe, logcdf_ad_safe, pdf_ad_safe —
                         generic method, collapses to Distributions)
-  _gamma_cdf/          (scalar, broadcast)
+  gamma_cdf_ad_safe/          (scalar, broadcast)
 
 AD gradients/
   <scenario>/          (one leaf per AD backend)
@@ -51,7 +51,7 @@ AD gradients/
 The `Baseline` group is the floor: the stock `Distributions.jl` functions each
 hook wraps, evaluated over the same points.
 The `Hooks/Gamma` rows route through the analytic gamma-CDF path
-(`_gamma_cdf`), so the gap to `Baseline/Gamma` is the cost of the AD-safe
+(`gamma_cdf_ad_safe`), so the gap to `Baseline/Gamma` is the cost of the AD-safe
 detour on a primal call.
 The `Hooks/Normal (fall-through)` rows exercise the generic method, which
 should sit on top of the baseline with no measurable overhead.

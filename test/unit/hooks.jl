@@ -624,3 +624,11 @@ end
     @test logccdf_ad_safe(homog, -1.0) === 0.0
     @test EpiAwareADTools._logpdf_ad_safe(homog, -1.0) === -Inf
 end
+
+@testitem "gamma_cdf_ad_safe is public and matches Distributions.cdf" begin
+    using EpiAwareADTools, Distributions
+
+    @test Base.isexported(EpiAwareADTools, :gamma_cdf_ad_safe)
+    @test gamma_cdf_ad_safe(2.0, 1.5, 3.0) ≈ cdf(Gamma(2.0, 1.5), 3.0)
+    @test gamma_cdf_ad_safe(2.0, 1.5, -1.0) == 0.0
+end

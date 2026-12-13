@@ -1,6 +1,6 @@
 # The AD-safe evaluation hooks. Each is an extension point: the generic method
 # falls through to the stock Distributions function, and the `Gamma` methods
-# route through the differentiable `_gamma_cdf` so a Gamma component stays
+# route through the differentiable `gamma_cdf_ad_safe` so a Gamma component stays
 # differentiable in its shape/scale. A wrapper package adds methods for its own
 # component types whose stock evaluation is not AD-safe.
 #
@@ -16,7 +16,7 @@
 # Upstream target: the whole family exists because `Distributions.cdf`/`logcdf`
 # for `Gamma` route through `SpecialFunctions.gamma_inc` (and StatsFuns'
 # `_gammalogcdf`/`_gammalogccdf`), which carry no shape derivative — the same
-# gap `_gamma_cdf` fills (SpecialFunctions.jl issue #531). The hooks are deleted
+# gap `gamma_cdf_ad_safe` fills (SpecialFunctions.jl issue #531). The hooks are deleted
 # once a Gamma CDF differentiable in its parameters ships upstream and wrapper
 # packages can call `cdf`/`logcdf` directly.
 #
@@ -97,7 +97,7 @@ AD-safe `logcdf(dist, u)` for use inside differentiable integrands.
 
 `logcdf_ad_safe` is the log-CDF member of the AD-safe hook family. Generic
 dispatch falls through to `Distributions.logcdf`. The `Gamma` method routes
-through [`_gamma_cdf`](@ref) so its `ChainRulesCore.rrule` is picked up by
+through [`gamma_cdf_ad_safe`](@ref) so its `ChainRulesCore.rrule` is picked up by
 reverse-mode AD; without this, the integrand calls `gamma_inc` and breaks under
 every supported AD backend.
 
@@ -123,7 +123,7 @@ logcdf_ad_safe(dist, u::Real) = logcdf(dist, u)
 function logcdf_ad_safe(dist::Gamma, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return oftype(one(T), -Inf)
-    return convert(T, log(_gamma_cdf(shape(dist), scale(dist), u)))
+    return convert(T, log(gamma_cdf_ad_safe(shape(dist), scale(dist), u)))
 end
 
 function logcdf_ad_safe(dist::Beta, u::Real)
@@ -216,7 +216,7 @@ end
 @doc """
 AD-safe `cdf(dist, u)` companion to [`logcdf_ad_safe`](@ref).
 
-Same dispatch idea: route `Gamma` through [`_gamma_cdf`](@ref) so a CDF
+Same dispatch idea: route `Gamma` through [`gamma_cdf_ad_safe`](@ref) so a CDF
 evaluation remains differentiable under reverse-mode AD in its shape/scale. A
 downstream numeric kernel that evaluates components through this hook can add a
 method for a component type with a non-AD-safe `cdf`.
@@ -243,7 +243,7 @@ cdf_ad_safe(dist, u::Real) = cdf(dist, u)
 function cdf_ad_safe(dist::Gamma, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return zero(T)
-    return convert(T, _gamma_cdf(shape(dist), scale(dist), u))
+    return convert(T, gamma_cdf_ad_safe(shape(dist), scale(dist), u))
 end
 
 function cdf_ad_safe(dist::Beta, u::Real)
@@ -489,7 +489,7 @@ ccdf_ad_safe(dist, u::Real) = ccdf(dist, u)
 function ccdf_ad_safe(dist::Gamma, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return one(T)
-    return convert(T, 1 - _gamma_cdf(shape(dist), scale(dist), u))
+    return convert(T, 1 - gamma_cdf_ad_safe(shape(dist), scale(dist), u))
 end
 
 function ccdf_ad_safe(dist::Beta, u::Real)

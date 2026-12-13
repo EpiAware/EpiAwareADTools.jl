@@ -4,7 +4,7 @@
 Shared AD gradient scenarios and backend metadata for EpiAwareADTools. Used by
 `test/ad/runtests.jl`. The scenarios differentiate the AD-safe hooks
 (`cdf_ad_safe`, `logcdf_ad_safe`, `ccdf_ad_safe`, `logccdf_ad_safe`,
-`pdf_ad_safe`) and the internal `_gamma_cdf`/`_beta_cdf`/`_t_cdf` directly with
+`pdf_ad_safe`) and the internal `gamma_cdf_ad_safe`/`_beta_cdf`/`_t_cdf` directly with
 respect to a Gamma's shape/scale, a Beta's two shape parameters, or a
 Student-t's degrees of freedom and location/scale (and, for the internal
 functions, the evaluation point), across the ForwardDiff / ReverseDiff /
@@ -25,7 +25,7 @@ module ADFixtures
 __precompile__(false)
 
 using EpiAwareADTools
-using EpiAwareADTools: _gamma_cdf, _beta_cdf, _t_cdf
+using EpiAwareADTools: gamma_cdf_ad_safe, _beta_cdf, _t_cdf
 using Distributions: Distributions, Gamma, Beta, LogNormal, Weibull,
     Exponential, Normal, TDist, Skellam, Binomial, Erlang, InverseGamma, Chi,
     Chisq, BetaPrime, FDist, AffineDistribution, MixtureModel, truncated,
@@ -137,7 +137,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     end
 
     # Each hook, differentiated through a Gamma's shape/scale. The `Gamma`
-    # methods route through `_gamma_cdf`, so these exercise the reverse-mode
+    # methods route through `gamma_cdf_ad_safe`, so these exercise the reverse-mode
     # rrule (ReverseDiff, Mooncake reverse, Enzyme reverse), the forward frule
     # (Mooncake forward), and the ForwardDiff Dual methods end to end.
     _push!(
@@ -181,11 +181,11 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         [1.0, 2.0], (Constant(obs),)
     )
 
-    # The internal `_gamma_cdf(k, θ, x)` differentiated in all three arguments,
+    # The internal `gamma_cdf_ad_safe(k, θ, x)` differentiated in all three arguments,
     # exercising the dk / dθ / dx partials of the shared rule directly.
     _push!(
-        "_gamma_cdf direct",
-        (θ, _obs) -> _gamma_cdf(θ[1], θ[2], θ[3]),
+        "gamma_cdf_ad_safe direct",
+        (θ, _obs) -> gamma_cdf_ad_safe(θ[1], θ[2], θ[3]),
         [2.3, 1.7, 1.9], (Constant(obs),)
     )
 
@@ -469,7 +469,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     # `EpiAwareADToolsSurvivalDistributionsExt` and route the inner
     # `Gamma(nu/gamma, sigma^gamma)` through `cdf_ad_safe` at the transformed
     # point `x^gamma`, so these check the gradient survives both the parameter
-    # transform and the shared `_gamma_cdf` rule. Without the extension the
+    # transform and the shared `gamma_cdf_ad_safe` rule. Without the extension the
     # stock path reaches `StatsFuns._gammalogccdf` and errors on every backend.
     θ_gg = [1.5, 2.0, 1.3]
 

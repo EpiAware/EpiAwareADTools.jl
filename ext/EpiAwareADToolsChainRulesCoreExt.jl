@@ -1,6 +1,6 @@
 module EpiAwareADToolsChainRulesCoreExt
 
-using EpiAwareADTools: primal, _gamma_cdf, _gamma_cdf_value_and_partials,
+using EpiAwareADTools: primal, gamma_cdf_ad_safe, _gamma_cdf_value_and_partials,
     _gamma_logccdf, _gamma_logccdf_value_and_partials,
     _beta_cdf, _beta_cdf_value_and_partials,
     _skellam_cdf, _skellam_cdf_value_and_partials,
@@ -22,14 +22,14 @@ ChainRulesCore.@non_differentiable primal(::Any)
 # directly (mirrors `primal`'s own registration above).
 ChainRulesCore.@non_differentiable (nd::NonDifferentiable)(args...)
 
-# Reverse- and forward-mode rules for `_gamma_cdf(k, θ, x) = P(k, x/θ)`. The
+# Reverse- and forward-mode rules for `gamma_cdf_ad_safe(k, θ, x) = P(k, x/θ)`. The
 # analytical partials live in `_gamma_cdf_value_and_partials` (in
 # `src/gamma_ad.jl`) so the ForwardDiff Dual path and the direct Enzyme rule
 # share the same formulas. Only the k-partial is non-trivial — that's the term
 # SpecialFunctions' own ChainRule leaves as `@not_implemented`; see
 # `_grad_p_a_series` for the series form (Moore 1982 AS 187, the same
 # construction Stan and JAX use).
-function ChainRulesCore.rrule(::typeof(_gamma_cdf), k::Real, θ::Real, x::Real)
+function ChainRulesCore.rrule(::typeof(gamma_cdf_ad_safe), k::Real, θ::Real, x::Real)
     Ω, dk, dθ, dx = _gamma_cdf_value_and_partials(k, θ, x)
     function _gamma_cdf_pullback(ȳ)
         return (NoTangent(), dk * ȳ, dθ * ȳ, dx * ȳ)
@@ -43,14 +43,14 @@ end
 # calls `ChainRulesCore.frule`, which returns `nothing` for an undefined rule
 # and trips `iterate(::Nothing)`.
 function ChainRulesCore.frule(
-        (_, Δk, Δθ, Δx), ::typeof(_gamma_cdf), k::Real, θ::Real, x::Real
+        (_, Δk, Δθ, Δx), ::typeof(gamma_cdf_ad_safe), k::Real, θ::Real, x::Real
     )
     Ω, dk, dθ, dx = _gamma_cdf_value_and_partials(k, θ, x)
     return Ω, dk * Δk + dθ * Δθ + dx * Δx
 end
 
 # Reverse- and forward-mode rules for `_gamma_logccdf(k, θ, x) =
-# log(Q(k, x/θ))`, the log-space survival companion to `_gamma_cdf`
+# log(Q(k, x/θ))`, the log-space survival companion to `gamma_cdf_ad_safe`
 # (EpiAwareADTools#47). The analytical partials live in
 # `_gamma_logccdf_value_and_partials` (in `src/gamma_ad.jl`), which reuses
 # `_gamma_cdf_value_and_partials`'s `(dk, dθ, dx)` divided by an

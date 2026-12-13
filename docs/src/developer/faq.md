@@ -69,7 +69,7 @@ task test-ad-backend TAG=enzyme_reverse  # a single backend
 ```
 
 Each scenario is checked against a ForwardDiff reference gradient across ForwardDiff, ReverseDiff (tape and compiled), Enzyme (reverse and forward), and Mooncake (reverse and forward).
-The scenarios differentiate every hook and the internal `_gamma_cdf` with respect to a Gamma's shape and scale.
+The scenarios differentiate every hook and `gamma_cdf_ad_safe` with respect to a Gamma's shape and scale.
 
 ## Documentation
 
