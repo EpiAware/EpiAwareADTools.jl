@@ -84,7 +84,6 @@ export cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe, pdf_ad_safe,
 export nondifferentiable
 export logsumexp_stream
 export fixed_draw, ad_eltype
-export cdf_bracket_quantile
 
 # Tape-strip helpers: reduce an AD-wrapped scalar/distribution to its primal.
 include("primal.jl")
@@ -105,8 +104,6 @@ include("t_ad.jl")
 include("skellam_ad.jl")
 # The AD-safe evaluation hooks wrapping cdf/logcdf/ccdf/logccdf/pdf.
 include("ad_safe.jl")
-# The cdf-bracketing quantile for components without a usable `quantile`.
-include("cdf_bracket_quantile.jl")
 # The user-facing differentiation opt-out: NonDifferentiable/nondifferentiable.
 include("nondifferentiable.jl")
 # The streaming log-sum-exp accumulator over an unbounded discrete support.
