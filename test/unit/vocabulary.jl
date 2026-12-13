@@ -44,3 +44,16 @@ end
     @test @inferred(get_dist_recursive(tt)) === g
     @test @inferred(get_dist_recursive(c)) === g
 end
+
+@testitem "shared vocabulary unwraps a mixed-support product" begin
+    using EpiAwareADTools, Distributions, Test
+
+    g = Gamma(2.0, 1.5)
+    n = Normal()
+    t = truncated(n; upper = 1.0)
+    c = censored(g; upper = 3.0)
+    mixed = product_distribution([Poisson(2.0), t, c])
+    @test mixed isa Distributions.ProductDistribution{1, 0}
+    @test get_dist(mixed) == [Poisson(2.0), t, c]
+    @test get_dist_recursive(mixed) == [Poisson(2.0), n, g]
+end

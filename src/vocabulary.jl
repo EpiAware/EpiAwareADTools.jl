@@ -25,7 +25,8 @@ The fallback returns `d` unchanged, so an unwrapped distribution is its own
 wrapped distribution.
 Methods for the `Distributions` wrappers live here: a `Truncated` returns its
 `untruncated` distribution, a `Censored` its `uncensored` distribution, and a
-`Product` the vector of its component distributions.
+`Product` (or a mixed-support `ProductDistribution` of univariates) the vector of
+its component distributions.
 Wrapper packages add a method for their own types only.
 
 # Arguments
@@ -46,6 +47,7 @@ get_dist(d) = d
 get_dist(d::Distributions.Truncated) = d.untruncated
 get_dist(d::Distributions.Censored) = d.uncensored
 get_dist(d::Distributions.Product) = collect(d.v)
+get_dist(d::Distributions.ProductDistribution{1, 0}) = collect(d.dists)
 
 @doc """
 The innermost base distribution beneath every wrapper of `d`.
