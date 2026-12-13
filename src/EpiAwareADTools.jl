@@ -89,6 +89,9 @@ export fixed_draw, ad_eltype
 # reaching into internals (CensoredDistributions).
 export gamma_cdf_ad_safe
 export cdf_bracket_quantile
+# Shared generic-function vocabulary, so wrapper packages add methods to one
+# function instead of each defining their own (which clash when co-loaded).
+export occurrence_probability, get_dist, get_dist_recursive
 
 # Tape-strip helpers: reduce an AD-wrapped scalar/distribution to its primal.
 include("primal.jl")
@@ -111,6 +114,8 @@ include("skellam_ad.jl")
 include("ad_safe.jl")
 # The cdf-bracketing quantile for components without a usable `quantile`.
 include("cdf_bracket_quantile.jl")
+# Shared generic stubs with trivial fallbacks.
+include("vocabulary.jl")
 # The user-facing differentiation opt-out: NonDifferentiable/nondifferentiable.
 include("nondifferentiable.jl")
 # The streaming log-sum-exp accumulator over an unbounded discrete support.
