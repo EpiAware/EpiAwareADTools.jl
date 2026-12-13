@@ -635,6 +635,7 @@ end
         @test @inferred(logcdf_ad_safe(d, x)) isa AbstractFloat
         @test @inferred(pdf_ad_safe(d, x)) isa AbstractFloat
     end
+end
 
 @testitem "quantile_ad_safe returns the support bound at the edge instead of NaN" begin
     using EpiAwareADTools, Distributions, ForwardDiff, Test
