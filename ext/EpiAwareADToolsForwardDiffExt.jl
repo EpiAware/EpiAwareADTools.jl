@@ -1,6 +1,6 @@
 module EpiAwareADToolsForwardDiffExt
 
-import EpiAwareADTools: primal, gamma_cdf_ad_safe, _gamma_logccdf, _beta_cdf,
+import EpiAwareADTools: primal, _gamma_cdf, _gamma_logccdf, _beta_cdf,
     _skellam_cdf
 using EpiAwareADTools: _gamma_cdf_value_and_partials,
     _gamma_logccdf_value_and_partials,
@@ -14,7 +14,7 @@ using ForwardDiff: ForwardDiff, Dual, value, partials
 # `Dual`s so a higher-order tag chain still reduces to the scalar value.
 primal(x::Dual) = primal(value(x))
 
-# Forward-mode AD via explicit `Dual` methods on `gamma_cdf_ad_safe`, `_gamma_logccdf`,
+# Forward-mode AD via explicit `Dual` methods on `_gamma_cdf`, `_gamma_logccdf`,
 # and `_beta_cdf`. ForwardDiff dispatches on `Dual` argument types (not via
 # ChainRules), so the reverse-mode rule in `EpiAwareADToolsChainRulesCoreExt`
 # never fires for forward-mode. Each Dual/Real combination of the three
@@ -61,25 +61,25 @@ end
 # that outer tag, so nested `Dual`s (e.g. `ForwardDiff.hessian`) and mixed tags
 # across arguments (e.g. nested `ForwardDiff.derivative`) both differentiate
 # without tag confusion.
-function gamma_cdf_ad_safe(k::Dual, θ::Dual, x::Dual)
+function _gamma_cdf(k::Dual, θ::Dual, x::Dual)
     return _dual_eval(_gamma_cdf_value_and_partials, k, θ, x)
 end
-function gamma_cdf_ad_safe(k::Dual, θ::Dual, x::Real)
+function _gamma_cdf(k::Dual, θ::Dual, x::Real)
     return _dual_eval(_gamma_cdf_value_and_partials, k, θ, x)
 end
-function gamma_cdf_ad_safe(k::Dual, θ::Real, x::Dual)
+function _gamma_cdf(k::Dual, θ::Real, x::Dual)
     return _dual_eval(_gamma_cdf_value_and_partials, k, θ, x)
 end
-function gamma_cdf_ad_safe(k::Real, θ::Dual, x::Dual)
+function _gamma_cdf(k::Real, θ::Dual, x::Dual)
     return _dual_eval(_gamma_cdf_value_and_partials, k, θ, x)
 end
-function gamma_cdf_ad_safe(k::Dual, θ::Real, x::Real)
+function _gamma_cdf(k::Dual, θ::Real, x::Real)
     return _dual_eval(_gamma_cdf_value_and_partials, k, θ, x)
 end
-function gamma_cdf_ad_safe(k::Real, θ::Dual, x::Real)
+function _gamma_cdf(k::Real, θ::Dual, x::Real)
     return _dual_eval(_gamma_cdf_value_and_partials, k, θ, x)
 end
-function gamma_cdf_ad_safe(k::Real, θ::Real, x::Dual)
+function _gamma_cdf(k::Real, θ::Real, x::Dual)
     return _dual_eval(_gamma_cdf_value_and_partials, k, θ, x)
 end
 
@@ -159,7 +159,7 @@ end
 # through `StatsFuns._gammalogcdf`, which has no `Dual` method, so a
 # `truncated(Gamma; lower)` normaliser (built eagerly at construction) breaks
 # under ForwardDiff when the Gamma params carry `Dual`s. Routing through
-# `logcdf_ad_safe` / `logccdf_ad_safe` (which evaluate `gamma_cdf_ad_safe`, carrying
+# `logcdf_ad_safe` / `logccdf_ad_safe` (which evaluate `_gamma_cdf`, carrying
 # the analytical shape/scale partials) closes that gap. Methods are added only
 # for `Dual` args StatsFuns cannot handle, so the float path is untouched; the
 # `Gamma{<:Dual}` method catches `Dual` params with a constant evaluation point,

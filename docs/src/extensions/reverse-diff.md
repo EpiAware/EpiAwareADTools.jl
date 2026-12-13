@@ -15,10 +15,10 @@ Reading `.value` off a tape entry records no operation, so a value stripped this
 That is the behaviour a non-differentiable hyperparameter wants.
 [`fixed_draw`](@ref) delegates to [`primal`](@ref) and so inherits it.
 
-Twenty-one `@grad_from_chainrules` registrations: seven each for `gamma_cdf_ad_safe`, `_gamma_logccdf` and `_beta_cdf`, one for every non-trivial subset of tracked and untracked arguments, for example
+Twenty-one `@grad_from_chainrules` registrations: seven each for `_gamma_cdf`, `_gamma_logccdf` and `_beta_cdf`, one for every non-trivial subset of tracked and untracked arguments, for example
 
 ```julia
-@grad_from_chainrules gamma_cdf_ad_safe(k::TrackedReal, θ::Real, x::Real)
+@grad_from_chainrules _gamma_cdf(k::TrackedReal, θ::Real, x::Real)
 ```
 
 The full seven per primitive are needed because `@grad_from_chainrules` is signature-specific rather than abstract, so a mixed call that no registration matches falls through.

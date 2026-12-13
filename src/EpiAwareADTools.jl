@@ -16,8 +16,7 @@ are extension points a wrapper package overloads for its own component types;
 their `Gamma` methods route through an analytic gamma-CDF derivative that stands
 in for the differentiability `SpecialFunctions.gamma_inc` leaves unimplemented,
 and their `Beta` methods do the same for `SpecialFunctions.beta_inc`'s missing
-shape-parameter derivatives. The scalar Gamma CDF they share is public as
-[`gamma_cdf_ad_safe`](@ref). Derived incomplete-Gamma and incomplete-Beta
+shape-parameter derivatives. Derived incomplete-Gamma and incomplete-Beta
 families (`Erlang`, `InverseGamma`, `Chi`, `Chisq`, `BetaPrime`, `FDist`),
 `TDist`, `Distributions.AffineDistribution`, and `UnivariateMixture` compose
 over that same machinery, with [`quantile_ad_safe`](@ref) recovering exact
@@ -85,9 +84,6 @@ export cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe, pdf_ad_safe,
 export nondifferentiable
 export logsumexp_stream
 export fixed_draw, ad_eltype
-# The AD-safe scalar Gamma CDF `P(k, x/θ)`, public so downstream packages stop
-# reaching into internals (CensoredDistributions).
-export gamma_cdf_ad_safe
 export cdf_bracket_quantile
 # Shared generic-function vocabulary, so wrapper packages add methods to one
 # function instead of each defining their own (which clash when co-loaded).
@@ -95,9 +91,9 @@ export occurrence_probability, get_dist, get_dist_recursive
 
 # Tape-strip helpers: reduce an AD-wrapped scalar/distribution to its primal.
 include("primal.jl")
-# Gamma-CDF analytic derivative machinery: the series shape partial, the
-# public AD-safe `gamma_cdf_ad_safe`, and the (internal) shared
-# value-and-partials helper the per-backend extensions consume.
+# Gamma-CDF analytic derivative machinery (internal): the series shape
+# partial, the AD-safe `_gamma_cdf`, and the shared value-and-partials helper
+# the per-backend extensions consume.
 include("gamma_ad.jl")
 # Beta-CDF analytic derivative machinery (internal): the continued-fraction
 # shape partials, the AD-safe `_beta_cdf`, and the shared value-and-partials

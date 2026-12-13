@@ -1,4 +1,4 @@
-# The five AD-safe evaluation hooks and the internal `gamma_cdf_ad_safe`/`_beta_cdf`
+# The five AD-safe evaluation hooks and the internal `_gamma_cdf`/`_beta_cdf`
 # kernels.
 #
 # On a `Gamma`/`Beta` each hook routes through the analytic gamma-/beta-CDF
@@ -8,7 +8,7 @@
 # straight through to the stock Distributions function, so `Hooks/Normal`
 # should sit on top of the corresponding baseline with no measurable overhead.
 
-using EpiAwareADTools: gamma_cdf_ad_safe, _beta_cdf
+using EpiAwareADTools: _gamma_cdf, _beta_cdf
 
 SUITE["Hooks"] = BenchmarkGroup()
 
@@ -58,11 +58,11 @@ let
     SUITE["Hooks"]["Normal (fall-through)"]["pdf_ad_safe"] = @benchmarkable pdf_ad_safe.($n, $TEST_XS)
 
     # The internal kernels the Gamma/Beta hooks share, scalar and broadcast.
-    SUITE["Hooks"]["gamma_cdf_ad_safe"] = BenchmarkGroup()
-    SUITE["Hooks"]["gamma_cdf_ad_safe"]["scalar"] = @benchmarkable gamma_cdf_ad_safe(
+    SUITE["Hooks"]["_gamma_cdf"] = BenchmarkGroup()
+    SUITE["Hooks"]["_gamma_cdf"]["scalar"] = @benchmarkable _gamma_cdf(
         2.0, 1.0, 3.0
     )
-    SUITE["Hooks"]["gamma_cdf_ad_safe"]["broadcast"] = @benchmarkable gamma_cdf_ad_safe.(
+    SUITE["Hooks"]["_gamma_cdf"]["broadcast"] = @benchmarkable _gamma_cdf.(
         2.0, 1.0, $TEST_XS
     )
 
