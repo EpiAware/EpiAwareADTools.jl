@@ -91,9 +91,9 @@ export gamma_cdf_ad_safe
 
 # Tape-strip helpers: reduce an AD-wrapped scalar/distribution to its primal.
 include("primal.jl")
-# Gamma-CDF analytic derivative machinery (internal): the series shape
-# partial, the public AD-safe `gamma_cdf_ad_safe`, and the shared value-and-partials helper
-# the per-backend extensions consume.
+# Gamma-CDF analytic derivative machinery: the series shape partial, the
+# public AD-safe `gamma_cdf_ad_safe`, and the (internal) shared
+# value-and-partials helper the per-backend extensions consume.
 include("gamma_ad.jl")
 # Beta-CDF analytic derivative machinery (internal): the continued-fraction
 # shape partials, the AD-safe `_beta_cdf`, and the shared value-and-partials
