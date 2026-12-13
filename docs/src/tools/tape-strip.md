@@ -19,9 +19,10 @@ fails or returns `NaN`.
 [`primal_distribution`](@ref) rebuilds a distribution from primal parameters.
 A quantity computed from primal parameters is a constant as far as AD is
 concerned, so it stays off the tape.
-`primal_distribution` has dedicated `Truncated`/`Censored` methods because
-their `params` does not round-trip through the positional constructor, and
-raises an `ArgumentError` naming the type for anything else that does not.
+`primal_distribution` has dedicated `Truncated`, `Censored`,
+`Distributions.AffineDistribution`, and `MixtureModel` methods because their
+`params` does not round-trip through the positional constructor, and raises an
+`ArgumentError` naming the type for anything else that does not.
 The rebuild path carries no type bound, so a leaf that implements the univariate interface without subtyping `UnivariateDistribution` rebuilds too, provided its `params` round-trips.
 
 ```@example tape-strip

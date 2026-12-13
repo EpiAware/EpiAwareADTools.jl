@@ -31,6 +31,10 @@ Five families make up the current surface.
   overload CDF evaluation for its own component types, backed by analytic
   `Gamma` and `Beta` CDF derivatives that `SpecialFunctions` leaves
   unimplemented.
+- `quantile_ad_safe` differentiates a quantile in both the distribution
+  parameters and the probability by two Newton implicit-function steps from a
+  non-differentiable primal quantile, standing in for the missing parameter
+  derivatives of `gamma_inc_inv` and `beta_inc_inv`.
 - `nondifferentiable` generalises the tape-strip discipline to an arbitrary
   user-supplied function: a deliberate, user-facing opt-out from
   differentiation, never a hidden default.
