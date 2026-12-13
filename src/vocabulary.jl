@@ -23,7 +23,10 @@ The distribution that `d` immediately wraps.
 
 The fallback returns `d` unchanged, so an unwrapped distribution is its own
 wrapped distribution.
-Wrapper packages add a method returning the field they wrap.
+Methods for the `Distributions` wrappers live here: a `Truncated` returns its
+`untruncated` distribution, a `Censored` its `uncensored` distribution, and a
+`Product` the vector of its component distributions.
+Wrapper packages add a method for their own types only.
 
 # Arguments
 - `d`: a distribution, or a wrapper around one.
@@ -32,18 +35,26 @@ Wrapper packages add a method returning the field they wrap.
 ```jldoctest
 julia> using EpiAwareADTools, Distributions
 
-julia> get_dist(Gamma(2.0, 1.5)) === Gamma(2.0, 1.5)
+julia> get_dist(truncated(Gamma(2.0, 1.5); upper = 4.0)) == Gamma(2.0, 1.5)
+true
+
+julia> get_dist(Gamma(2.0, 1.5)) == Gamma(2.0, 1.5)
 true
 ```
 """
 get_dist(d) = d
+get_dist(d::Distributions.Truncated) = d.untruncated
+get_dist(d::Distributions.Censored) = d.uncensored
+get_dist(d::Distributions.Product) = collect(d.v)
 
 @doc """
 The innermost base distribution beneath every wrapper of `d`.
 
-The fallback returns `d` unchanged.
-Wrapper packages add a method that unwraps one layer with [`get_dist`](@ref)
-and recurses.
+This is the fixed point of [`get_dist`](@ref): it unwraps one layer at a time
+until `get_dist` returns its argument.
+When a layer unwraps to a vector of distributions, as a `Product` does, the
+recursion is applied to each element and a vector is returned.
+Wrapper packages only add a [`get_dist`](@ref) method for their own types.
 
 # Arguments
 - `d`: a distribution, or a wrapper around one.
@@ -52,8 +63,18 @@ and recurses.
 ```jldoctest
 julia> using EpiAwareADTools, Distributions
 
-julia> get_dist_recursive(Gamma(2.0, 1.5)) === Gamma(2.0, 1.5)
+julia> d = truncated(truncated(Gamma(2.0, 1.5); upper = 8.0); upper = 4.0);
+
+julia> get_dist_recursive(d) == Gamma(2.0, 1.5)
+true
+
+julia> get_dist_recursive(Gamma(2.0, 1.5)) == Gamma(2.0, 1.5)
 true
 ```
 """
-get_dist_recursive(d) = d
+function get_dist_recursive(d)
+    next = get_dist(d)
+    next === d && return d
+    next isa AbstractVector && return map(get_dist_recursive, next)
+    return get_dist_recursive(next)
+end

@@ -20,3 +20,27 @@ end
     @test get_dist(w) isa Wrap
     @test get_dist_recursive(w) === Normal()
 end
+
+@testitem "shared vocabulary unwraps Distributions wrappers" begin
+    using EpiAwareADTools, Distributions, Test
+
+    g = Gamma(2.0, 1.5)
+    t = truncated(g; upper = 4.0)
+    tt = truncated(t; upper = 3.0)
+    c = censored(g; upper = 4.0)
+    p = product_distribution([Gamma(2.0, 1.5), Normal()])
+
+    @test get_dist(t) === g
+    @test get_dist(c) === g
+    @test get_dist(p) == [Gamma(2.0, 1.5), Normal()]
+    @test get_dist_recursive(tt) === g
+    @test get_dist_recursive(truncated(c; upper = 3.5)) === g
+    @test get_dist_recursive(p) == [Gamma(2.0, 1.5), Normal()]
+    @test get_dist_recursive(product_distribution([t, c])) == [g, g]
+    @test get_dist_recursive(g) === g
+    @test @inferred(get_dist(t)) === g
+    @test @inferred(get_dist_recursive(g)) === g
+    @test @inferred(get_dist_recursive(t)) === g
+    @test @inferred(get_dist_recursive(tt)) === g
+    @test @inferred(get_dist_recursive(c)) === g
+end
