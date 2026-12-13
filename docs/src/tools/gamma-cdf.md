@@ -41,8 +41,8 @@ That is far short of where the stock evaluator, which never forms `1 - F` as a l
 `_gamma_logccdf_value_and_partials` forms the `x` and `θ` partials in log space as `exp(logpdf - log Q)`, the ratio `f/Q`, which is well conditioned at any tail depth.
 The shape partial divides `_gamma_cdf_value_and_partials`'s series by `gamma_inc`'s accurate survival while `Q ≥ √eps(T)`, hands over to `_dlogQ_da_tail_series`'s corrected asymptotic expansion beyond, and carries the same per-backend rules as `gamma_cdf_ad_safe`.
 
-`gamma_cdf_ad_safe` is the one public entry point; the rest of this machinery is internal.
-Consumers otherwise reach it through the [AD-safe hooks](@ref ad-safe-hooks); the
+This machinery is internal.
+Consumers reach it through the [AD-safe hooks](@ref ad-safe-hooks); the
 [Internal API](@ref "Internal Documentation") page carries the full docstrings.
 
 ## Upstream target
