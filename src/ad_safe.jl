@@ -194,13 +194,7 @@ function logcdf_ad_safe(dist::UnivariateMixture, u::Real)
     return _mixture_logsumexp(logcdf_ad_safe, dist, u)
 end
 
-function logcdf_ad_safe(dist::LogNormal, u::Real)
-    T = _boundary_type(dist, u)
-    u <= 0 && return oftype(one(T), -Inf)
-    return convert(T, logcdf(dist, u))
-end
-
-function logcdf_ad_safe(dist::Weibull, u::Real)
+function logcdf_ad_safe(dist::Union{LogNormal, Weibull}, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return oftype(one(T), -Inf)
     return convert(T, logcdf(dist, u))
@@ -614,25 +608,18 @@ function pdf_ad_safe(dist::Beta, t::Real)
     return convert(T, exp(_logpdf_ad_safe(dist, t)))
 end
 
-const _POSITIVE_GAMMA_BETA_FAMILIES = Union{
-    Gamma, Erlang, InverseGamma, Chi, Chisq, BetaPrime, FDist,
+const _POSITIVE_SUPPORT_FAMILIES = Union{
+    Gamma, Erlang, InverseGamma, Chi, Chisq, BetaPrime, FDist, LogNormal,
 }
 
 # Positive-support families evaluate `log(t)` at `t <= 0` (throwing
 # `DomainError` on `InverseGamma` or yielding `0 * (-Inf) = NaN` partials at
-# `t == 0`). Guarding `t <= 0` with the promoted parameter/point type prevents
+# `t == 0`); stock `pdf(::LogNormal)` takes `log(zero(x))` at the boundary,
+# so the `-Inf` carries through the chain rule as `0 * (-Inf)` and the
+# gradient comes back `NaN` (ConvolvedDistributions.jl#194). Guarding
+# `t <= 0` with the promoted parameter/point type prevents
 # `Union{Float64, Dual}` or `Float32` widening.
-function pdf_ad_safe(dist::_POSITIVE_GAMMA_BETA_FAMILIES, t::Real)
-    T = _boundary_type(dist, t)
-    t <= 0 && return zero(T)
-    return convert(T, pdf(dist, t))
-end
-
-# Stock `pdf(::LogNormal)` resets `x` to `1` and takes `log(zero(x))` at the
-# `x <= 0` boundary, then still evaluates `normpdf(μ, σ, -Inf)`: the primal
-# is the correct `0`, but the `-Inf` carries through the chain rule as
-# `0 * (-Inf)` and the gradient comes back `NaN` (ConvolvedDistributions.jl#194).
-function pdf_ad_safe(dist::LogNormal, t::Real)
+function pdf_ad_safe(dist::_POSITIVE_SUPPORT_FAMILIES, t::Real)
     T = _boundary_type(dist, t)
     t <= 0 && return zero(T)
     return convert(T, pdf(dist, t))
@@ -674,13 +661,7 @@ function _logpdf_ad_safe(dist::Beta, t::Real)
     return convert(T, (α - 1) * log(t) + (β - 1) * log1p(-t) - logbeta(α, β))
 end
 
-function _logpdf_ad_safe(dist::_POSITIVE_GAMMA_BETA_FAMILIES, t::Real)
-    T = _boundary_type(dist, t)
-    t <= 0 && return oftype(one(T), -Inf)
-    return convert(T, logpdf(dist, t))
-end
-
-function _logpdf_ad_safe(dist::LogNormal, t::Real)
+function _logpdf_ad_safe(dist::_POSITIVE_SUPPORT_FAMILIES, t::Real)
     T = _boundary_type(dist, t)
     t <= 0 && return oftype(one(T), -Inf)
     return convert(T, logpdf(dist, t))
