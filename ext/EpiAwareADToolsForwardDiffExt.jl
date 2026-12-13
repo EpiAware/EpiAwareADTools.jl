@@ -165,23 +165,11 @@ end
 # `Gamma{<:Dual}` method catches `Dual` params with a constant evaluation point,
 # the `::Dual` evaluation-point method catches a `Dual` bound, and the
 # both-`Dual` method resolves their overlap.
-Distributions.logcdf(d::Gamma{<:Dual}, x::Real) = logcdf_ad_safe(d, x)
-Distributions.logcdf(d::Gamma, x::Dual) = logcdf_ad_safe(d, x)
-Distributions.logcdf(d::Gamma{<:Dual}, x::Dual) = logcdf_ad_safe(d, x)
-Distributions.logccdf(d::Gamma{<:Dual}, x::Real) = logccdf_ad_safe(d, x)
-Distributions.logccdf(d::Gamma, x::Dual) = logccdf_ad_safe(d, x)
-Distributions.logccdf(d::Gamma{<:Dual}, x::Dual) = logccdf_ad_safe(d, x)
-
+#
 # Same gap, `Beta` side: the stock `Distributions.logcdf(::Beta)` routes
 # through `beta_inc`, which has no `Dual` method either, so a
 # `truncated(Beta; lower)` normaliser breaks under ForwardDiff the same way.
-Distributions.logcdf(d::Beta{<:Dual}, x::Real) = logcdf_ad_safe(d, x)
-Distributions.logcdf(d::Beta, x::Dual) = logcdf_ad_safe(d, x)
-Distributions.logcdf(d::Beta{<:Dual}, x::Dual) = logcdf_ad_safe(d, x)
-Distributions.logccdf(d::Beta{<:Dual}, x::Real) = logccdf_ad_safe(d, x)
-Distributions.logccdf(d::Beta, x::Dual) = logccdf_ad_safe(d, x)
-Distributions.logccdf(d::Beta{<:Dual}, x::Dual) = logccdf_ad_safe(d, x)
-
+#
 # Same gap again for a Student-t, one composition further out
 # (EpiAwareADTools#80): `Distributions.logcdf(::TDist)` reaches `beta_inc`
 # through `StatsFuns.tdistlogcdf`, so `truncated(TDist(ν), l, u)` — which
@@ -197,18 +185,12 @@ Distributions.logccdf(d::Beta{<:Dual}, x::Dual) = logccdf_ad_safe(d, x)
 # reintroduce the ambiguity with `Distributions`' own `logcdf(::TDist, ::Real)`.
 # The wrapper's `logcdf_ad_safe` methods in `src/ad_safe.jl` are what the
 # backends that never surface a wrapper type reach instead.
-Distributions.logcdf(d::TDist{<:Dual}, x::Real) = logcdf_ad_safe(d, x)
-Distributions.logcdf(d::TDist, x::Dual) = logcdf_ad_safe(d, x)
-Distributions.logcdf(d::TDist{<:Dual}, x::Dual) = logcdf_ad_safe(d, x)
-Distributions.logccdf(d::TDist{<:Dual}, x::Real) = logccdf_ad_safe(d, x)
-Distributions.logccdf(d::TDist, x::Dual) = logccdf_ad_safe(d, x)
-Distributions.logccdf(d::TDist{<:Dual}, x::Dual) = logccdf_ad_safe(d, x)
-
+#
 # Derived incomplete-Gamma and incomplete-Beta families: `truncated(d, l, u)`
 # normalises eagerly at construction via `logcdf`/`logccdf`, so routing
 # `Dual` arguments through the AD-safe hooks enables ForwardDiff through
 # truncated `Erlang`, `InverseGamma`, `Chi`, `Chisq`, `BetaPrime`, and `FDist`.
-for D in (Erlang, InverseGamma, Chi, Chisq, BetaPrime, FDist)
+for D in (Gamma, Beta, TDist, Erlang, InverseGamma, Chi, Chisq, BetaPrime, FDist)
     @eval begin
         Distributions.logcdf(d::$D{<:Dual}, x::Real) = logcdf_ad_safe(d, x)
         Distributions.logcdf(d::$D, x::Dual) = logcdf_ad_safe(d, x)
