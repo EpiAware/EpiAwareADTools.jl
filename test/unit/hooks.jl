@@ -624,3 +624,15 @@ end
     @test logccdf_ad_safe(homog, -1.0) === 0.0
     @test EpiAwareADTools._logpdf_ad_safe(homog, -1.0) === -Inf
 end
+
+@testitem "Poisson hooks infer concrete return types" begin
+    using EpiAwareADTools, Distributions, Test
+
+    for T in (Float32, Float64), x in (3, 3.0, Float32(3))
+        d = Poisson(T(2.5))
+        @test @inferred(cdf_ad_safe(d, x)) isa AbstractFloat
+        @test @inferred(ccdf_ad_safe(d, x)) isa AbstractFloat
+        @test @inferred(logcdf_ad_safe(d, x)) isa AbstractFloat
+        @test @inferred(pdf_ad_safe(d, x)) isa AbstractFloat
+    end
+end
