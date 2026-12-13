@@ -59,7 +59,7 @@ module EpiAwareADTools
 # package's own internals from here.
 using Distributions: Distributions, Gamma, Beta,
     LogNormal, Weibull, TDist, Skellam, Erlang, InverseGamma, Chi, Chisq,
-    BetaPrime, FDist, LocationScale, Continuous, Truncated,
+    BetaPrime, FDist, Continuous, Truncated,
     UnivariateMixture, MixtureModel, Categorical, components, probs, params,
     partype, shape, scale, pdf, logpdf, cdf, logcdf, ccdf, logccdf, quantile,
     truncated, censored

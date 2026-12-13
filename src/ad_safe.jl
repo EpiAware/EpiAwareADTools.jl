@@ -24,14 +24,21 @@
 # same story one composition further out: a Student-t CDF is a regularised
 # incomplete beta, so `Distributions.logcdf(::TDist)` reaches `beta_inc`
 # through `StatsFuns.tdistlogcdf` and breaks the same way. They route through
-# `_t_cdf` and its companions, which compose over `_beta_cdf`. Derived
+# `_t_cdf` and its companions, which compose over `_beta_cdf`
+# (EpiAwareADTools#80). `tdistlogcdf` is typed `(ν::T, x::T)`, so it promotes an
+# untouched degrees of freedom to the AD type: the break lands even when only
+# the location and scale are differentiated. Derived
 # incomplete-Gamma (`Erlang`, `InverseGamma`, `Chi`, `Chisq`) and
 # incomplete-Beta (`BetaPrime`, `FDist`) families compose over those same
 # `Gamma` and `Beta` hooks.
 #
 # The `LogNormal`/`Weibull`/boundary methods guard support endpoints (`u <= 0`)
-# where the underlying formula evaluates `log(max(u, 0))` or `0 * (-Inf)`,
-# returning typed boundary constants (`_boundary_type(dist, u)`) so AD
+# where the underlying formula evaluates `log(max(u, 0))` or `0 * (-Inf)`
+# (`log(max(u, 0))` for `LogNormal` in Distributions.jl `lognormal.jl`,
+# `log1mexp(-zval)` with `zval = (max(u, 0)/θ)^α = 0` for `Weibull` in
+# `weibull.jl`). Both produce `0 * (-Inf)` or `0/0` in the chain rule, so a
+# finite primal comes back with a `NaN` gradient
+# (ConvolvedDistributions.jl#194). The guards return typed boundary constants (`_boundary_type(dist, u)`) so AD
 # return types remain uniform across branches.
 
 @inline _boundary_type(dist, u::Real) = promote_type(partype(dist), typeof(float(u)))
@@ -597,8 +604,10 @@ pdf_ad_safe(dist, t::Real) = pdf(dist, t)
 
 # The stock `pdf(::Beta)` routes through `StatsFuns.betapdf`, which computes
 # `exp(xlogy(α-1, x) + xlog1py(β-1, -x) - logbeta(α, β))`. Enzyme's own rule
-# for `LogExpFunctions.xlog1py`'s first argument is wrong — `xlogy`'s own
-# first-argument derivative is fine, only `xlog1py`'s is affected. Routes around
+# for `LogExpFunctions.xlog1py`'s first argument is wrong (confirmed against a
+# ForwardDiff/plain-log reference: returns 1.5 instead of the correct ≈0.807
+# for a `Beta(2,1)` density at `x=0.5`) — `xlogy`'s own first-argument
+# derivative is fine, only `xlog1py`'s is affected. Routes around
 # both by using `log`/`log1p` directly, safe here because the `t <= 0 || t >= 1`
 # guard already excludes the `0 * log(0)` edge case `xlogy`/`xlog1py`
 # themselves exist to handle.
@@ -682,7 +691,7 @@ end
 
 const _IFT_QUANTILE_FAMILIES = Union{
     Gamma, Beta, Erlang, InverseGamma, Chi, Chisq, BetaPrime, FDist, TDist,
-    UnivariateMixture,
+    UnivariateMixture{Continuous},
 }
 
 # Two-step Newton implicit-function envelope from the frozen primal quantile.
@@ -700,24 +709,38 @@ function _quantile_ad_safe_ift(dist, p::Real)
     if dist isa Erlang && dist.α == 0
         return zero(T)
     end
-    x = convert(
-        T, nondifferentiable(() -> quantile(primal_distribution(dist), p0))()
-    )
+    x0 = nondifferentiable(() -> quantile(primal_distribution(dist), p0))()
+    x = convert(T, x0)
+    # When the plain quantile rounds to the edge of the support, the density
+    # and CDF steps below divide by zero (or log a zero density) and return
+    # `NaN` for both value and gradient. The quantile is then the support
+    # bound itself, which carries no gradient, so return it as is.
+    lo = primal(minimum(dist))
+    hi = primal(maximum(dist))
+    (lo < x0 < hi) || return x
+    # A Newton step that leaves the open support, or is not finite, means the
+    # primal quantile was too far from the root for the step to be useful (the
+    # stock `Beta` quantile is not a root below `p ≈ 1e-78`). Keep the previous
+    # iterate, i.e. the plain quantile, instead of propagating `NaN`.
+    inside(xn) = lo < primal(xn) < hi
     if p0 < 1.0e-6
         lp = log(p)
         for _ in 1:2
             lc = logcdf_ad_safe(dist, x)
-            x = x - (lc - lp) * exp(lc - _logpdf_ad_safe(dist, x))
+            xn = x - (lc - lp) * exp(lc - _logpdf_ad_safe(dist, x))
+            x = inside(xn) ? xn : x
         end
     elseif p0 > 1 - 1.0e-6
         lq = log1p(-p)
         for _ in 1:2
             lcc = logccdf_ad_safe(dist, x)
-            x = x + (lcc - lq) * exp(lcc - _logpdf_ad_safe(dist, x))
+            xn = x + (lcc - lq) * exp(lcc - _logpdf_ad_safe(dist, x))
+            x = inside(xn) ? xn : x
         end
     else
         for _ in 1:2
-            x = x + (p - cdf_ad_safe(dist, x)) / pdf_ad_safe(dist, x)
+            xn = x + (p - cdf_ad_safe(dist, x)) / pdf_ad_safe(dist, x)
+            x = inside(xn) ? xn : x
         end
     end
     return x
@@ -735,7 +758,14 @@ differentiates natively for closed-form families such as `Normal`, `LogNormal`,
 the primal quantile, using log-space CDF/survival steps in the deep tails so
 values, first derivatives, and nested `ForwardDiff` Hessians agree without
 differentiating through `Rmath` or root-finding brackets. `AffineDistribution`
-forwards directly to its inner distribution.
+forwards directly to its inner distribution. When the plain quantile rounds to
+the edge of the support, or a Newton step would leave it, the plain quantile is
+returned, so a value never becomes `NaN`.
+
+This stands in for the missing parameter derivatives of the special-function
+inverses `gamma_inc_inv` and `beta_inc_inv` in `SpecialFunctions.jl`. It is
+deleted once those, or `Distributions.quantile` for these families, are
+differentiable upstream on the supported backends.
 
 # Arguments
 - `dist`: the distribution whose quantile is evaluated.

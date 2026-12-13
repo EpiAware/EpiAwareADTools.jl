@@ -624,3 +624,35 @@ end
     @test logccdf_ad_safe(homog, -1.0) === 0.0
     @test EpiAwareADTools._logpdf_ad_safe(homog, -1.0) === -Inf
 end
+
+@testitem "quantile_ad_safe returns the support bound at the edge instead of NaN" begin
+    using EpiAwareADTools, Distributions, ForwardDiff, Test
+
+    d = Beta(0.5, 0.5)
+    # Upper edge: the plain quantile rounds to exactly 1.0.
+    p_hi = 1 - 1.0e-10
+    @test quantile(d, p_hi) == 1.0
+    @test quantile_ad_safe(d, p_hi) == 1.0
+    g_hi = ForwardDiff.gradient(v -> quantile_ad_safe(Beta(v[1], v[2]), p_hi), [0.5, 0.5])
+    @test all(!isnan, g_hi)
+    @test !isnan(ForwardDiff.derivative(p -> quantile_ad_safe(d, p), p_hi))
+    # Deep lower tail: the stock `Beta` quantile is not a root here, so the
+    # Newton step would leave the support; the plain quantile is returned.
+    p_lo = 1.0e-200
+    @test quantile_ad_safe(d, p_lo) == quantile(d, p_lo)
+    @test isfinite(quantile_ad_safe(d, p_lo))
+    g_lo = ForwardDiff.gradient(v -> quantile_ad_safe(Beta(v[1], v[2]), p_lo), [0.5, 0.5])
+    @test all(!isnan, g_lo)
+    @test !isnan(ForwardDiff.derivative(p -> quantile_ad_safe(d, p), p_lo))
+    # An interior point is unchanged.
+    @test quantile_ad_safe(d, 0.3) ≈ quantile(d, 0.3) rtol = 1.0e-10
+end
+
+@testitem "quantile_ad_safe leaves discrete mixtures on the generic path" begin
+    using EpiAwareADTools, Distributions, Test
+
+    m = MixtureModel([Poisson(2.0), Poisson(6.0)], [0.5, 0.5])
+    @test !(typeof(m) <: EpiAwareADTools._IFT_QUANTILE_FAMILIES)
+    c = MixtureModel([Gamma(2.0, 1.0), Gamma(3.0, 2.0)], [0.4, 0.6])
+    @test typeof(c) <: EpiAwareADTools._IFT_QUANTILE_FAMILIES
+end
