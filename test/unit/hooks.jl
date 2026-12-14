@@ -668,3 +668,19 @@ end
     c = MixtureModel([Gamma(2.0, 1.0), Gamma(3.0, 2.0)], [0.4, 0.6])
     @test typeof(c) <: EpiAwareADTools._IFT_QUANTILE_FAMILIES
 end
+
+@testitem "Beta survival hooks infer concrete return types" begin
+    using EpiAwareADTools, Distributions, Test
+
+    for T in (Float32, Float64), x in (0.3, 0.9, 0.3f0, 0.9f0, 1)
+        d = Beta(T(2.0), T(1.5))
+        @test @inferred(ccdf_ad_safe(d, x)) isa AbstractFloat
+        @test @inferred(logccdf_ad_safe(d, x)) isa AbstractFloat
+    end
+    # Both sides of the reflection agree with the stock evaluators.
+    d = Beta(2.0, 1.5)
+    for x in (0.05, 0.3, 0.5, 0.7, 0.95, 1 - 1.0e-12)
+        @test ccdf_ad_safe(d, x) ≈ ccdf(d, x) rtol = 1.0e-10
+        @test logccdf_ad_safe(d, x) ≈ logccdf(d, x) rtol = 1.0e-10
+    end
+end

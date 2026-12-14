@@ -43,6 +43,19 @@
 
 @inline _boundary_type(dist, u::Real) = promote_type(partype(dist), typeof(float(u)))
 
+# `convert(T, x)` that is a compile-time no-op when `x` already has type `T`
+# (the common case), so the identity conversion adds nothing to a differentiated
+# trace on backends that record every call.
+@inline _as_type(::Type{T}, x) where {T} = x isa T ? x : convert(T, x)
+
+# Like `_as_type`, but only for a plain-float `T`. It keeps the return type of a
+# `Float32`/`Float64` hook stable across its early returns, while an AD number
+# type passes through untouched: converting between differently parametrised AD
+# types records a real operation on the tape, which a hot survival hook should
+# not pay for.
+@inline _as_float(::Type{T}, x) where {T <: AbstractFloat} = _as_type(T, x)
+@inline _as_float(::Type, x) = x
+
 @inline _as_gamma(d::Erlang) = Gamma(oftype(float(d.θ), d.α), d.θ; check_args = false)
 @inline _as_gamma(d::Chisq) = Gamma(d.ν / 2, oftype(float(d.ν), 2); check_args = false)
 
@@ -64,7 +77,7 @@ end
     T = float(promote_type(typeof(a), typeof(b)))
     ap, bp = primal(a), primal(b)
     ap == -Inf && return oftype(one(T), -Inf)
-    bp == -Inf && return convert(T, a)
+    bp == -Inf && return _as_type(T, a)
     ap <= bp && return oftype(one(T), -Inf)
     return a + log1p(-exp(b - a))
 end
@@ -130,14 +143,14 @@ logcdf_ad_safe(dist, u::Real) = logcdf(dist, u)
 function logcdf_ad_safe(dist::Gamma, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return oftype(one(T), -Inf)
-    return convert(T, log(_gamma_cdf(shape(dist), scale(dist), u)))
+    return _as_type(T, log(_gamma_cdf(shape(dist), scale(dist), u)))
 end
 
 function logcdf_ad_safe(dist::Beta, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return oftype(one(T), -Inf)
     u >= 1 && return zero(T)
-    return convert(T, log(_beta_cdf(dist.α, dist.β, u)))
+    return _as_type(T, log(_beta_cdf(dist.α, dist.β, u)))
 end
 
 function logcdf_ad_safe(dist::Erlang, u::Real)
@@ -191,7 +204,7 @@ end
 function logcdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
     T = float(_boundary_type(dist, u))
     zp = primal((u - dist.μ) / dist.σ)
-    primal(dist.σ) > 0 && return convert(T, logcdf_ad_safe(dist.ρ, zp))
+    primal(dist.σ) > 0 && return _as_type(T, logcdf_ad_safe(dist.ρ, zp))
     return convert(
         T, _logaddexp(logccdf_ad_safe(dist.ρ, zp), logpdf_ad_safe(dist.ρ, zp))
     )
@@ -204,7 +217,7 @@ end
 function logcdf_ad_safe(dist::Union{LogNormal, Weibull}, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return oftype(one(T), -Inf)
-    return convert(T, logcdf(dist, u))
+    return _as_type(T, logcdf(dist, u))
 end
 
 function logcdf_ad_safe(dist::Skellam, u::Real)
@@ -244,14 +257,14 @@ cdf_ad_safe(dist, u::Real) = cdf(dist, u)
 function cdf_ad_safe(dist::Gamma, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return zero(T)
-    return convert(T, _gamma_cdf(shape(dist), scale(dist), u))
+    return _as_type(T, _gamma_cdf(shape(dist), scale(dist), u))
 end
 
 function cdf_ad_safe(dist::Beta, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return zero(T)
     u >= 1 && return one(T)
-    return convert(T, _beta_cdf(dist.α, dist.β, u))
+    return _as_type(T, _beta_cdf(dist.α, dist.β, u))
 end
 
 function cdf_ad_safe(dist::Erlang, u::Real)
@@ -305,8 +318,8 @@ end
 function cdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
     T = float(_boundary_type(dist, u))
     zp = primal((u - dist.μ) / dist.σ)
-    primal(dist.σ) > 0 && return convert(T, cdf_ad_safe(dist.ρ, zp))
-    return convert(T, ccdf_ad_safe(dist.ρ, zp) + pdf_ad_safe(dist.ρ, zp))
+    primal(dist.σ) > 0 && return _as_type(T, cdf_ad_safe(dist.ρ, zp))
+    return _as_type(T, ccdf_ad_safe(dist.ρ, zp) + pdf_ad_safe(dist.ρ, zp))
 end
 
 function _mixture_sum(fn::F, dist::UnivariateMixture, x::Real) where {F}
@@ -331,7 +344,7 @@ end
 function cdf_ad_safe(dist::LogNormal, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return zero(T)
-    return convert(T, cdf(dist, u))
+    return _as_type(T, cdf(dist, u))
 end
 
 function cdf_ad_safe(dist::Skellam, u::Real)
@@ -373,15 +386,21 @@ logccdf_ad_safe(dist, u::Real) = logccdf(dist, u)
 function logccdf_ad_safe(dist::Gamma, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return zero(T)
-    return convert(T, _gamma_logccdf(shape(dist), scale(dist), u))
+    return _as_type(T, _gamma_logccdf(shape(dist), scale(dist), u))
 end
 
 function logccdf_ad_safe(dist::Beta, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return zero(T)
     u >= 1 && return oftype(one(T), -Inf)
-    primal(u) > 0.5 && return convert(T, log(_beta_cdf(dist.β, dist.α, 1 - u)))
-    return convert(T, log1p(-_beta_cdf(dist.α, dist.β, u)))
+    # One `_beta_cdf` call site, so a backend that builds its rule per call
+    # pays for one. The right tail uses the reflection
+    # `I_x(α, β) = 1 - I_{1-x}(β, α)` to take the survival directly, so it never
+    # forms `1 - F` near one. The typed constants above keep the return type stable
+    # across the early returns; `_as_float` is a no-op on AD number types.
+    flip = primal(u) > 0.5
+    c = _beta_cdf(flip ? dist.β : dist.α, flip ? dist.α : dist.β, flip ? 1 - u : u)
+    return _as_float(T, flip ? log(c) : log1p(-c))
 end
 
 function logccdf_ad_safe(dist::Erlang, u::Real)
@@ -436,7 +455,7 @@ end
 function logccdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
     T = float(_boundary_type(dist, u))
     zp = primal((u - dist.μ) / dist.σ)
-    primal(dist.σ) > 0 && return convert(T, logccdf_ad_safe(dist.ρ, zp))
+    primal(dist.σ) > 0 && return _as_type(T, logccdf_ad_safe(dist.ρ, zp))
     return convert(
         T, _logsubexp(logcdf_ad_safe(dist.ρ, zp), logpdf_ad_safe(dist.ρ, zp))
     )
@@ -449,7 +468,7 @@ end
 function logccdf_ad_safe(dist::LogNormal, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return zero(T)
-    return convert(T, logccdf(dist, u))
+    return _as_type(T, logccdf(dist, u))
 end
 
 function logccdf_ad_safe(dist::Skellam, u::Real)
@@ -489,15 +508,17 @@ ccdf_ad_safe(dist, u::Real) = ccdf(dist, u)
 function ccdf_ad_safe(dist::Gamma, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return one(T)
-    return convert(T, 1 - _gamma_cdf(shape(dist), scale(dist), u))
+    return _as_type(T, 1 - _gamma_cdf(shape(dist), scale(dist), u))
 end
 
 function ccdf_ad_safe(dist::Beta, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return one(T)
     u >= 1 && return zero(T)
-    primal(u) > 0.5 && return convert(T, _beta_cdf(dist.β, dist.α, 1 - u))
-    return convert(T, 1 - _beta_cdf(dist.α, dist.β, u))
+    # Same single call site and right-tail reflection as `logccdf_ad_safe`.
+    flip = primal(u) > 0.5
+    c = _beta_cdf(flip ? dist.β : dist.α, flip ? dist.α : dist.β, flip ? 1 - u : u)
+    return _as_float(T, flip ? c : 1 - c)
 end
 
 function ccdf_ad_safe(dist::Erlang, u::Real)
@@ -552,8 +573,8 @@ end
 function ccdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
     T = float(_boundary_type(dist, u))
     zp = primal((u - dist.μ) / dist.σ)
-    primal(dist.σ) > 0 && return convert(T, ccdf_ad_safe(dist.ρ, zp))
-    return convert(T, cdf_ad_safe(dist.ρ, zp) - pdf_ad_safe(dist.ρ, zp))
+    primal(dist.σ) > 0 && return _as_type(T, ccdf_ad_safe(dist.ρ, zp))
+    return _as_type(T, cdf_ad_safe(dist.ρ, zp) - pdf_ad_safe(dist.ρ, zp))
 end
 
 function ccdf_ad_safe(dist::UnivariateMixture, u::Real)
@@ -563,7 +584,7 @@ end
 function ccdf_ad_safe(dist::LogNormal, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return one(T)
-    return convert(T, ccdf(dist, u))
+    return _as_type(T, ccdf(dist, u))
 end
 
 function ccdf_ad_safe(dist::Skellam, u::Real)
@@ -613,7 +634,7 @@ pdf_ad_safe(dist, t::Real) = pdf(dist, t)
 function pdf_ad_safe(dist::Beta, t::Real)
     T = _boundary_type(dist, t)
     (t <= 0 || t >= 1) && return zero(T)
-    return convert(T, exp(logpdf_ad_safe(dist, t)))
+    return _as_type(T, exp(logpdf_ad_safe(dist, t)))
 end
 
 const _POSITIVE_SUPPORT_FAMILIES = Union{
@@ -630,7 +651,7 @@ const _POSITIVE_SUPPORT_FAMILIES = Union{
 function pdf_ad_safe(dist::_POSITIVE_SUPPORT_FAMILIES, t::Real)
     T = _boundary_type(dist, t)
     t <= 0 && return zero(T)
-    return convert(T, pdf(dist, t))
+    return _as_type(T, pdf(dist, t))
 end
 
 function pdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, t::Real)
@@ -647,7 +668,7 @@ function _skellam_pmf(fn::F, dist::Skellam, t::Real, off_support::Float64) where
     tp = primal(t)
     isnan(tp) && return oftype(one(T), NaN)
     if isinteger(tp) && abs(tp) <= Float64(typemax(Int) ÷ 2)
-        return convert(T, fn(dist, round(Int, tp)))
+        return _as_type(T, fn(dist, round(Int, tp)))
     end
     return oftype(one(T), off_support)
 end
@@ -693,13 +714,13 @@ function logpdf_ad_safe(dist::Beta, t::Real)
     T = _boundary_type(dist, t)
     (t <= 0 || t >= 1) && return oftype(one(T), -Inf)
     α, β = dist.α, dist.β
-    return convert(T, (α - 1) * log(t) + (β - 1) * log1p(-t) - logbeta(α, β))
+    return _as_type(T, (α - 1) * log(t) + (β - 1) * log1p(-t) - logbeta(α, β))
 end
 
 function logpdf_ad_safe(dist::_POSITIVE_SUPPORT_FAMILIES, t::Real)
     T = _boundary_type(dist, t)
     t <= 0 && return oftype(one(T), -Inf)
-    return convert(T, logpdf(dist, t))
+    return _as_type(T, logpdf(dist, t))
 end
 
 function logpdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, t::Real)
@@ -730,13 +751,13 @@ function _quantile_ad_safe_ift(dist, p::Real)
     (0 <= p0 <= 1) ||
         throw(DomainError(p, "quantile probability `p` must lie in [0, 1]"))
     T = promote_type(float(partype(dist)), typeof(float(p)))
-    p0 == 0 && return convert(T, minimum(dist))
-    p0 == 1 && return convert(T, maximum(dist))
+    p0 == 0 && return _as_type(T, minimum(dist))
+    p0 == 1 && return _as_type(T, maximum(dist))
     if dist isa Erlang && dist.α == 0
         return zero(T)
     end
     x0 = nondifferentiable(() -> quantile(primal_distribution(dist), p0))()
-    x = convert(T, x0)
+    x = _as_type(T, x0)
     # When the plain quantile rounds to the edge of the support, the density
     # and CDF steps below divide by zero (or log a zero density) and return
     # `NaN` for both value and gradient. The quantile is then the support
