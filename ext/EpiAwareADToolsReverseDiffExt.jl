@@ -45,12 +45,12 @@ primal(x::TrackedReal) = primal(ReverseDiff.value(x))
 # `_beta_logccdf`, defined in `EpiAwareADToolsChainRulesCoreExt`: one method per
 # non-trivial subset of tracked and untracked arguments.
 for f in (:_gamma_logcdf, :_beta_logcdf, :_beta_logccdf),
-    (A, B, C) in (
-        (:TrackedReal, :TrackedReal, :TrackedReal),
-        (:TrackedReal, :TrackedReal, :Real), (:TrackedReal, :Real, :TrackedReal),
-        (:Real, :TrackedReal, :TrackedReal), (:TrackedReal, :Real, :Real),
-        (:Real, :TrackedReal, :Real), (:Real, :Real, :TrackedReal),
-    )
+        (A, B, C) in (
+            (:TrackedReal, :TrackedReal, :TrackedReal),
+            (:TrackedReal, :TrackedReal, :Real), (:TrackedReal, :Real, :TrackedReal),
+            (:Real, :TrackedReal, :TrackedReal), (:TrackedReal, :Real, :Real),
+            (:Real, :TrackedReal, :Real), (:Real, :Real, :TrackedReal),
+        )
 
     @eval @grad_from_chainrules $f(a::$A, b::$B, x::$C)
 end

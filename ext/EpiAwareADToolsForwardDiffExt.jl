@@ -88,15 +88,15 @@ end
 # `_beta_logcdf` and `_beta_logccdf`, each deferring to its
 # `_value_and_partials` helper in `src/log_cdf_ad.jl`.
 for (f, vp) in (
-        (:_gamma_logcdf, :_gamma_logcdf_value_and_partials),
-        (:_beta_logcdf, :_beta_logcdf_value_and_partials),
-        (:_beta_logccdf, :_beta_logccdf_value_and_partials),
-    ),
-    (A, B, C) in (
-        (:Dual, :Dual, :Dual), (:Dual, :Dual, :Real), (:Dual, :Real, :Dual),
-        (:Real, :Dual, :Dual), (:Dual, :Real, :Real), (:Real, :Dual, :Real),
-        (:Real, :Real, :Dual),
-    )
+            (:_gamma_logcdf, :_gamma_logcdf_value_and_partials),
+            (:_beta_logcdf, :_beta_logcdf_value_and_partials),
+            (:_beta_logccdf, :_beta_logccdf_value_and_partials),
+        ),
+        (A, B, C) in (
+            (:Dual, :Dual, :Dual), (:Dual, :Dual, :Real), (:Dual, :Real, :Dual),
+            (:Real, :Dual, :Dual), (:Dual, :Real, :Real), (:Real, :Dual, :Real),
+            (:Real, :Real, :Dual),
+        )
 
     @eval $f(a::$A, b::$B, c::$C) = _dual_eval($vp, a, b, c)
 end
