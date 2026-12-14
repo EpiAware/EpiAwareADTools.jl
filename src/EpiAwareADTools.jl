@@ -11,7 +11,8 @@ and [`primal_distribution`](@ref) reduce an AD-wrapped scalar or distribution to
 its underlying primal, keeping a non-differentiable hyperparameter (an
 integration window, a clamp location) off the AD path. The AD-safe evaluation
 hooks [`cdf_ad_safe`](@ref), [`logcdf_ad_safe`](@ref), [`ccdf_ad_safe`](@ref),
-[`logccdf_ad_safe`](@ref), [`pdf_ad_safe`](@ref), and [`quantile_ad_safe`](@ref)
+[`logccdf_ad_safe`](@ref), [`pdf_ad_safe`](@ref), [`logpdf_ad_safe`](@ref), and
+[`quantile_ad_safe`](@ref)
 are extension points a wrapper package overloads for its own component types;
 their `Gamma` methods route through an analytic gamma-CDF derivative that stands
 in for the differentiability `SpecialFunctions.gamma_inc` leaves unimplemented,
@@ -80,7 +81,7 @@ include("docstrings.jl")
 # packages build on.
 export primal, primal_distribution
 export cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe, pdf_ad_safe,
-    quantile_ad_safe
+    logpdf_ad_safe, quantile_ad_safe
 export nondifferentiable
 export logsumexp_stream
 export fixed_draw, ad_eltype

@@ -193,7 +193,7 @@ function logcdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
     zp = primal((u - dist.μ) / dist.σ)
     primal(dist.σ) > 0 && return convert(T, logcdf_ad_safe(dist.ρ, zp))
     return convert(
-        T, _logaddexp(logccdf_ad_safe(dist.ρ, zp), _logpdf_ad_safe(dist.ρ, zp))
+        T, _logaddexp(logccdf_ad_safe(dist.ρ, zp), logpdf_ad_safe(dist.ρ, zp))
     )
 end
 
@@ -439,7 +439,7 @@ function logccdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real
     zp = primal((u - dist.μ) / dist.σ)
     primal(dist.σ) > 0 && return convert(T, logccdf_ad_safe(dist.ρ, zp))
     return convert(
-        T, _logsubexp(logcdf_ad_safe(dist.ρ, zp), _logpdf_ad_safe(dist.ρ, zp))
+        T, _logsubexp(logcdf_ad_safe(dist.ρ, zp), logpdf_ad_safe(dist.ρ, zp))
     )
 end
 
@@ -614,7 +614,7 @@ pdf_ad_safe(dist, t::Real) = pdf(dist, t)
 function pdf_ad_safe(dist::Beta, t::Real)
     T = _boundary_type(dist, t)
     (t <= 0 || t >= 1) && return zero(T)
-    return convert(T, exp(_logpdf_ad_safe(dist, t)))
+    return convert(T, exp(logpdf_ad_safe(dist, t)))
 end
 
 const _POSITIVE_SUPPORT_FAMILIES = Union{
@@ -657,35 +657,62 @@ function pdf_ad_safe(dist::Skellam, t::Real)
     return _skellam_pmf(pdf, dist, t, 0.0)
 end
 
-# Internal AD-safe log-density helper used by `quantile_ad_safe`'s deep-tail
-# Newton steps so `Beta` (and `MixtureModel` containing `Beta`) never hits
-# Enzyme's broken `xlog1py` gradient, and positive-support families never throw
-# or produce `NaN` partials at `t <= 0`.
-_logpdf_ad_safe(dist, t::Real) = logpdf(dist, t)
+@doc """
+AD-safe `logpdf(dist, t)`, the log-density companion to [`pdf_ad_safe`](@ref).
 
-function _logpdf_ad_safe(dist::Beta, t::Real)
+Generic dispatch falls through to `Distributions.logpdf`. Methods exist where the
+stock log-density breaks under the supported AD backends or leaks `NaN`
+partials:
+- `Beta` evaluates `(α - 1) log t + (β - 1) log1p(-t) - logbeta(α, β)` directly,
+  so it never reaches the `xlog1py` rule that Enzyme differentiates wrongly in
+  its first argument.
+- The positive-support families (`Gamma`, `Erlang`, `InverseGamma`, `Chi`,
+  `Chisq`, `BetaPrime`, `FDist`) return a typed `-Inf` at `t <= 0` rather than
+  throwing or producing `NaN` partials.
+- `AffineDistribution` and `UnivariateMixture` compose over the inner hook, and
+  `Skellam` returns `-Inf` off the integers.
+
+[`quantile_ad_safe`](@ref) uses it for its deep-tail Newton steps. An extension
+point: a wrapper package adds a method for its own component type, the same
+pattern as [`pdf_ad_safe`](@ref).
+
+# Arguments
+- `dist`: the component distribution whose log-density is evaluated.
+- `t`: the evaluation point.
+
+# Examples
+```jldoctest
+julia> using EpiAwareADTools, Distributions
+
+julia> round(logpdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
+-1.901388
+```
+"""
+logpdf_ad_safe(dist, t::Real) = logpdf(dist, t)
+
+function logpdf_ad_safe(dist::Beta, t::Real)
     T = _boundary_type(dist, t)
     (t <= 0 || t >= 1) && return oftype(one(T), -Inf)
     α, β = dist.α, dist.β
     return convert(T, (α - 1) * log(t) + (β - 1) * log1p(-t) - logbeta(α, β))
 end
 
-function _logpdf_ad_safe(dist::_POSITIVE_SUPPORT_FAMILIES, t::Real)
+function logpdf_ad_safe(dist::_POSITIVE_SUPPORT_FAMILIES, t::Real)
     T = _boundary_type(dist, t)
     t <= 0 && return oftype(one(T), -Inf)
     return convert(T, logpdf(dist, t))
 end
 
-function _logpdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, t::Real)
+function logpdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, t::Real)
     z = (t - dist.μ) / dist.σ
-    return _logpdf_ad_safe(dist.ρ, z) - log(abs(dist.σ))
+    return logpdf_ad_safe(dist.ρ, z) - log(abs(dist.σ))
 end
 
-function _logpdf_ad_safe(dist::UnivariateMixture, t::Real)
-    return _mixture_logsumexp(_logpdf_ad_safe, dist, t)
+function logpdf_ad_safe(dist::UnivariateMixture, t::Real)
+    return _mixture_logsumexp(logpdf_ad_safe, dist, t)
 end
 
-function _logpdf_ad_safe(dist::Skellam, t::Real)
+function logpdf_ad_safe(dist::Skellam, t::Real)
     return _skellam_pmf(logpdf, dist, t, -Inf)
 end
 
@@ -727,14 +754,14 @@ function _quantile_ad_safe_ift(dist, p::Real)
         lp = log(p)
         for _ in 1:2
             lc = logcdf_ad_safe(dist, x)
-            xn = x - (lc - lp) * exp(lc - _logpdf_ad_safe(dist, x))
+            xn = x - (lc - lp) * exp(lc - logpdf_ad_safe(dist, x))
             x = inside(xn) ? xn : x
         end
     elseif p0 > 1 - 1.0e-6
         lq = log1p(-p)
         for _ in 1:2
             lcc = logccdf_ad_safe(dist, x)
-            xn = x + (lcc - lq) * exp(lcc - _logpdf_ad_safe(dist, x))
+            xn = x + (lcc - lq) * exp(lcc - logpdf_ad_safe(dist, x))
             x = inside(xn) ? xn : x
         end
     else

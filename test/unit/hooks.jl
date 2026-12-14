@@ -475,7 +475,7 @@ end
     @test_throws DomainError quantile_ad_safe(Gamma(2.0, 1.0), 1.1)
 end
 
-@testitem "Skellam pdf_ad_safe and _logpdf_ad_safe handle integer, non-integer, and AD inputs" begin
+@testitem "Skellam pdf_ad_safe and logpdf_ad_safe handle integer, non-integer, and AD inputs" begin
     using EpiAwareADTools
     using Distributions: Skellam, pdf, logpdf
     using ForwardDiff: Dual, gradient, derivative, value
@@ -487,20 +487,20 @@ end
     @test pdf_ad_safe(d, -Inf) === 0.0
     @test pdf_ad_safe(d, Inf) === 0.0
     @test isnan(pdf_ad_safe(d, NaN))
-    @test EpiAwareADTools._logpdf_ad_safe(d, 2.0) ≈ logpdf(d, 2)
-    @test EpiAwareADTools._logpdf_ad_safe(d, 1.5) === -Inf
-    @test isnan(EpiAwareADTools._logpdf_ad_safe(d, NaN))
+    @test logpdf_ad_safe(d, 2.0) ≈ logpdf(d, 2)
+    @test logpdf_ad_safe(d, 1.5) === -Inf
+    @test isnan(logpdf_ad_safe(d, NaN))
 
     d32 = Skellam(3.0f0, 1.5f0)
     @test pdf_ad_safe(d32, 2.0f0) isa Float32
     @test pdf_ad_safe(d32, 1.5f0) === 0.0f0
-    @test EpiAwareADTools._logpdf_ad_safe(d32, 1.5f0) === -Inf32
+    @test logpdf_ad_safe(d32, 1.5f0) === -Inf32
 
     # Active Skellam parameters with non-integer t and Dual t must not yield NaN partials.
     g_half = gradient(θ -> pdf_ad_safe(Skellam(θ[1], θ[2]), 1.5), [3.0, 1.5])
     @test g_half == [0.0, 0.0]
     g_log_half = gradient(
-        θ -> EpiAwareADTools._logpdf_ad_safe(Skellam(θ[1], θ[2]), 1.5), [3.0, 1.5]
+        θ -> logpdf_ad_safe(Skellam(θ[1], θ[2]), 1.5), [3.0, 1.5]
     )
     @test g_log_half == [0.0, 0.0]
     @test derivative(t -> pdf_ad_safe(Skellam(3.0, 1.5), t), 2.0) === 0.0
@@ -606,7 +606,7 @@ end
     homog = MixtureModel([Gamma(2.0, 1.0), Gamma(3.0, 2.0)], [0.4, 0.6])
     alloc_logcdf(d, x) = @allocated logcdf_ad_safe(d, x)
     alloc_logccdf(d, x) = @allocated logccdf_ad_safe(d, x)
-    alloc_logpdf(d, x) = @allocated EpiAwareADTools._logpdf_ad_safe(d, x)
+    alloc_logpdf(d, x) = @allocated logpdf_ad_safe(d, x)
     # Warm up first, then check zero heap allocation on second call.
     alloc_logcdf(homog, 1.5)
     alloc_logccdf(homog, 1.5)
@@ -618,11 +618,11 @@ end
     zero_wt = MixtureModel([Gamma(2.0, 1.0), Beta(2.0, 3.0)], [0.0, 1.0])
     @test logcdf_ad_safe(zero_wt, 0.4) ≈ logcdf_ad_safe(Beta(2.0, 3.0), 0.4)
     @test logccdf_ad_safe(zero_wt, 0.4) ≈ logccdf_ad_safe(Beta(2.0, 3.0), 0.4)
-    @test EpiAwareADTools._logpdf_ad_safe(zero_wt, 0.4) ≈
-        EpiAwareADTools._logpdf_ad_safe(Beta(2.0, 3.0), 0.4)
+    @test logpdf_ad_safe(zero_wt, 0.4) ≈
+        logpdf_ad_safe(Beta(2.0, 3.0), 0.4)
     @test logcdf_ad_safe(homog, -1.0) === -Inf
     @test logccdf_ad_safe(homog, -1.0) === 0.0
-    @test EpiAwareADTools._logpdf_ad_safe(homog, -1.0) === -Inf
+    @test logpdf_ad_safe(homog, -1.0) === -Inf
 end
 
 @testitem "Poisson hooks infer concrete return types" begin

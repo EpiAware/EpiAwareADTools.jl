@@ -15,7 +15,7 @@ every supported AD backend.
 
 ## The fix
 
-Six hooks give a wrapper package one sanctioned surface to evaluate a
+Seven hooks give a wrapper package one sanctioned surface to evaluate a
 component through:
 
 - [`cdf_ad_safe`](@ref)
@@ -23,6 +23,7 @@ component through:
 - [`ccdf_ad_safe`](@ref)
 - [`logccdf_ad_safe`](@ref)
 - [`pdf_ad_safe`](@ref)
+- [`logpdf_ad_safe`](@ref)
 - [`quantile_ad_safe`](@ref)
 
 Each is an extension point.

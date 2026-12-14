@@ -34,6 +34,7 @@ pages = [
         "Getting started" => [
             "Installation" => "tutorials/getting-started/installation.md",
         ],
+        "Differentiating a Gamma CDF and quantile" => "tutorials/gamma-gradients.md",
     ],
     "How-to guides" => [
         "FAQ" => "how-to/faq.md",
@@ -63,6 +64,7 @@ pages = [
         "Beta-CDF derivative" => "tools/beta-cdf.md",
         "Streaming log-sum-exp: logsumexp_stream" => "tools/logsumexp-stream.md",
         "Reparameterisation trick: fixed_draw/ad_eltype" => "tools/reparameterisation.md",
+        "Methods added to Distributions" => "tools/distributions-methods.md",
     ],
     "Development" => [
         "Overview" => "developer/index.md",
