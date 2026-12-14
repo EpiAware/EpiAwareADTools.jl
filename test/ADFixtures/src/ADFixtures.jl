@@ -29,7 +29,7 @@ using EpiAwareADTools: _gamma_cdf, _beta_cdf, _t_cdf
 using Distributions: Distributions, Gamma, Beta, LogNormal, Weibull,
     Exponential, Normal, TDist, Skellam, Binomial, Erlang, InverseGamma, Chi,
     Chisq, BetaPrime, FDist, AffineDistribution, MixtureModel, truncated,
-    logcdf, logpdf, quantile
+    logcdf, logpdf, cdf, quantile
 # Loads `EpiAwareADToolsSurvivalDistributionsExt`, whose GeneralizedGamma hook
 # methods the survival scenarios below differentiate.
 import SurvivalDistributions as SD
@@ -741,6 +741,64 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             θ[5],
         ),
         [2.0, 1.2, 2.5, 0.4, 0.55], (Constant(obs),)
+    )
+
+
+    # `truncated_ad_safe` at the support edge: the stock `truncated` stores the
+    # boundary CDF there with `NaN` partials, so these scenarios pin the value
+    # of the gradient against the analytic gradient of the untruncated density
+    # (a bound at the edge truncates nothing), not against another backend.
+    obs_trunc = obs
+    exp_ref = [
+        sum(-1 / 2.0 + x / 2.0^2 for x in obs_trunc),
+    ]
+    ln_μ, ln_σ = 0.3, 0.8
+    ln_ref = [
+        sum((log(x) - ln_μ) / ln_σ^2 for x in obs_trunc),
+        sum((log(x) - ln_μ)^2 / ln_σ^3 - 1 / ln_σ for x in obs_trunc),
+    ]
+    _push!(
+        "truncated_ad_safe Exponential at lower = 0",
+        (θ, o) -> sum(x -> logpdf(truncated_ad_safe(Exponential(θ[1]); lower = 0.0), x), o),
+        [2.0], (Constant(obs_trunc),); reference = exp_ref
+    )
+    _push!(
+        "truncated_ad_safe LogNormal at upper = Inf",
+        (θ, o) -> sum(
+            x -> logpdf(truncated_ad_safe(LogNormal(θ[1], θ[2]); upper = Inf), x), o
+        ),
+        [ln_μ, ln_σ], (Constant(obs_trunc),); reference = ln_ref
+    )
+    _push!(
+        "truncated_ad_safe LogNormal at both edges",
+        (θ, o) -> sum(
+            x -> logpdf(
+                truncated_ad_safe(LogNormal(θ[1], θ[2]); lower = 0.0, upper = Inf), x
+            ), o
+        ),
+        [ln_μ, ln_σ], (Constant(obs_trunc),); reference = ln_ref
+    )
+    _push!(
+        "truncated_ad_safe Weibull at upper = Inf",
+        (θ, o) -> sum(
+            x -> logpdf(truncated_ad_safe(Weibull(θ[1], θ[2]); upper = Inf), x), o
+        ),
+        [1.5, 2.0], (Constant(obs_trunc),)
+    )
+    _push!(
+        "truncated_ad_safe Normal at lower = -Inf, interior upper",
+        (θ, o) -> sum(
+            x -> logpdf(truncated_ad_safe(Normal(θ[1], θ[2]); lower = -Inf, upper = 6.0), x),
+            o
+        ),
+        [1.0, 1.5], (Constant(obs_trunc),)
+    )
+    _push!(
+        "truncated_ad_safe Exponential interior bounds cdf",
+        (θ, o) -> sum(
+            x -> cdf(truncated_ad_safe(Exponential(θ[1]); lower = 0.5, upper = 4.0), x), o
+        ),
+        [2.0], (Constant(obs_trunc),)
     )
 
     return out
