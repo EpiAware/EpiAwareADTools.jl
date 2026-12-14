@@ -21,7 +21,7 @@ import SurvivalDistributions as SD
 # `logccdf_ad_safe(::Gamma)`) at the transformed point `t^gamma` makes the
 # GeneralizedGamma CDF family differentiate everywhere the plain `Gamma` path
 # does, mirroring the `*_ad_safe(::Gamma)` methods and — for `logccdf` — its
-# far-right-tail accuracy too (EpiAwareADTools#47). The `t^gamma` transform and
+# far-right-tail accuracy too. The `t^gamma` transform and
 # the inner `shape`/`scale` (functions of `nu`, `gamma`, `sigma`) are
 # elementary, so the gradient flows through all three parameters.
 # GeneralizedGamma's constructor promotes its parameters into the inner
@@ -35,7 +35,7 @@ import SurvivalDistributions as SD
 #
 # Upstream target: `SurvivalDistributions.jl`, which would carry these once the
 # Gamma CDF is differentiable in its parameters upstream
-# (`SpecialFunctions.jl` issue #531) — the same deletion condition as the rest
+# — the same deletion condition as the rest
 # of the hook family.
 
 function _gg_cdf(d::SD.GeneralizedGamma, u::Real)
@@ -59,7 +59,7 @@ end
 
 function logccdf_ad_safe(d::SD.GeneralizedGamma, u::Real)
     u <= 0 && return zero(float(u))
-    # Routes through the fixed `logccdf_ad_safe(::Gamma)` (EpiAwareADTools#47)
+    # Routes through the fixed `logccdf_ad_safe(::Gamma)`
     # rather than `log1p(-_gg_cdf(d, u))`: the inner Gamma's log survival is
     # computed directly, so it stays accurate far beyond where the CDF-based
     # form underflows to `-Inf`. The `t^gamma` transform is elementary, so the

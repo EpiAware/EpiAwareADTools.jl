@@ -16,7 +16,7 @@
 # Upstream target: the whole family exists because `Distributions.cdf`/`logcdf`
 # for `Gamma` route through `SpecialFunctions.gamma_inc` (and StatsFuns'
 # `_gammalogcdf`/`_gammalogccdf`), which carry no shape derivative — the same
-# gap `_gamma_cdf` fills (SpecialFunctions.jl issue #531). The hooks are deleted
+# gap `_gamma_cdf` fills. The hooks are deleted
 # once a Gamma CDF differentiable in its parameters ships upstream and wrapper
 # packages can call `cdf`/`logcdf` directly.
 #
@@ -24,8 +24,8 @@
 # same story one composition further out: a Student-t CDF is a regularised
 # incomplete beta, so `Distributions.logcdf(::TDist)` reaches `beta_inc`
 # through `StatsFuns.tdistlogcdf` and breaks the same way. They route through
-# `_t_cdf` and its companions, which compose over `_beta_cdf`
-# (EpiAwareADTools#80). `tdistlogcdf` is typed `(ν::T, x::T)`, so it promotes an
+# `_t_cdf` and its companions, which compose over `_beta_cdf`.
+# `tdistlogcdf` is typed `(ν::T, x::T)`, so it promotes an
 # untouched degrees of freedom to the AD type: the break lands even when only
 # the location and scale are differentiated. Derived
 # incomplete-Gamma (`Erlang`, `InverseGamma`, `Chi`, `Chisq`) and
@@ -38,7 +38,7 @@
 # `log1mexp(-zval)` with `zval = (max(u, 0)/θ)^α = 0` for `Weibull` in
 # `weibull.jl`). Both produce `0 * (-Inf)` or `0/0` in the chain rule, so a
 # finite primal comes back with a `NaN` gradient
-# (ConvolvedDistributions.jl#194). The guards return typed boundary constants (`_boundary_type(dist, u)`) so AD
+# in the Convolved lattice. The guards return typed boundary constants (`_boundary_type(dist, u)`) so AD
 # return types remain uniform across branches.
 
 @inline _boundary_type(dist, u::Real) = promote_type(partype(dist), typeof(float(u)))
@@ -349,8 +349,7 @@ routes through [`_gamma_logccdf`](@ref), which computes the survival directly
 rather than as ``1 - F``, so a survival term differentiates w.r.t. the Gamma
 shape/scale (the stock `logccdf(::Gamma)` calls `_gammalogccdf`, which has no
 `ForwardDiff.Dual` shape method and errors) *and* stays accurate far into the
-right tail, where ``F`` itself has already rounded to `1`
-(EpiAwareADTools#47).
+right tail, where ``F`` itself has already rounded to `1`.
 
 An extension point: a downstream package adds methods for its own component
 types, the same pattern as [`pdf_ad_safe`](@ref).
@@ -625,7 +624,7 @@ const _POSITIVE_SUPPORT_FAMILIES = Union{
 # `DomainError` on `InverseGamma` or yielding `0 * (-Inf) = NaN` partials at
 # `t == 0`); stock `pdf(::LogNormal)` takes `log(zero(x))` at the boundary,
 # so the `-Inf` carries through the chain rule as `0 * (-Inf)` and the
-# gradient comes back `NaN` (ConvolvedDistributions.jl#194). Guarding
+# gradient comes back `NaN` in the Convolved lattice. Guarding
 # `t <= 0` with the promoted parameter/point type prevents
 # `Union{Float64, Dual}` or `Float32` widening.
 function pdf_ad_safe(dist::_POSITIVE_SUPPORT_FAMILIES, t::Real)

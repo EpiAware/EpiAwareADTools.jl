@@ -52,7 +52,7 @@ Without the `primal(::Dual)` method, `primal` is the identity on a `Dual`, so a 
 
 ## Upstream target
 
-The same condition as the rest of the family: a `Gamma` and `Beta` CDF differentiable in their parameters upstream, tracked for the gamma side by [SpecialFunctions.jl issue #531](https://github.com/JuliaMath/SpecialFunctions.jl/issues/531).
+The same condition as the rest of the family: a `Gamma` and `Beta` CDF differentiable in their parameters upstream.
 The `primal(::Dual)` method goes with the rest of the tape-strip once a shared cross-backend stop-gradient primitive exists.
 
 The `Distributions.logcdf` and `Distributions.logccdf` methods this extension adds are listed, with their upstream fix and deletion condition, on [Methods added to Distributions](@ref distributions-methods).

@@ -76,11 +76,11 @@ end
     using Distributions: logccdf
     import SurvivalDistributions as SD
 
-    # EpiAwareADTools#47: `logccdf_ad_safe` used to reconstruct the survival
+    # `logccdf_ad_safe` used to reconstruct the survival
     # as `log1p(-F)`, underflowing to `-Inf` at `x = 30` while the stock
-    # evaluator stayed finite — pinned deliberately in PR #48. `_gamma_cdf`'s
+    # evaluator stayed finite — pinned deliberately. `_gamma_cdf`'s
     # log-survival companion `_gamma_logccdf` now routes through the survival
-    # directly (EpiAwareADTools#47), so the two track each other deep into
+    # directly, so the two track each other deep into
     # the tail instead of diverging; this test replaces that pin with the
     # fixed behaviour.
     d = SD.GeneralizedGamma(1.5, 2.0, 1.3)

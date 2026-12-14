@@ -31,8 +31,8 @@ ported here to Julia with a 1000-term default ceiling this package's own
 test suite validates against the paper's published table and against
 `SpecialFunctions.beta_inc` for widely disparate `p`/`q` near the `x`
 boundary, where fewer terms converge too slowly for full precision
-(issue #42; the upstream 100-term default left both the primal and the
-partials under-converged there).
+(the upstream 100-term default left both the primal and the partials
+under-converged there).
 """
 @inline function _rib_f(x::Real, p::Real, q::Real)
     return q * x / (p * (1 - x))
@@ -96,7 +96,7 @@ end
 # Only valid for `x <= p/(p+q)`; the caller applies the reflection symmetry
 # for the complementary regime. `maxiter` caps the term count needed for
 # the hardest cases this package's tests validate against `beta_inc` at
-# widely disparate `p`/`q` near the `x` boundary (issue #42): the original
+# widely disparate `p`/`q` near the `x` boundary: the original
 # 100-term default left ~1e-5 relative error in the primal there (and,
 # combined with the overflow below, NaN shape partials). The loop below
 # exits as soon as the ratios the final formulas depend on stop moving
@@ -210,7 +210,7 @@ function _rib_value_and_partials(
         r_A, G_p, G_q = r_A_new, G_p_new, G_q_new
         converged && break
     end
-    # An under-converged return is quieter than the NaN it replaced (#42),
+    # An under-converged return is quieter than the NaN it replaced,
     # so leave a trace; the disparate-shape tests assert a wide margin
     # against this ceiling.
     converged ||
@@ -244,9 +244,8 @@ The `α`/`β`-partials that `beta_inc`'s `ChainRule` leaves unimplemented are
 supplied by `_rib_value_and_partials`, following the continued
 fraction Boik & Robinson-Cox (1998) derive for the regularised incomplete
 beta's shape-parameter derivatives. This mirrors [`_gamma_cdf`](@ref)'s
-role for `gamma_inc` (SpecialFunctions.jl issue #531) — there is no
-equivalent tracking issue open against `beta_inc` at the time of writing;
-this machinery is deleted if/when SpecialFunctions.jl grows one.
+role for `gamma_inc`. This machinery is deleted once `SpecialFunctions.jl`
+ships a differentiable `beta_inc`.
 """
 function _beta_cdf(α::Real, β::Real, x::Real)
     x <= 0 && return zero(α) * zero(β) * zero(x)

@@ -22,7 +22,7 @@ end
     using EpiAwareADTools
     using Distributions: Gamma, logccdf
 
-    # EpiAwareADTools#47: `log1p(-F)` underflows to `-Inf` once `F` rounds to
+    # `log1p(-F)` underflows to `-Inf` once `F` rounds to
     # `1` in Float64, far short of where the stock evaluator (which computes
     # the survival directly rather than as `1 - F`) stays finite. Values
     # mirror the issue's own measurements on `main`, where `x = 45` had

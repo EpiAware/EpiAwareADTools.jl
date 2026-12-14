@@ -56,7 +56,7 @@ module EpiAwareADTools
 
 # Functions whose AD-safe companions wrap them, and the distribution
 # introspection the tape-strip and gamma methods need. All module-scope
-# using/import live in this file (kit #105); the extensions import the
+# using/import live in this file; the extensions import the
 # package's own internals from here.
 using Distributions: Distributions, Gamma, Beta,
     LogNormal, Weibull, TDist, Skellam, Erlang, InverseGamma, Chi, Chisq,
@@ -105,7 +105,7 @@ include("t_ad.jl")
 include("skellam_ad.jl")
 # The AD-safe evaluation hooks wrapping cdf/logcdf/ccdf/logccdf/pdf.
 include("ad_safe.jl")
-# The user-facing differentiation opt-out: NonDifferentiable/nondifferentiable.
+# The user-facing differentiation opt-out: _NonDifferentiable/nondifferentiable.
 include("nondifferentiable.jl")
 # The streaming log-sum-exp accumulator over an unbounded discrete support.
 include("logsumexp_stream.jl")

@@ -19,7 +19,6 @@ Automatic-differentiation safety machinery for the EpiAware modelling stack.
 - Quantiles have no parameter derivative either, because `gamma_inc_inv` and `beta_inc_inv` carry none.
 - A workaround written in one package gets rewritten in the next, so these live here once.
 - Wrapper packages overload one set of hooks for their own component types, so their densities differentiate on ForwardDiff, ReverseDiff, Enzyme and Mooncake.
-- Each entry names the upstream package or issue where the fix belongs and the condition that deletes it, so the package shrinks as upstream catches up.
 
 ## Features
 

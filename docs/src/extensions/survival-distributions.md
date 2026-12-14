@@ -46,7 +46,7 @@ Only `logcdf` is claimed here.
 
 ## Upstream target
 
-`SurvivalDistributions.jl` itself, which would carry these methods once the Gamma CDF is differentiable in its parameters upstream ([SpecialFunctions.jl issue #531](https://github.com/JuliaMath/SpecialFunctions.jl/issues/531)).
+`SurvivalDistributions.jl` itself, which would carry these methods once the Gamma CDF is differentiable in its parameters upstream.
 That is the same deletion condition as the rest of the hook family.
 
 The one `Distributions.logcdf` method this extension adds is listed, with its failure mode if upstream claims the same signature, on [Methods added to Distributions](@ref distributions-methods).

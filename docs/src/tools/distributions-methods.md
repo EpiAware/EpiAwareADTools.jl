@@ -29,7 +29,7 @@ Not added: the location-scale wrapper `μ + σ * TDist(ν)` needs no methods of 
 `Distributions.logcdf(::ContinuousAffineDistribution, ::Real)` standardises the point and delegates to the inner distribution, so the methods above already catch it.
 Wrapper methods would only reintroduce an ambiguity with `Distributions`' own `logcdf(::TDist, ::Real)`.
 
-Upstream fix: a differentiable `gamma_inc` and `beta_inc` in `SpecialFunctions.jl`, with `StatsFuns` using them ([issue #531](https://github.com/JuliaMath/SpecialFunctions.jl/issues/531) for `gamma_inc`).
+Upstream fix: a differentiable `gamma_inc` and `beta_inc` in `SpecialFunctions.jl`, with `StatsFuns` using them.
 Deletion condition: `logcdf` and `logccdf` of these families differentiate under ForwardDiff without a method here.
 
 ## Loaded with SurvivalDistributions
