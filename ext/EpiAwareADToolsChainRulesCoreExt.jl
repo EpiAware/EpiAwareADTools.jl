@@ -2,6 +2,9 @@ module EpiAwareADToolsChainRulesCoreExt
 
 using EpiAwareADTools: primal, _gamma_cdf, _gamma_cdf_value_and_partials,
     _gamma_logccdf, _gamma_logccdf_value_and_partials,
+    _gamma_logcdf, _gamma_logcdf_value_and_partials,
+    _beta_logcdf, _beta_logcdf_value_and_partials,
+    _beta_logccdf, _beta_logccdf_value_and_partials,
     _beta_cdf, _beta_cdf_value_and_partials,
     _skellam_cdf, _skellam_cdf_value_and_partials,
     NonDifferentiable
@@ -70,6 +73,30 @@ function ChainRulesCore.frule(
     )
     Ω, dk, dθ, dx = _gamma_logccdf_value_and_partials(k, θ, x)
     return Ω, dk * Δk + dθ * Δθ + dx * Δx
+end
+
+# Reverse- and forward-mode rules for the log-space CDFs `_gamma_logcdf`,
+# `_beta_logcdf` and `_beta_logccdf`, which stay finite where the probability
+# underflows. Each takes its partials from the matching
+# `_value_and_partials` helper in `src/log_cdf_ad.jl`.
+for (f, vp) in (
+        (:_gamma_logcdf, :_gamma_logcdf_value_and_partials),
+        (:_beta_logcdf, :_beta_logcdf_value_and_partials),
+        (:_beta_logccdf, :_beta_logccdf_value_and_partials),
+    )
+    @eval begin
+        function ChainRulesCore.rrule(::typeof($f), a::Real, b::Real, x::Real)
+            Ω, da, db, dx = $vp(a, b, x)
+            _log_cdf_pullback(ȳ) = (NoTangent(), da * ȳ, db * ȳ, dx * ȳ)
+            return Ω, _log_cdf_pullback
+        end
+        function ChainRulesCore.frule(
+                (_, Δa, Δb, Δx), ::typeof($f), a::Real, b::Real, x::Real
+            )
+            Ω, da, db, dx = $vp(a, b, x)
+            return Ω, da * Δa + db * Δb + dx * Δx
+        end
+    end
 end
 
 # Reverse- and forward-mode rules for `_beta_cdf(α, β, x) = I_x(α, β)`. The

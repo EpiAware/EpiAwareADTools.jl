@@ -215,6 +215,35 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         (θ, obs) -> sum(x -> logccdf_ad_safe(Beta(θ[1], θ[2]), x), obs),
         [2.0, 1.0], (Constant(obs_beta),)
     )
+    # Underflow regimes: the stock CDF underflows to zero, so `log(cdf)` is
+    # `-Inf` with NaN gradients. Each reference is the leading-term gradient
+    # of log P ~ k log z - loggamma(k + 1) (and the Beta analogue), exact to
+    # O(1e-8) at these points.
+    _ψ = Distributions.SpecialFunctions.digamma
+    _push!(
+        "logcdf_ad_safe Gamma underflow",
+        (θ, obs) -> sum(x -> logcdf_ad_safe(Gamma(θ[1], θ[2]), x), obs),
+        [60.0, 1.0], (Constant([1.0e-8]),);
+        reference = [log(1.0e-8) - _ψ(61.0), -60.0]
+    )
+    _push!(
+        "logcdf_ad_safe Beta underflow",
+        (θ, obs) -> sum(x -> logcdf_ad_safe(Beta(θ[1], θ[2]), x), obs),
+        [60.0, 2.0], (Constant([1.0e-8]),);
+        reference = [
+            log(1.0e-8) - 1 / 60.0 - (_ψ(60.0) - _ψ(62.0)),
+            -(_ψ(2.0) - _ψ(62.0)),
+        ]
+    )
+    _push!(
+        "logccdf_ad_safe Beta underflow",
+        (θ, obs) -> sum(x -> logccdf_ad_safe(Beta(θ[1], θ[2]), x), obs),
+        [2.0, 60.0], (Constant([1 - 1.0e-8]),);
+        reference = [
+            -(_ψ(2.0) - _ψ(62.0)),
+            log(1.0e-8) - 1 / 60.0 - (_ψ(60.0) - _ψ(62.0)),
+        ]
+    )
     _push!(
         "pdf_ad_safe Beta",
         (θ, obs) -> sum(x -> pdf_ad_safe(Beta(θ[1], θ[2]), x), obs),

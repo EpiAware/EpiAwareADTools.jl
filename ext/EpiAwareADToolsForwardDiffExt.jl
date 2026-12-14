@@ -1,9 +1,10 @@
 module EpiAwareADToolsForwardDiffExt
 
 import EpiAwareADTools: primal, _gamma_cdf, _gamma_logccdf, _beta_cdf,
-    _skellam_cdf
+    _skellam_cdf, _gamma_logcdf, _beta_logcdf, _beta_logccdf
 using EpiAwareADTools: _gamma_cdf_value_and_partials,
-    _gamma_logccdf_value_and_partials,
+    _gamma_logccdf_value_and_partials, _gamma_logcdf_value_and_partials,
+    _beta_logcdf_value_and_partials, _beta_logccdf_value_and_partials,
     _beta_cdf_value_and_partials, _skellam_cdf_value_and_partials,
     logcdf_ad_safe, logccdf_ad_safe
 using Distributions: Distributions, Gamma, Beta, TDist, Erlang, InverseGamma,
@@ -81,6 +82,23 @@ function _gamma_cdf(k::Real, θ::Dual, x::Real)
 end
 function _gamma_cdf(k::Real, θ::Real, x::Dual)
     return _dual_eval(_gamma_cdf_value_and_partials, k, θ, x)
+end
+
+# The same seven-method coverage for the log-space CDFs `_gamma_logcdf`,
+# `_beta_logcdf` and `_beta_logccdf`, each deferring to its
+# `_value_and_partials` helper in `src/log_cdf_ad.jl`.
+for (f, vp) in (
+        (:_gamma_logcdf, :_gamma_logcdf_value_and_partials),
+        (:_beta_logcdf, :_beta_logcdf_value_and_partials),
+        (:_beta_logccdf, :_beta_logccdf_value_and_partials),
+    ),
+    (A, B, C) in (
+        (:Dual, :Dual, :Dual), (:Dual, :Dual, :Real), (:Dual, :Real, :Dual),
+        (:Real, :Dual, :Dual), (:Dual, :Real, :Real), (:Real, :Dual, :Real),
+        (:Real, :Real, :Dual),
+    )
+
+    @eval $f(a::$A, b::$B, c::$C) = _dual_eval($vp, a, b, c)
 end
 
 # Same seven-method coverage for `_gamma_logccdf(k, θ, x) = log(Q(k, x/θ))`,
