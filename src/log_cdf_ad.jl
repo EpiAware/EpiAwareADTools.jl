@@ -96,9 +96,9 @@ supplies the primal and the partials that every backend's rule consumes.
 function _gamma_logcdf(k::Real, θ::Real, x::Real)
     T = float(promote_type(typeof(k), typeof(θ), typeof(x)))
     x <= 0 && return T(-Inf)
-    kp, zp, _ = promote(float(k), float(x / θ), zero(T))
     p = _gamma_cdf(k, θ, x)
     p > _underflow_floor(typeof(primal(p))) && return log(p)
+    kp, zp, _ = promote(float(k), float(x / θ), zero(T))
     return first(_gamma_logP_series(kp, zp))
 end
 
@@ -118,16 +118,15 @@ function _gamma_logcdf_value_and_partials(k::Real, θ::Real, x::Real)
     z0 = zero(T)
     x <= 0 && return (T(-Inf), z0, z0, z0)
     z = x / θ
-    kp, zp, _ = promote(float(k), float(z), zero(T))
     p = _gamma_cdf(k, θ, x)
     if p > _underflow_floor(typeof(primal(p)))
         Ω = log(p)
         r = exp(logpdf(Gamma(k, θ), x) - Ω)
         return (Ω, _grad_p_a_series(k, z) / p, -z * r, r)
     end
+    kp, zp, _ = promote(float(k), float(z), zero(T))
     Ω, S, Sa = _gamma_logP_series(kp, zp)
-    dx = kp / (x * S)
-    return (Ω, log(zp) - digamma(kp + 1) + Sa / S, -kp / (θ * S), dx)
+    return (Ω, log(zp) - digamma(kp + 1) + Sa / S, -kp / (θ * S), kp / (x * S))
 end
 
 @doc """
@@ -143,9 +142,9 @@ function _beta_logcdf(α::Real, β::Real, x::Real)
     T = float(promote_type(typeof(α), typeof(β), typeof(x)))
     x <= 0 && return T(-Inf)
     x >= 1 && return zero(T)
-    ap, bp, xp, _ = promote(float(α), float(β), float(x), zero(T))
     p = _beta_cdf(α, β, x)
     p > _underflow_floor(typeof(primal(p))) && return log(p)
+    ap, bp, xp, _ = promote(float(α), float(β), float(x), zero(T))
     return first(_beta_logI_series(ap, bp, xp))
 end
 
@@ -164,12 +163,12 @@ function _beta_logcdf_value_and_partials(α::Real, β::Real, x::Real)
     z0 = zero(T)
     x <= 0 && return (T(-Inf), z0, z0, z0)
     x >= 1 && return (z0, z0, z0, z0)
-    ap, bp, xp, _ = promote(float(α), float(β), float(x), zero(T))
     p = _beta_cdf(α, β, x)
     if p > _underflow_floor(typeof(primal(p)))
         _, dα, dβ, dx = _beta_cdf_value_and_partials(α, β, x)
         return (log(p), dα / p, dβ / p, dx / p)
     end
+    ap, bp, xp, _ = promote(float(α), float(β), float(x), zero(T))
     Ω, S, Sα, Sβ = _beta_logI_series(ap, bp, xp)
     ψ = digamma(ap + bp)
     return (

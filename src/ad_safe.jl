@@ -393,11 +393,9 @@ function logccdf_ad_safe(dist::Beta, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return zero(T)
     u >= 1 && return oftype(one(T), -Inf)
-    # One rule call. Past the mean the survival is read as `I_{1-x}(β, α)` in log
-    # space, so it never forms `1 - F` near one and stays finite where the
-    # probability underflows; below the mean it is `log1p(-F)`. The typed
-    # constants above keep the return type stable across the early returns;
-    # `_as_float` is a no-op on AD number types.
+    # One rule call; `_beta_logccdf` picks the tail. The typed constants above keep
+    # the return type stable across the early returns; `_as_float` is a no-op on
+    # AD number types.
     return _as_float(T, _beta_logccdf(dist.α, dist.β, u))
 end
 
