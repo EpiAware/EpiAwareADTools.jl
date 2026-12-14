@@ -2,6 +2,7 @@ name = "EpiAwareADTools"
 uuid = "908e2895-a690-4874-a954-ca006cb9734d"
 authors = ["Sam Abbott", "EpiAware contributors"]
 version = "0.2.5"
+license = "MIT"
 
 [deps]
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
@@ -37,7 +38,7 @@ Enzyme = "0.13"
 ForwardDiff = "0.10, 1"
 LinearAlgebra = "1"
 # Floored at 0.5.58: the first release carrying Mooncake's own `xlogy` and
-# `xlog1py` primitives (chalk-lab/Mooncake.jl#1325). Below that floor Mooncake
+# `xlog1py` primitives. Below that floor Mooncake
 # derives those rules from the primal's `iszero(x)` branch and returns
 # `∂/∂x = 0` at `x == 0`, giving a wrong shape-gradient for any Gamma
 # log-density differentiated at `shape == 1`.

@@ -16,7 +16,7 @@
 # Upstream target: the whole family exists because `Distributions.cdf`/`logcdf`
 # for `Gamma` route through `SpecialFunctions.gamma_inc` (and StatsFuns'
 # `_gammalogcdf`/`_gammalogccdf`), which carry no shape derivative — the same
-# gap `_gamma_cdf` fills (SpecialFunctions.jl issue #531). The hooks are deleted
+# gap `_gamma_cdf` fills. The hooks are deleted
 # once a Gamma CDF differentiable in its parameters ships upstream and wrapper
 # packages can call `cdf`/`logcdf` directly.
 #
@@ -24,8 +24,8 @@
 # same story one composition further out: a Student-t CDF is a regularised
 # incomplete beta, so `Distributions.logcdf(::TDist)` reaches `beta_inc`
 # through `StatsFuns.tdistlogcdf` and breaks the same way. They route through
-# `_t_cdf` and its companions, which compose over `_beta_cdf`
-# (EpiAwareADTools#80). `tdistlogcdf` is typed `(ν::T, x::T)`, so it promotes an
+# `_t_cdf` and its companions, which compose over `_beta_cdf`.
+# `tdistlogcdf` is typed `(ν::T, x::T)`, so it promotes an
 # untouched degrees of freedom to the AD type: the break lands even when only
 # the location and scale are differentiated. Derived
 # incomplete-Gamma (`Erlang`, `InverseGamma`, `Chi`, `Chisq`) and
@@ -38,7 +38,7 @@
 # `log1mexp(-zval)` with `zval = (max(u, 0)/θ)^α = 0` for `Weibull` in
 # `weibull.jl`). Both produce `0 * (-Inf)` or `0/0` in the chain rule, so a
 # finite primal comes back with a `NaN` gradient
-# (ConvolvedDistributions.jl#194). The guards return typed boundary constants (`_boundary_type(dist, u)`) so AD
+# in the Convolved lattice. The guards return typed boundary constants (`_boundary_type(dist, u)`) so AD
 # return types remain uniform across branches.
 
 @inline _boundary_type(dist, u::Real) = promote_type(partype(dist), typeof(float(u)))
@@ -206,7 +206,7 @@ function logcdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
     zp = primal((u - dist.μ) / dist.σ)
     primal(dist.σ) > 0 && return _as_type(T, logcdf_ad_safe(dist.ρ, zp))
     return convert(
-        T, _logaddexp(logccdf_ad_safe(dist.ρ, zp), _logpdf_ad_safe(dist.ρ, zp))
+        T, _logaddexp(logccdf_ad_safe(dist.ρ, zp), logpdf_ad_safe(dist.ρ, zp))
     )
 end
 
@@ -362,8 +362,7 @@ routes through [`_gamma_logccdf`](@ref), which computes the survival directly
 rather than as ``1 - F``, so a survival term differentiates w.r.t. the Gamma
 shape/scale (the stock `logccdf(::Gamma)` calls `_gammalogccdf`, which has no
 `ForwardDiff.Dual` shape method and errors) *and* stays accurate far into the
-right tail, where ``F`` itself has already rounded to `1`
-(EpiAwareADTools#47).
+right tail, where ``F`` itself has already rounded to `1`.
 
 An extension point: a downstream package adds methods for its own component
 types, the same pattern as [`pdf_ad_safe`](@ref).
@@ -458,7 +457,7 @@ function logccdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real
     zp = primal((u - dist.μ) / dist.σ)
     primal(dist.σ) > 0 && return _as_type(T, logccdf_ad_safe(dist.ρ, zp))
     return convert(
-        T, _logsubexp(logcdf_ad_safe(dist.ρ, zp), _logpdf_ad_safe(dist.ρ, zp))
+        T, _logsubexp(logcdf_ad_safe(dist.ρ, zp), logpdf_ad_safe(dist.ρ, zp))
     )
 end
 
@@ -635,7 +634,7 @@ pdf_ad_safe(dist, t::Real) = pdf(dist, t)
 function pdf_ad_safe(dist::Beta, t::Real)
     T = _boundary_type(dist, t)
     (t <= 0 || t >= 1) && return zero(T)
-    return _as_type(T, exp(_logpdf_ad_safe(dist, t)))
+    return _as_type(T, exp(logpdf_ad_safe(dist, t)))
 end
 
 const _POSITIVE_SUPPORT_FAMILIES = Union{
@@ -646,7 +645,7 @@ const _POSITIVE_SUPPORT_FAMILIES = Union{
 # `DomainError` on `InverseGamma` or yielding `0 * (-Inf) = NaN` partials at
 # `t == 0`); stock `pdf(::LogNormal)` takes `log(zero(x))` at the boundary,
 # so the `-Inf` carries through the chain rule as `0 * (-Inf)` and the
-# gradient comes back `NaN` (ConvolvedDistributions.jl#194). Guarding
+# gradient comes back `NaN` in the Convolved lattice. Guarding
 # `t <= 0` with the promoted parameter/point type prevents
 # `Union{Float64, Dual}` or `Float32` widening.
 function pdf_ad_safe(dist::_POSITIVE_SUPPORT_FAMILIES, t::Real)
@@ -678,35 +677,62 @@ function pdf_ad_safe(dist::Skellam, t::Real)
     return _skellam_pmf(pdf, dist, t, 0.0)
 end
 
-# Internal AD-safe log-density helper used by `quantile_ad_safe`'s deep-tail
-# Newton steps so `Beta` (and `MixtureModel` containing `Beta`) never hits
-# Enzyme's broken `xlog1py` gradient, and positive-support families never throw
-# or produce `NaN` partials at `t <= 0`.
-_logpdf_ad_safe(dist, t::Real) = logpdf(dist, t)
+@doc """
+AD-safe `logpdf(dist, t)`, the log-density companion to [`pdf_ad_safe`](@ref).
 
-function _logpdf_ad_safe(dist::Beta, t::Real)
+Generic dispatch falls through to `Distributions.logpdf`. Methods exist where the
+stock log-density breaks under the supported AD backends or leaks `NaN`
+partials:
+- `Beta` evaluates `(α - 1) log t + (β - 1) log1p(-t) - logbeta(α, β)` directly,
+  so it never reaches the `xlog1py` rule that Enzyme differentiates wrongly in
+  its first argument.
+- The positive-support families (`Gamma`, `Erlang`, `InverseGamma`, `Chi`,
+  `Chisq`, `BetaPrime`, `FDist`) return a typed `-Inf` at `t <= 0` rather than
+  throwing or producing `NaN` partials.
+- `AffineDistribution` and `UnivariateMixture` compose over the inner hook, and
+  `Skellam` returns `-Inf` off the integers.
+
+[`quantile_ad_safe`](@ref) uses it for its deep-tail Newton steps. An extension
+point: a wrapper package adds a method for its own component type, the same
+pattern as [`pdf_ad_safe`](@ref).
+
+# Arguments
+- `dist`: the component distribution whose log-density is evaluated.
+- `t`: the evaluation point.
+
+# Examples
+```jldoctest
+julia> using EpiAwareADTools, Distributions
+
+julia> round(logpdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
+-1.901388
+```
+"""
+logpdf_ad_safe(dist, t::Real) = logpdf(dist, t)
+
+function logpdf_ad_safe(dist::Beta, t::Real)
     T = _boundary_type(dist, t)
     (t <= 0 || t >= 1) && return oftype(one(T), -Inf)
     α, β = dist.α, dist.β
     return _as_type(T, (α - 1) * log(t) + (β - 1) * log1p(-t) - logbeta(α, β))
 end
 
-function _logpdf_ad_safe(dist::_POSITIVE_SUPPORT_FAMILIES, t::Real)
+function logpdf_ad_safe(dist::_POSITIVE_SUPPORT_FAMILIES, t::Real)
     T = _boundary_type(dist, t)
     t <= 0 && return oftype(one(T), -Inf)
     return _as_type(T, logpdf(dist, t))
 end
 
-function _logpdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, t::Real)
+function logpdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, t::Real)
     z = (t - dist.μ) / dist.σ
-    return _logpdf_ad_safe(dist.ρ, z) - log(abs(dist.σ))
+    return logpdf_ad_safe(dist.ρ, z) - log(abs(dist.σ))
 end
 
-function _logpdf_ad_safe(dist::UnivariateMixture, t::Real)
-    return _mixture_logsumexp(_logpdf_ad_safe, dist, t)
+function logpdf_ad_safe(dist::UnivariateMixture, t::Real)
+    return _mixture_logsumexp(logpdf_ad_safe, dist, t)
 end
 
-function _logpdf_ad_safe(dist::Skellam, t::Real)
+function logpdf_ad_safe(dist::Skellam, t::Real)
     return _skellam_pmf(logpdf, dist, t, -Inf)
 end
 
@@ -748,14 +774,14 @@ function _quantile_ad_safe_ift(dist, p::Real)
         lp = log(p)
         for _ in 1:2
             lc = logcdf_ad_safe(dist, x)
-            xn = x - (lc - lp) * exp(lc - _logpdf_ad_safe(dist, x))
+            xn = x - (lc - lp) * exp(lc - logpdf_ad_safe(dist, x))
             x = inside(xn) ? xn : x
         end
     elseif p0 > 1 - 1.0e-6
         lq = log1p(-p)
         for _ in 1:2
             lcc = logccdf_ad_safe(dist, x)
-            xn = x + (lcc - lq) * exp(lcc - _logpdf_ad_safe(dist, x))
+            xn = x + (lcc - lq) * exp(lcc - logpdf_ad_safe(dist, x))
             x = inside(xn) ? xn : x
         end
     else

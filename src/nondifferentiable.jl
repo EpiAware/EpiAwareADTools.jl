@@ -1,5 +1,4 @@
-# A user-facing, deliberate opt-out from differentiation (EpiAwareADTools#37,
-# part of the AD/numerics epic #35). The internal tape-strip pair
+# A user-facing, deliberate opt-out from differentiation. The internal tape-strip pair
 # `primal`/`primal_distribution` and the per-backend
 # `@non_differentiable`/`inactive`/`@zero_derivative` rules already give
 # `primal` itself this discipline; `nondifferentiable` generalises the SAME
@@ -10,18 +9,18 @@
 @doc """
 A callable wrapper holding a function out of differentiation.
 
-`NonDifferentiable(f)` (built via [`nondifferentiable`](@ref); use that, not
+`_NonDifferentiable(f)` (built via [`nondifferentiable`](@ref); use that, not
 this type, as the public entry point) strips every argument to its primal
 via [`primal`](@ref) before calling `f`, and also strips `f`'s RESULT the
 same way, so the call contributes no derivative on any supported backend
 regardless of what `f` itself does internally — see [`nondifferentiable`](@ref)
 for the full contract.
 """
-struct NonDifferentiable{F}
+struct _NonDifferentiable{F}
     f::F
 end
 
-function (nd::NonDifferentiable)(args...)
+function (nd::_NonDifferentiable)(args...)
     return primal(nd.f(map(primal, args)...))
 end
 
@@ -80,4 +79,4 @@ julia> frozen_midpoint(0.0, 1.0)
 0.5
 ```
 """
-nondifferentiable(f) = NonDifferentiable(f)
+nondifferentiable(f) = _NonDifferentiable(f)

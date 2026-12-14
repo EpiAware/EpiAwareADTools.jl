@@ -9,7 +9,7 @@ It is the extension the others build on.
 Two non-differentiability marks:
 
 - `@non_differentiable primal(::Any)`, so a reverse-mode backend that reads ChainRules stops at the [tape-strip](@ref tape-strip) instead of tracing through it.
-- `@non_differentiable (nd::NonDifferentiable)(args...)`, the same mark for every instance of the [`nondifferentiable`](@ref nondifferentiable) wrapper.
+- `@non_differentiable (nd::_NonDifferentiable)(args...)`, the same mark for every instance of the [`nondifferentiable`](@ref nondifferentiable) wrapper.
   It is registered once on the wrapper type rather than once per wrapped function.
   The wrapper's own body already strips its arguments and its result through [`primal`](@ref), so this mark is a second line of defence for a ChainRules-consuming context beyond the four backends this package tests directly.
 
@@ -35,6 +35,6 @@ The [ReverseDiff](@ref ext-reverse-diff) and [Mooncake](@ref ext-mooncake) exten
 
 ## Upstream target
 
-`SpecialFunctions.jl` carrying complete `ChainRule`s for `gamma_inc` ([issue #531](https://github.com/JuliaMath/SpecialFunctions.jl/issues/531)) and for `beta_inc`.
+`SpecialFunctions.jl` carrying complete `ChainRule`s for `gamma_inc` and for `beta_inc`.
 The three pairs of rules are deleted when that lands, along with the internal primitives they cover.
 The two `@non_differentiable` marks outlive them, and go once a shared cross-backend stop-gradient primitive exists.

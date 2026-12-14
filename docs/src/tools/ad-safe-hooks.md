@@ -15,7 +15,7 @@ every supported AD backend.
 
 ## The fix
 
-Six hooks give a wrapper package one sanctioned surface to evaluate a
+Seven hooks give a wrapper package one sanctioned surface to evaluate a
 component through:
 
 - [`cdf_ad_safe`](@ref)
@@ -23,6 +23,7 @@ component through:
 - [`ccdf_ad_safe`](@ref)
 - [`logccdf_ad_safe`](@ref)
 - [`pdf_ad_safe`](@ref)
+- [`logpdf_ad_safe`](@ref)
 - [`quantile_ad_safe`](@ref)
 
 Each is an extension point.
@@ -51,7 +52,7 @@ inherits the `Beta` problem above.
 It bites earlier than the `Gamma` and `Beta` cases, because `truncated`
 normalises eagerly: `truncated(TDist(ν), l, u)` calls `logcdf` at construction,
 before any density is evaluated, so a truncated t could not be built at all
-under AD (EpiAwareADTools#80).
+under AD.
 `tdistlogcdf` is typed `(ν::T, x::T)`, so it promotes an untouched degrees of
 freedom to the AD type and the break lands even when only a location and scale
 are being differentiated.
@@ -186,7 +187,7 @@ julia> round(cdf_ad_safe(ds, 1); digits = 6), round(ccdf_ad_safe(ds, 1); digits 
 
 !!! note "Far right tail"
     `logccdf_ad_safe` on a `Gamma` (and so, transitively, on a `GeneralizedGamma`) routes through `_gamma_logccdf` (see the [Gamma-CDF derivative](@ref gamma-cdf) page), which reads the survival directly from `SpecialFunctions.gamma_inc` rather than reconstructing it as `1 - F`.
-    Its *value* therefore tracks the stock `logccdf` at implementation tolerance across the whole domain, including deep into the right tail where `F` itself has already rounded to `1` (EpiAwareADTools#47).
+    Its *value* therefore tracks the stock `logccdf` at implementation tolerance across the whole domain, including deep into the right tail where `F` itself has already rounded to `1`.
     The *gradient* stays finite and accurate to arbitrary tail depth as well.
     The `x` and `θ` partials reduce to the hazard-type ratio `f/Q` and are formed in log space as `exp(logpdf - logccdf)`, which never underflows.
     The shape partial divides the exact series by `gamma_inc`'s accurately-computed survival while that is at least `√eps` of the working float type, and switches to a corrected asymptotic series beyond, holding a relative error of about `1e-6` or better at every depth in Float64.
@@ -195,8 +196,7 @@ julia> round(cdf_ad_safe(ds, 1); digits = 6), round(ccdf_ad_safe(ds, 1); digits 
 
 The family exists because the Gamma and Beta CDFs are not differentiable in
 their parameters upstream — the same gaps the [gamma-CDF
-derivative](@ref gamma-cdf) ([SpecialFunctions.jl issue
-#531](https://github.com/JuliaMath/SpecialFunctions.jl/issues/531)) and the
+derivative](@ref gamma-cdf) and the
 [beta-CDF derivative](@ref beta-cdf) (no tracking issue yet) fill.
 The hooks are deleted once a Gamma CDF and a Beta CDF differentiable in their
 parameters ship upstream and wrapper packages can call `cdf`/`logcdf`

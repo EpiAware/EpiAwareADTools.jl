@@ -1,5 +1,5 @@
 # Value-level unit tests for the reparameterisation-trick helper pair
-# (EpiAwareADTools#38): `fixed_draw` pins a draw as a constant realisation,
+#: `fixed_draw` pins a draw as a constant realisation,
 # `ad_eltype` resolves the type a parameter-dependent accumulator should be
 # seeded at. `fixed_draw` delegates to `primal`, so its container contract is
 # already pinned by `test/unit/primal.jl`; these tests cover the delegation

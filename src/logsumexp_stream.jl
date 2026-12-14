@@ -1,6 +1,5 @@
 # A shared, differentiable streaming log-sum-exp accumulator over an
-# unbounded discrete support (EpiAwareADTools#39, part of the AD/numerics
-# epic #35). Every consumer summing a series in log space over k = 0, 1, 2,
+# unbounded discrete support. Every consumer summing a series in log space over k = 0, 1, 2,
 # ... currently writes its own stopping rule; a first-negligible-term rule
 # silently truncates a heavy tail that dips low for a term or two and then
 # recovers. This accumulates with the classic running-max/rescale

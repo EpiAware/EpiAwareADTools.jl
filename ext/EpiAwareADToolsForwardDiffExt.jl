@@ -171,7 +171,7 @@ end
 # `truncated(Beta; lower)` normaliser breaks under ForwardDiff the same way.
 #
 # Same gap again for a Student-t, one composition further out
-# (EpiAwareADTools#80): `Distributions.logcdf(::TDist)` reaches `beta_inc`
+#: `Distributions.logcdf(::TDist)` reaches `beta_inc`
 # through `StatsFuns.tdistlogcdf`, so `truncated(TDist(ν), l, u)` — which
 # normalises eagerly at construction — cannot be built at all when the degrees
 # of freedom or a bound carries a `Dual`. `tdistlogcdf` is typed `(ν::T, x::T)`,

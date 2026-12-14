@@ -1,5 +1,5 @@
 # The reparameterisation-trick / common-random-numbers complement to the
-# tape-strip pair (EpiAwareADTools#38, part of the AD/numerics epic #35).
+# tape-strip pair.
 # Differentiating a quantity built from a random draw only makes sense when
 # the draw is held fixed while the parameters vary against it; otherwise the
 # derivative is meaningless rather than merely noisy. `primal` already

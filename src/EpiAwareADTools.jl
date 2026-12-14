@@ -11,7 +11,8 @@ and [`primal_distribution`](@ref) reduce an AD-wrapped scalar or distribution to
 its underlying primal, keeping a non-differentiable hyperparameter (an
 integration window, a clamp location) off the AD path. The AD-safe evaluation
 hooks [`cdf_ad_safe`](@ref), [`logcdf_ad_safe`](@ref), [`ccdf_ad_safe`](@ref),
-[`logccdf_ad_safe`](@ref), [`pdf_ad_safe`](@ref), and [`quantile_ad_safe`](@ref)
+[`logccdf_ad_safe`](@ref), [`pdf_ad_safe`](@ref), [`logpdf_ad_safe`](@ref), and
+[`quantile_ad_safe`](@ref)
 are extension points a wrapper package overloads for its own component types;
 their `Gamma` methods route through an analytic gamma-CDF derivative that stands
 in for the differentiability `SpecialFunctions.gamma_inc` leaves unimplemented,
@@ -55,7 +56,7 @@ module EpiAwareADTools
 
 # Functions whose AD-safe companions wrap them, and the distribution
 # introspection the tape-strip and gamma methods need. All module-scope
-# using/import live in this file (kit #105); the extensions import the
+# using/import live in this file; the extensions import the
 # package's own internals from here.
 using Distributions: Distributions, Gamma, Beta,
     LogNormal, Weibull, TDist, Skellam, Erlang, InverseGamma, Chi, Chisq,
@@ -80,7 +81,7 @@ include("docstrings.jl")
 # packages build on.
 export primal, primal_distribution
 export cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe, pdf_ad_safe,
-    quantile_ad_safe
+    logpdf_ad_safe, quantile_ad_safe
 export nondifferentiable
 export truncated_ad_safe
 export logsumexp_stream
@@ -107,7 +108,7 @@ include("skellam_ad.jl")
 include("ad_safe.jl")
 # AD-safe truncation: no boundary CDF is evaluated at a support edge.
 include("truncated_ad.jl")
-# The user-facing differentiation opt-out: NonDifferentiable/nondifferentiable.
+# The user-facing differentiation opt-out: _NonDifferentiable/nondifferentiable.
 include("nondifferentiable.jl")
 # The streaming log-sum-exp accumulator over an unbounded discrete support.
 include("logsumexp_stream.jl")
