@@ -99,6 +99,28 @@ julia> round(quantile_ad_safe(Gamma(2.0, 1.5), 0.75); digits = 6)
 4.038952
 ```
 
+## [AD-safe truncation](@id truncated-hooks)
+
+`truncated(d, lower, upper)` evaluates the CDF of `d` at both bounds when it builds the truncation, and stores the results.
+At a bound on the edge of the support that evaluation can return `NaN` partials under an AD backend, and every later density, CDF or quantile of the truncated distribution inherits them.
+
+```jldoctest
+julia> using EpiAwareADTools, Distributions, ForwardDiff
+
+julia> f(θ) = logpdf(truncated_ad_safe(Exponential(θ[1]); lower = 0.0), 1.0);
+
+julia> round.(ForwardDiff.gradient(f, [2.0]); digits = 6)
+1-element Vector{Float64}:
+ -0.25
+```
+
+[`truncated_ad_safe`](@ref) drops a bound that is at or beyond the support edge, where the CDF is exactly `0` or `1`, and passes the rest to the stock `truncated`.
+Here the lower bound `0` is the edge of the `Exponential` support, so the result is the `Exponential` itself and the gradient is that of its log-density, `-1/θ + x/θ²`.
+The stock `truncated(Exponential(θ); lower = 0.0)` returns `NaN` for the same gradient under ForwardDiff.
+
+The result type follows the data: both bounds dropped gives the distribution itself, one dropped gives a one-sided `Truncated`, and bounds strictly inside the support give the stock two-sided `Truncated`.
+A bound exactly at the edge is treated as absent, so its derivative is `0`; differentiate in a bound strictly inside the support if you need its derivative.
+
 ## Extending the hooks
 
 A wrapper package adds a method for its own component type.

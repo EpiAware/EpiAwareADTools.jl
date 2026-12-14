@@ -59,7 +59,7 @@ module EpiAwareADTools
 # package's own internals from here.
 using Distributions: Distributions, Gamma, Beta,
     LogNormal, Weibull, TDist, Skellam, Erlang, InverseGamma, Chi, Chisq,
-    BetaPrime, FDist, Continuous, Truncated,
+    BetaPrime, FDist, Continuous, Truncated, UnivariateDistribution,
     UnivariateMixture, MixtureModel, Categorical, components, probs, params,
     partype, shape, scale, pdf, logpdf, cdf, logcdf, ccdf, logccdf, quantile,
     truncated, censored
@@ -82,6 +82,7 @@ export primal, primal_distribution
 export cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe, pdf_ad_safe,
     quantile_ad_safe
 export nondifferentiable
+export truncated_ad_safe
 export logsumexp_stream
 export fixed_draw, ad_eltype
 
@@ -104,6 +105,8 @@ include("t_ad.jl")
 include("skellam_ad.jl")
 # The AD-safe evaluation hooks wrapping cdf/logcdf/ccdf/logccdf/pdf.
 include("ad_safe.jl")
+# AD-safe truncation: no boundary CDF is evaluated at a support edge.
+include("truncated_ad.jl")
 # The user-facing differentiation opt-out: NonDifferentiable/nondifferentiable.
 include("nondifferentiable.jl")
 # The streaming log-sum-exp accumulator over an unbounded discrete support.
