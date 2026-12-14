@@ -198,7 +198,7 @@ julia> round(cdf_ad_safe(ds, 1); digits = 6), round(ccdf_ad_safe(ds, 1); digits 
 Forming `log(F)` from the probability returns `-Inf` once `F` falls below the smallest float, although `log F` is a finite number of order `a log z`.
 Every gradient is then `NaN`.
 Past that point the value comes from a convergent positive series, and the partials are analytic.
-Where the stock evaluator is accurate (the probability above `sqrt(floatmin)`) the two agree exactly, so the log-space path adds no cost in the bulk of the support.
+Where the stock evaluator is accurate (the probability above `sqrt(floatmin)`) the two agree exactly, and the value is always the primal that the non-AD path returns.
 The `Beta` log-survival past the mean is read from the reflected log-CDF `log I_{1-x}(β, α)`, with the partials swapped.
 
 Each backend reaches these functions through one primitive per quantity (`_gamma_logcdf`, `_beta_logcdf`, `_beta_logccdf`) with one-pass value-and-partials evaluation, so the log-survival costs about the same as the log-CDF on every backend.

@@ -100,3 +100,20 @@ end
         @test @inferred(EpiAwareADTools._beta_logccdf(T(2), T(60), T(0.999))) isa T
     end
 end
+
+@testitem "log-space series do not truncate at large shapes" begin
+    using EpiAwareADTools
+    using SpecialFunctions: gamma_inc
+
+    # The probability is near 1e-160: representable, below the series floor, and
+    # the series needs more terms than a fixed cap would allow.
+    k = 1.0e11
+    x = k - 9.0e6
+    @test EpiAwareADTools._gamma_logcdf(k, 1.0, x) ≈ log(gamma_inc(k, x)[1]) rtol = 1.0e-4
+
+    # The value the AD rules see is the value of the non-AD path.
+    α = 1.0e12
+    xb = 0.5 - 19.5 * 0.5 / sqrt(2α + 1)
+    @test first(EpiAwareADTools._beta_logcdf_value_and_partials(α, α, xb)) ==
+        EpiAwareADTools._beta_logcdf(α, α, xb)
+end

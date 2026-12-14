@@ -8,6 +8,14 @@
 # Below this a stock probability is too close to underflow to trust `log`.
 _underflow_floor(::Type{T}) where {T <: AbstractFloat} = sqrt(floatmin(T))
 
+# Number of terms a positive series with leading term ratio `ρ` needs to reach
+# machine precision. The ratio approaches one for large shapes, so a fixed cap
+# would truncate silently.
+function _series_budget(ρ::Real)
+    ρ < 1 || return 100_000
+    return clamp(ceil(Int, 50 / -log(ρ)), 100_000, 100_000_000)
+end
+
 @doc """
 The series `S(a, z) = Σ_{n ≥ 0} z^n / ((a + 1)_n)` in
 `P(a, z) = z^a e^{-z} / Γ(a + 1) · S(a, z)`, and its derivative `∂S/∂a`.
@@ -20,7 +28,7 @@ function _gamma_p_series(a::T, z::T) where {T <: Real}
     S = one(T)
     h = zero(T)
     Sa = zero(T)
-    for n in 1:100_000
+    for n in 1:_series_budget(primal(z) / (primal(a) + 1))
         d = a + n
         t *= z / d
         h += inv(d)
@@ -28,6 +36,7 @@ function _gamma_p_series(a::T, z::T) where {T <: Real}
         Sa -= t * h
         t <= ε * S && break
     end
+    t <= ε * S || @warn "`_gamma_p_series` did not converge" maxlog = 1
     return S, Sa
 end
 
@@ -45,7 +54,7 @@ function _beta_p_series(α::T, β::T, x::T) where {T <: Real}
     hβ = zero(T)
     Sα = zero(T)
     Sβ = zero(T)
-    for n in 1:100_000
+    for n in 1:_series_budget(primal(x))
         s = α + β + (n - 1)
         d = α + n
         t *= x * s / d
@@ -56,6 +65,7 @@ function _beta_p_series(α::T, β::T, x::T) where {T <: Real}
         Sβ += t * hβ
         t <= ε * S && break
     end
+    t <= ε * S || @warn "`_beta_p_series` did not converge" maxlog = 1
     return S, Sα, Sβ
 end
 
@@ -86,7 +96,7 @@ supplies the primal and the partials that every backend's rule consumes.
 function _gamma_logcdf(k::Real, θ::Real, x::Real)
     T = float(promote_type(typeof(k), typeof(θ), typeof(x)))
     x <= 0 && return T(-Inf)
-    kp, zp = promote(float(k), float(x / θ))
+    kp, zp, _ = promote(float(k), float(x / θ), zero(T))
     p = _gamma_cdf(k, θ, x)
     p > _underflow_floor(typeof(primal(p))) && return log(p)
     return first(_gamma_logP_series(kp, zp))
@@ -108,7 +118,7 @@ function _gamma_logcdf_value_and_partials(k::Real, θ::Real, x::Real)
     z0 = zero(T)
     x <= 0 && return (T(-Inf), z0, z0, z0)
     z = x / θ
-    kp, zp = promote(float(k), float(z))
+    kp, zp, _ = promote(float(k), float(z), zero(T))
     p = _gamma_cdf(k, θ, x)
     if p > _underflow_floor(typeof(primal(p)))
         Ω = log(p)
@@ -133,7 +143,7 @@ function _beta_logcdf(α::Real, β::Real, x::Real)
     T = float(promote_type(typeof(α), typeof(β), typeof(x)))
     x <= 0 && return T(-Inf)
     x >= 1 && return zero(T)
-    ap, bp, xp = promote(float(α), float(β), float(x))
+    ap, bp, xp, _ = promote(float(α), float(β), float(x), zero(T))
     p = _beta_cdf(α, β, x)
     p > _underflow_floor(typeof(primal(p))) && return log(p)
     return first(_beta_logI_series(ap, bp, xp))
@@ -154,11 +164,11 @@ function _beta_logcdf_value_and_partials(α::Real, β::Real, x::Real)
     z0 = zero(T)
     x <= 0 && return (T(-Inf), z0, z0, z0)
     x >= 1 && return (z0, z0, z0, z0)
-    ap, bp, xp = promote(float(α), float(β), float(x))
+    ap, bp, xp, _ = promote(float(α), float(β), float(x), zero(T))
     p = _beta_cdf(α, β, x)
     if p > _underflow_floor(typeof(primal(p)))
-        I, dα, dβ, dx = _beta_cdf_value_and_partials(α, β, x)
-        return (log(I), dα / I, dβ / I, dx / I)
+        _, dα, dβ, dx = _beta_cdf_value_and_partials(α, β, x)
+        return (log(p), dα / p, dβ / p, dx / p)
     end
     Ω, S, Sα, Sβ = _beta_logI_series(ap, bp, xp)
     ψ = digamma(ap + bp)
