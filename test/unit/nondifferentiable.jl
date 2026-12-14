@@ -1,4 +1,4 @@
-# Value-level unit tests for `nondifferentiable` (EpiAwareADTools#37): the
+# Value-level unit tests for `nondifferentiable`: the
 # user-facing differentiation opt-out. Non-AD value-level behaviour here
 # (the wrapper returns the plain, primal-stripped result of calling `f`, and
 # raises a clear error for a non-`primal`-strippable return type); backend
@@ -48,11 +48,11 @@ end
     @test grid.lo == 0.0 && grid.hi == 1.0
 end
 
-@testitem "nondifferentiable: an array-bearing struct argument (issue #37)" begin
+@testitem "nondifferentiable: an array-bearing struct argument" begin
     using EpiAwareADTools: nondifferentiable
     import EpiAwareADTools: primal
 
-    # Issue #37's own motivating example, verbatim: the struct field is a
+    # The motivating example, verbatim: the struct field is a
     # `Vector`, so both the argument and its own `primal` method need
     # `primal(::AbstractArray)`.
     struct QuadratureGrid

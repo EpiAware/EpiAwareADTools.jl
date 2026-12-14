@@ -23,7 +23,7 @@ Two zero-derivative registrations:
 
 ```julia
 Mooncake.@zero_derivative Mooncake.DefaultCtx Tuple{typeof(primal), Real}
-Mooncake.@zero_derivative Mooncake.DefaultCtx Tuple{NonDifferentiable, Vararg}
+Mooncake.@zero_derivative Mooncake.DefaultCtx Tuple{_NonDifferentiable, Vararg}
 ```
 
 The first keeps the [tape-strip](@ref tape-strip) off the AD path.
@@ -51,5 +51,5 @@ Mooncake registers its own primitives for both from 0.5.58, which is what the `[
 
 ## Upstream target
 
-The three lifts are deleted when `SpecialFunctions.jl` carries complete `ChainRule`s for `gamma_inc` ([issue #531](https://github.com/JuliaMath/SpecialFunctions.jl/issues/531)) and `beta_inc`, since the primitives they cover go with them.
+The three lifts are deleted when `SpecialFunctions.jl` carries complete `ChainRule`s for `gamma_inc` and `beta_inc`, since the primitives they cover go with them.
 The two zero-derivative rules go once a shared cross-backend stop-gradient primitive exists.

@@ -44,7 +44,7 @@ contribution is silently dropped too, consistently across every backend. This
 is the correct, deliberate consequence of "everything in this call is a
 constant" — never close over a value you still want differentiated.
 
-This machinery is thin. `NonDifferentiable` and its per-backend rules are
+This machinery is thin. `_NonDifferentiable` and its per-backend rules are
 documented in full on the [Internal API](@ref "Internal Documentation") page;
 `nondifferentiable` itself is the public entry point.
 

@@ -5,7 +5,6 @@
 Taking a gradient of a quantity computed from random draws only makes sense if the draws are held fixed and only the parameters vary; otherwise the derivative is meaningless rather than merely noisy — the reparameterisation-trick, or common-random-numbers, discipline.
 The package already owns the mirror-image half of it: [`primal`](@ref) and [`primal_distribution`](@ref) strip genuinely non-differentiable values off the tape while real parameters flow through.
 The complementary half — deliberately pinning a set of draws as fixed realisations while promoting every parameter-dependent accumulator to the differentiated element type — was previously folk knowledge, re-implemented ad hoc wherever the pattern appears.
-See [EpiAware/CensoredDistributions.jl#824](https://github.com/EpiAware/CensoredDistributions.jl/pull/824) for the motivating context this pair grew out of.
 
 Both moves are easy to get subtly wrong by hand.
 A draw that silently moves with the parameters, rather than staying fixed, makes the gradient simply wrong.

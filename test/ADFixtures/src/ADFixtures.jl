@@ -29,7 +29,7 @@ using EpiAwareADTools: _gamma_cdf, _beta_cdf, _t_cdf
 using Distributions: Distributions, Gamma, Beta, LogNormal, Weibull,
     Exponential, Normal, TDist, Skellam, Binomial, Erlang, InverseGamma, Chi,
     Chisq, BetaPrime, FDist, AffineDistribution, MixtureModel, truncated,
-    logcdf, logpdf, quantile
+    logcdf, logpdf, cdf, quantile
 # Loads `EpiAwareADToolsSurvivalDistributionsExt`, whose GeneralizedGamma hook
 # methods the survival scenarios below differentiate.
 import SurvivalDistributions as SD
@@ -41,6 +41,23 @@ import ForwardDiff, ReverseDiff, Mooncake, Enzyme
 
 export scenarios, backends, broken_scenario_names,
     backend_broken_scenarios, backend_skip_scenarios
+
+# Five-point central finite-difference gradient. It uses no AD backend, so a
+# scenario pinned to it checks every backend against an independent reference
+# rather than against ForwardDiff. `contexts` is the `Constant`-wrapped data the
+# scenario passes to `f`.
+function _fd_gradient(f, θ, contexts)
+    data = map(c -> c.data, contexts)
+    return map(eachindex(θ)) do i
+        h = 1.0e-3 * max(abs(θ[i]), 1.0)
+        at(δ) = begin
+            θδ = collect(float.(θ))
+            θδ[i] += δ
+            f(θδ, data...)
+        end
+        (-at(2h) + 8at(h) - 8at(-h) + at(-2h)) / (12h)
+    end
+end
 
 # `contexts` is a tuple of `Constant`-wrapped data passed positionally to DI's
 # `gradient` and to the differentiated function.
@@ -134,6 +151,12 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                     res1 = res1, prep_args = prep_args, name = name
                 )
         )
+    end
+
+    # Like `_push!`, but pins the reference to the finite-difference gradient.
+    function _push_fd!(name, f, θ₀, contexts)
+        ref = with_reference ? _fd_gradient(f, θ₀, contexts) : nothing
+        return _push!(name, f, θ₀, contexts; reference = ref)
     end
 
     # Each hook, differentiated through a Gamma's shape/scale. The `Gamma`
@@ -259,7 +282,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         [1.7, 2.3, 0.85], (Constant(obs_beta),)
     )
 
-    # Student-t (EpiAwareADTools#80). `_t_cdf` composes over `_beta_cdf`
+    # Student-t. `_t_cdf` composes over `_beta_cdf`
     # rather than carrying rules of its own, so these sweep the whole matrix
     # to confirm the inherited coverage is real. `obs_t` straddles the sign
     # branch and includes the `x == 0` guard, where the beta argument sits at
@@ -331,7 +354,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     # LogNormal/Weibull support is (0, ∞); `obs_below_support` leads with a
     # point below it so every scenario exercises the `u <= 0` boundary guard
     # added to each hook, not just the interior stock evaluation
-    # (ConvolvedDistributions.jl#194: a finite primal at the boundary came
+    # (a finite primal at the boundary came
     # back with a NaN gradient under every backend, because the stock
     # evaluator still routes the fixed boundary value through an expression
     # that carries the Dual shape/scale parameters).
@@ -389,7 +412,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         [2.0, 1.5], (Constant(obs_below_support),)
     )
 
-    # `nondifferentiable` (EpiAwareADTools#37): `θ[1]` flows only through the
+    # `nondifferentiable`: `θ[1]` flows only through the
     # wrapped term, `θ[2]` only through the plain one, so the reference
     # gradient's first component is EXACTLY zero regardless of backend —
     # this scenario's whole point is confirming every backend agrees on
@@ -423,7 +446,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         (θ, _obs) -> nondifferentiable(() -> θ[1]^2)() + θ[2]^2,
         [2.0, 1.5], (Constant(obs),); reference = [0.0, 3.0]
     )
-    # `primal_distribution` on a `Truncated` (EpiAwareADTools#57, #58): the
+    # `primal_distribution` on a `Truncated`: the
     # window quantile of a pre-truncated component must be a constant. `θ[1]`
     # reaches the result ONLY through the strip and `θ[2]` only through the
     # plain term, so the first gradient component is EXACTLY zero. The
@@ -450,7 +473,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ) + θ[2]^2,
         [1.5, 2.0], (Constant(obs),); reference = [0.0, 4.0]
     )
-    # `logsumexp_stream` (EpiAwareADTools#39): a parameterised geometric
+    # `logsumexp_stream`: a parameterised geometric
     # series Σ_{k≥0} exp(-k·θ), differentiated in θ. Plain generic control
     # flow with no non-differentiable primitive, so this needs no bespoke
     # per-backend rule — the scenario exists to confirm every backend
@@ -462,7 +485,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ).value,
         [1.0], (Constant(obs),)
     )
-    # `fixed_draw` (EpiAwareADTools#38): `θ[1]` reaches the result only
+    # `fixed_draw`: `θ[1]` reaches the result only
     # through the pinned draw, so its derivative is EXACTLY zero regardless
     # of backend — the reparameterisation-trick complement of the
     # `nondifferentiable` scenarios above, pinned the same way. `θ[2]`
@@ -472,7 +495,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         (θ, _obs) -> fixed_draw(θ[1]) + θ[2]^2,
         [2.0, 1.5], (Constant(obs),)
     )
-    # `ad_eltype` (EpiAwareADTools#38): a `Vector{Float64}` buffer errors
+    # `ad_eltype`: a `Vector{Float64}` buffer errors
     # the moment a `Dual`/`TrackedReal` term is written into it (see
     # `test/unit/reparameterise.jl`'s direct demonstration), so this
     # scenario seeds the buffer at `ad_eltype(θ)` instead and checks the
@@ -676,69 +699,69 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     # `quantile_ad_safe` across incomplete-Gamma/Beta families, TDist,
     # AffineDistribution, MixtureModel, and deep left/right tails, differentiated
     # in both distribution parameters and probability `p`.
-    _push!(
+    _push_fd!(
         "quantile_ad_safe Gamma",
         (θ, _o) -> quantile_ad_safe(Gamma(θ[1], θ[2]), θ[3]),
         [2.5, 1.5, 0.4], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe Gamma left tail",
         (θ, _o) -> quantile_ad_safe(Gamma(θ[1], θ[2]), 1.0e-12),
         [2.5, 1.5], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe Gamma right tail",
         (θ, _o) -> quantile_ad_safe(Gamma(θ[1], θ[2]), 1.0 - 1.0e-12),
         [2.5, 1.5], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe Beta",
         (θ, _o) -> quantile_ad_safe(Beta(θ[1], θ[2]), θ[3]),
         [2.0, 3.0, 0.4], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe Erlang",
         (θ, _o) -> quantile_ad_safe(Erlang(3, θ[1]), θ[2]),
         [1.5, 0.4], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe InverseGamma",
         (θ, _o) -> quantile_ad_safe(InverseGamma(θ[1], θ[2]), θ[3]),
         [3.5, 2.0, 0.4], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe Chi",
         (θ, _o) -> quantile_ad_safe(Chi(θ[1]), θ[2]),
         [4.0, 0.4], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe Chisq",
         (θ, _o) -> quantile_ad_safe(Chisq(θ[1]), θ[2]),
         [4.0, 0.4], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe BetaPrime",
         (θ, _o) -> quantile_ad_safe(BetaPrime(θ[1], θ[2]), θ[3]),
         [2.0, 3.0, 0.4], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe FDist",
         (θ, _o) -> quantile_ad_safe(FDist(θ[1], θ[2]), θ[3]),
         [4.0, 6.0, 0.4], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe TDist",
         (θ, _o) -> quantile_ad_safe(TDist(θ[1]), θ[2]),
         [5.0, 0.2], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe AffineDistribution",
         (θ, _o) -> quantile_ad_safe(
             AffineDistribution(θ[1], θ[2], Gamma(θ[3], θ[4])), θ[5]
         ),
         [0.5, 1.5, 2.5, 1.2, 0.4], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe MixtureModel",
         (θ, _o) -> quantile_ad_safe(
             MixtureModel(
@@ -747,6 +770,64 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             θ[5],
         ),
         [2.0, 1.2, 2.5, 0.4, 0.55], (Constant(obs),)
+    )
+
+
+    # `truncated_ad_safe` at the support edge: the stock `truncated` stores the
+    # boundary CDF there with `NaN` partials, so these scenarios pin the value
+    # of the gradient against the analytic gradient of the untruncated density
+    # (a bound at the edge truncates nothing), not against another backend.
+    obs_trunc = obs
+    exp_ref = [
+        sum(-1 / 2.0 + x / 2.0^2 for x in obs_trunc),
+    ]
+    ln_μ, ln_σ = 0.3, 0.8
+    ln_ref = [
+        sum((log(x) - ln_μ) / ln_σ^2 for x in obs_trunc),
+        sum((log(x) - ln_μ)^2 / ln_σ^3 - 1 / ln_σ for x in obs_trunc),
+    ]
+    _push!(
+        "truncated_ad_safe Exponential at lower = 0",
+        (θ, o) -> sum(x -> logpdf(truncated_ad_safe(Exponential(θ[1]); lower = 0.0), x), o),
+        [2.0], (Constant(obs_trunc),); reference = exp_ref
+    )
+    _push!(
+        "truncated_ad_safe LogNormal at upper = Inf",
+        (θ, o) -> sum(
+            x -> logpdf(truncated_ad_safe(LogNormal(θ[1], θ[2]); upper = Inf), x), o
+        ),
+        [ln_μ, ln_σ], (Constant(obs_trunc),); reference = ln_ref
+    )
+    _push!(
+        "truncated_ad_safe LogNormal at both edges",
+        (θ, o) -> sum(
+            x -> logpdf(
+                truncated_ad_safe(LogNormal(θ[1], θ[2]); lower = 0.0, upper = Inf), x
+            ), o
+        ),
+        [ln_μ, ln_σ], (Constant(obs_trunc),); reference = ln_ref
+    )
+    _push!(
+        "truncated_ad_safe Weibull at upper = Inf",
+        (θ, o) -> sum(
+            x -> logpdf(truncated_ad_safe(Weibull(θ[1], θ[2]); upper = Inf), x), o
+        ),
+        [1.5, 2.0], (Constant(obs_trunc),)
+    )
+    _push!(
+        "truncated_ad_safe Normal at lower = -Inf, interior upper",
+        (θ, o) -> sum(
+            x -> logpdf(truncated_ad_safe(Normal(θ[1], θ[2]); lower = -Inf, upper = 6.0), x),
+            o
+        ),
+        [1.0, 1.5], (Constant(obs_trunc),)
+    )
+    _push!(
+        "truncated_ad_safe Exponential interior bounds cdf",
+        (θ, o) -> sum(
+            x -> cdf(truncated_ad_safe(Exponential(θ[1]); lower = 0.5, upper = 4.0), x), o
+        ),
+        [2.0], (Constant(obs_trunc),)
     )
 
     return out

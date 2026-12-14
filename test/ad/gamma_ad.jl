@@ -144,7 +144,7 @@ end
 end
 
 # AD coverage for `_gamma_logccdf`, the log-space survival companion to
-# `_gamma_cdf` (EpiAwareADTools#47). Mirrors the `_gamma_cdf` items above at
+# `_gamma_cdf`. Mirrors the `_gamma_cdf` items above at
 # implementation tolerance, plus a tail-specific regression pinning the
 # partials' underflow floor that `_gamma_cdf` has no analogue of.
 
@@ -230,7 +230,7 @@ end
 @testitem "_gamma_logccdf_value_and_partials deep-tail gradients" tags = [
     :ad, :forwarddiff,
 ] begin
-    # EpiAwareADTools#47 (PR #61 review): the partials of a *log* survival
+    # The partials of a *log* survival
     # converge to finite, non-zero limits in the deep tail — `-dx` is the
     # hazard rate, which tends to `1/θ` — so they must stay accurate past
     # the point where `Q` itself underflows, not floor to `0`. For
@@ -291,7 +291,7 @@ end
     @test pb_neg(1.0) == (NoTangent(), 0.0, 0.0, 0.0)
 end
 
-# Accuracy of `_grad_p_a_series` at large shape (EpiAwareADTools#67). The
+# Accuracy of `_grad_p_a_series` at large shape. The
 # items above bound the series against finite differences of `gamma_inc`,
 # which is itself only good to ~1e-10, and stop at shape 50. These pin the
 # whole shape range against a BigFloat evaluation instead, so the accuracy
@@ -401,7 +401,7 @@ end
     # switchover `_dlogQ_da_tail_series` takes over and the error vanishes.
     # The tail-series column is measured here too, because at these shapes
     # it is the more accurate of the two well before the switchover fires —
-    # the evidence for widening that boundary (EpiAwareADTools#67).
+    # the evidence for widening that boundary.
     using SpecialFunctions: gamma_inc
     using EpiAwareADTools: _gamma_logccdf_value_and_partials,
         _dlogQ_da_tail_series

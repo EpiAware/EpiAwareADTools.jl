@@ -14,7 +14,7 @@ const LIGHT_TUTORIALS = String[]
 # AD-backends tutorial was retired: its content now lives on the
 # AD-comparison benchmark page (`HEAVY_BENCHMARKS` below), which carries the
 # `ad-backends` anchor so existing `@ref` links keep resolving.
-const HEAVY_TUTORIALS = String[]
+const HEAVY_TUTORIALS = ["gamma-gradients.jl"]
 
 # Where tutorial `.jl` sources and rendered `.md` pages live, relative to
 # `docs/src`.
@@ -23,7 +23,9 @@ const TUTORIALS_SUBDIR = "tutorials"
 # Fast-build stubs (`--skip-notebooks`): `"file.md" => "# Heading"` pairs.
 # Preserve the tutorial's `@id` in the heading so cross-references still
 # resolve in a fast build.
-const TUTORIAL_STUBS = Pair{String, String}[]
+const TUTORIAL_STUBS = Pair{String, String}[
+    "gamma-gradients.md" => "# [Differentiating a Gamma CDF and quantile](@id gamma-gradients)",
+]
 
 # Heavy tutorials that always render from their `TUTORIAL_STUBS` heading and
 # never execute, independent of `--skip-notebooks` — the escape hatch for a
@@ -100,6 +102,7 @@ const TUTORIALS = Pair{String, Any}[
     "Getting started" => [
         "Installation" => "getting-started/installation.md",
     ],
+    "Differentiating a Gamma CDF and quantile" => "gamma-gradients.md",
 ]
 
 # How-to guides, listed under "How-to guides" in the generated nav.
@@ -123,6 +126,7 @@ const PACKAGE_SECTIONS = Pair{String, Any}[
             "tools/logsumexp-stream.md",
         "Reparameterisation trick: fixed_draw/ad_eltype" =>
             "tools/reparameterisation.md",
+        "Methods added to Distributions" => "tools/distributions-methods.md",
     ],
 ]
 

@@ -52,6 +52,7 @@ See [Tape-strip: `primal`](@ref tape-strip) for the backend details.
 
 ## Learning more
 
+- The [Differentiating a Gamma CDF and quantile](@ref gamma-gradients) tutorial runs a Gamma CDF and quantile gradient on every supported backend.
 - The [Charter and status](@ref charter) page lists every entry, its upstream
   target, and its deletion condition.
 - The [Public API](@ref public-api) has the full interface.

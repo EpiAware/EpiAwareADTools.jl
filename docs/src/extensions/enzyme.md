@@ -9,7 +9,7 @@ Three inactivity marks:
 
 ```julia
 EnzymeRules.inactive(::typeof(primal), args...) = nothing
-EnzymeRules.inactive(::NonDifferentiable, args...) = nothing
+EnzymeRules.inactive(::_NonDifferentiable, args...) = nothing
 EnzymeRules.inactive(::typeof(deepcopy), ::AbstractArray{Union{Missing, T}}) where {T <: Real} = nothing
 ```
 
@@ -53,6 +53,6 @@ As on the other backends, an inactive call also zeroes the contribution of a val
 
 ## Upstream target
 
-The three CDF rules are deleted once `SpecialFunctions.jl` carries complete `ChainRule`s for `gamma_inc` ([issue #531](https://github.com/JuliaMath/SpecialFunctions.jl/issues/531)) and `beta_inc` and Enzyme picks up correct derivatives for them.
+The three CDF rules are deleted once `SpecialFunctions.jl` carries complete `ChainRule`s for `gamma_inc` and `beta_inc` and Enzyme picks up correct derivatives for them.
 The `gamma` rule is deleted once Enzyme stops lowering `gamma` through `loggamma`.
 The two `inactive` marks go once a shared cross-backend stop-gradient primitive exists.

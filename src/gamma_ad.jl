@@ -14,8 +14,7 @@ relative `rtol` therefore takes about
 terms, which grows like `√a` along `z ≈ a`. Half again the decay
 estimate is carried as margin. The fixed 10,000 this replaces was
 exhausted above shape `~4e5` and truncated the sum silently, costing 5%
-relative accuracy at shape `1e6` and all of it by `1e7`
-(EpiAwareADTools#67).
+relative accuracy at shape `1e6` and all of it by `1e7`.
 
 The floor keeps every shape below `~4e5` on exactly the iteration
 sequence it had before, so nothing in the reachable range moves. The
@@ -57,9 +56,9 @@ reverse-mode rule in `EpiAwareADToolsChainRulesCoreExt` and by the
 forward-mode `Dual` methods in `EpiAwareADToolsForwardDiffExt`.
 
 This is the analytic α-partial the upstream `gamma_inc` `ChainRule`
-should eventually supply: SpecialFunctions.jl issue #531 (implement the
-shape-parameter partial for `gamma_inc` as a convergent series) tracks
-it. The helper is deleted once that rule lands.
+should eventually supply: `SpecialFunctions.jl` has an open request to
+implement the shape-parameter partial for `gamma_inc` as a convergent series.
+The helper is deleted once that rule lands.
 
 # Accuracy
 
@@ -80,7 +79,7 @@ Absolute accuracy holds throughout — `∂P/∂a` itself is `O(1e-8)` in the
 worst column — so a `_gamma_cdf` gradient is unaffected. The relative
 error matters only to [`_gamma_logccdf_value_and_partials`](@ref), which
 divides by `Q`, and only in the band above its `√eps` switchover — a
-shape whose coefficient of variation is under 3% (EpiAwareADTools#67).
+shape whose coefficient of variation is under 3%.
 What is left is a property of this series rather than of the
 implementation, and a tighter loop cannot reach it. The cheap route to
 it is not a uniform (Temme) expansion but
@@ -144,7 +143,7 @@ The α-partial that `gamma_inc`'s `ChainRule` leaves as
 the series form Moore (1982) introduced as Algorithm AS 187 and that
 Stan (`grad_reg_inc_gamma`) and JAX (`igamma_grad_a`) both use. This
 whole machinery stands in for a differentiable `gamma_inc` upstream
-(SpecialFunctions.jl issue #531) and is deleted once that exists.
+and is deleted once that exists.
 """
 function _gamma_cdf(k::Real, θ::Real, x::Real)
     x <= 0 && return zero(k) * zero(θ) * zero(x)
@@ -222,8 +221,7 @@ Unlike the naive `log1p(-_gamma_cdf(k, θ, x))`, this never forms the CDF as a
 literal float and subtracts it from `1`: [`_gamma_logQ`](@ref) reads the
 survival from `SpecialFunctions.gamma_inc`'s own second output, computed
 independently of the CDF, so precision survives far into the right tail
-where the CDF itself has already rounded to exactly `1`
-(EpiAwareADTools#47). AD coverage follows the same per-backend pattern as
+where the CDF itself has already rounded to exactly `1`. AD coverage follows the same per-backend pattern as
 `_gamma_cdf`: [`_gamma_logccdf_value_and_partials`](@ref) supplies the
 shared primal and partials the ChainRules rule, the ForwardDiff `Dual`
 methods, and the Enzyme rule all consume.
@@ -274,8 +272,7 @@ keeps a BigFloat caller on the exact quotient to the depth its precision
 genuinely supports. At reduced precision (Float32) the two paths cross at
 a higher error floor, so `dk` carries `~1e-5` relative error in the
 transition band — a documented limit rather than a tunable. Every backend
-receives finite, accurate gradients across the whole tail
-(EpiAwareADTools#47).
+receives finite, accurate gradients across the whole tail.
 
 The `x <= 0` branch returns the same constant `(0, 0, 0, 0)`
 [`_gamma_cdf_value_and_partials`](@ref) uses for its primal-only path, since

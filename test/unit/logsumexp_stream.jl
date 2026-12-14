@@ -1,4 +1,4 @@
-# Value-level unit tests for `logsumexp_stream` (EpiAwareADTools#39): the
+# Value-level unit tests for `logsumexp_stream`: the
 # streaming log-sum-exp accumulator over an unbounded discrete support.
 # Numerical agreement with `LogExpFunctions.logsumexp`, the run-based
 # stopping rule, the degenerate-mass edge case, and the strict/non-strict

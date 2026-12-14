@@ -7,7 +7,7 @@ using EpiAwareADTools: primal, _gamma_cdf, _gamma_cdf_value_and_partials,
     _beta_logccdf, _beta_logccdf_value_and_partials,
     _beta_cdf, _beta_cdf_value_and_partials,
     _skellam_cdf, _skellam_cdf_value_and_partials,
-    NonDifferentiable
+    _NonDifferentiable
 using Enzyme: Enzyme
 using Enzyme.EnzymeRules: EnzymeRules
 using LinearAlgebra: dot
@@ -22,7 +22,7 @@ using SpecialFunctions: gamma, digamma
 # Mooncake `@zero_derivative` rule.
 EnzymeRules.inactive(::typeof(primal), args...) = nothing
 
-# `NonDifferentiable` (EpiAwareADTools#37): the same `inactive` marking,
+# `_NonDifferentiable`: the same `inactive` marking,
 # generalised from the one specific function `primal` to ANY instance of the
 # wrapper type, regardless of the wrapped function `F` — one registration
 # covers every user function wrapped with `nondifferentiable`, including a
@@ -31,7 +31,7 @@ EnzymeRules.inactive(::typeof(primal), args...) = nothing
 # directly: this also silently zeroes a captured value's contribution if the
 # wrapped closure closes over a live differentiated value rather than
 # receiving it as an argument — see `nondifferentiable`'s docstring).
-EnzymeRules.inactive(::NonDifferentiable, args...) = nothing
+EnzymeRules.inactive(::_NonDifferentiable, args...) = nothing
 
 # `EnzymeRules.@easy_rule` expands into both the reverse-mode
 # (`augmented_primal` / `reverse`) and forward-mode (`forward`) rules for
@@ -52,7 +52,7 @@ EnzymeRules.@easy_rule(
 )
 
 # `EnzymeRules.@easy_rule` for `_gamma_logccdf`, the `_gamma_cdf` rule's
-# log-space survival counterpart (EpiAwareADTools#47). The analytical
+# log-space survival counterpart. The analytical
 # (dk, dθ, dx) come from `_gamma_logccdf_value_and_partials` in
 # `src/gamma_ad.jl`, the same source-of-truth helper the ChainRules rrule and
 # the ForwardDiff Dual path use.

@@ -2,7 +2,7 @@ module EpiAwareADToolsMooncakeExt
 
 using Distributions: Skellam, cdf, pdf
 using EpiAwareADTools: primal, _gamma_cdf, _gamma_logccdf, _beta_cdf,
-    _skellam_cdf, NonDifferentiable, _gamma_logcdf, _beta_logcdf, _beta_logccdf
+    _skellam_cdf, _NonDifferentiable, _gamma_logcdf, _beta_logcdf, _beta_logccdf
 using Mooncake: Mooncake
 
 # Lifts the `ChainRulesCore.rrule` and `ChainRulesCore.frule` defined in
@@ -19,7 +19,7 @@ Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
 }
 
 # Same lift for `_gamma_logccdf(k, θ, x) = log(Q(k, x/θ))`, the log-space
-# survival companion to `_gamma_cdf` (EpiAwareADTools#47).
+# survival companion to `_gamma_cdf`.
 Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
     typeof(_gamma_logccdf), Real, Real, Real,
 }
@@ -101,7 +101,7 @@ end
 # Mooncake modes.
 Mooncake.@zero_derivative Mooncake.DefaultCtx Tuple{typeof(primal), Real}
 
-# `NonDifferentiable` (EpiAwareADTools#37): the same `@zero_derivative`
+# `_NonDifferentiable`: the same `@zero_derivative`
 # treatment, generalised from the one specific function `primal` to ANY
 # instance of the wrapper type via the bare (unparametrised) `Vararg`
 # pattern below — one registration covers every user function wrapped with
@@ -110,6 +110,6 @@ Mooncake.@zero_derivative Mooncake.DefaultCtx Tuple{typeof(primal), Real}
 # and reverse) and against a closure that captures a live differentiated
 # value: the captured contribution is silently zeroed too, the same as
 # every other supported backend (see `nondifferentiable`'s docstring).
-Mooncake.@zero_derivative Mooncake.DefaultCtx Tuple{NonDifferentiable, Vararg}
+Mooncake.@zero_derivative Mooncake.DefaultCtx Tuple{_NonDifferentiable, Vararg}
 
 end
