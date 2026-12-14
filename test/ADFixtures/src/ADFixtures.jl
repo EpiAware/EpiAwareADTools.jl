@@ -42,6 +42,23 @@ import ForwardDiff, ReverseDiff, Mooncake, Enzyme
 export scenarios, backends, broken_scenario_names,
     backend_broken_scenarios, backend_skip_scenarios
 
+# Five-point central finite-difference gradient. It uses no AD backend, so a
+# scenario pinned to it checks every backend against an independent reference
+# rather than against ForwardDiff. `contexts` is the `Constant`-wrapped data the
+# scenario passes to `f`.
+function _fd_gradient(f, θ, contexts)
+    data = map(c -> c.data, contexts)
+    return map(eachindex(θ)) do i
+        h = 1.0e-3 * max(abs(θ[i]), 1.0)
+        at(δ) = begin
+            θδ = collect(float.(θ))
+            θδ[i] += δ
+            f(θδ, data...)
+        end
+        (-at(2h) + 8at(h) - 8at(-h) + at(-2h)) / (12h)
+    end
+end
+
 # `contexts` is a tuple of `Constant`-wrapped data passed positionally to DI's
 # `gradient` and to the differentiated function.
 function _reference(f, θ, contexts)
@@ -134,6 +151,12 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                     res1 = res1, prep_args = prep_args, name = name
                 )
         )
+    end
+
+    # Like `_push!`, but pins the reference to the finite-difference gradient.
+    function _push_fd!(name, f, θ₀, contexts)
+        ref = with_reference ? _fd_gradient(f, θ₀, contexts) : nothing
+        return _push!(name, f, θ₀, contexts; reference = ref)
     end
 
     # Each hook, differentiated through a Gamma's shape/scale. The `Gamma`
@@ -647,69 +670,69 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     # `quantile_ad_safe` across incomplete-Gamma/Beta families, TDist,
     # AffineDistribution, MixtureModel, and deep left/right tails, differentiated
     # in both distribution parameters and probability `p`.
-    _push!(
+    _push_fd!(
         "quantile_ad_safe Gamma",
         (θ, _o) -> quantile_ad_safe(Gamma(θ[1], θ[2]), θ[3]),
         [2.5, 1.5, 0.4], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe Gamma left tail",
         (θ, _o) -> quantile_ad_safe(Gamma(θ[1], θ[2]), 1.0e-12),
         [2.5, 1.5], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe Gamma right tail",
         (θ, _o) -> quantile_ad_safe(Gamma(θ[1], θ[2]), 1.0 - 1.0e-12),
         [2.5, 1.5], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe Beta",
         (θ, _o) -> quantile_ad_safe(Beta(θ[1], θ[2]), θ[3]),
         [2.0, 3.0, 0.4], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe Erlang",
         (θ, _o) -> quantile_ad_safe(Erlang(3, θ[1]), θ[2]),
         [1.5, 0.4], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe InverseGamma",
         (θ, _o) -> quantile_ad_safe(InverseGamma(θ[1], θ[2]), θ[3]),
         [3.5, 2.0, 0.4], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe Chi",
         (θ, _o) -> quantile_ad_safe(Chi(θ[1]), θ[2]),
         [4.0, 0.4], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe Chisq",
         (θ, _o) -> quantile_ad_safe(Chisq(θ[1]), θ[2]),
         [4.0, 0.4], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe BetaPrime",
         (θ, _o) -> quantile_ad_safe(BetaPrime(θ[1], θ[2]), θ[3]),
         [2.0, 3.0, 0.4], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe FDist",
         (θ, _o) -> quantile_ad_safe(FDist(θ[1], θ[2]), θ[3]),
         [4.0, 6.0, 0.4], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe TDist",
         (θ, _o) -> quantile_ad_safe(TDist(θ[1]), θ[2]),
         [5.0, 0.2], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe AffineDistribution",
         (θ, _o) -> quantile_ad_safe(
             AffineDistribution(θ[1], θ[2], Gamma(θ[3], θ[4])), θ[5]
         ),
         [0.5, 1.5, 2.5, 1.2, 0.4], (Constant(obs),)
     )
-    _push!(
+    _push_fd!(
         "quantile_ad_safe MixtureModel",
         (θ, _o) -> quantile_ad_safe(
             MixtureModel(
