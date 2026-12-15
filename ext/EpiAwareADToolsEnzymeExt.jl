@@ -8,6 +8,7 @@ using EpiAwareADTools: primal, _gamma_cdf, _gamma_cdf_value_and_partials,
     _beta_cdf, _beta_cdf_value_and_partials,
     _skellam_cdf, _skellam_cdf_value_and_partials,
     _NonDifferentiable, matrix_exp, matrix_expm1, matrix_exp_frechet
+using EpiAwareADTools: EpiAwareADTools
 using Enzyme: Enzyme, BatchDuplicated, Const, Duplicated
 using Enzyme.EnzymeRules: EnzymeRules, AugmentedReturn, FwdConfig,
     RevConfigWidth, needs_primal, needs_shadow
@@ -288,6 +289,12 @@ for f in (:matrix_exp, :matrix_expm1)
             return (nothing,)
         end
     end
+end
+
+# The named exception to strict Enzyme for DynamicPPL model evaluation; the
+# reason is in the docstring of `dynamicppl_runtime_activity`.
+function EpiAwareADTools.dynamicppl_runtime_activity(mode::Enzyme.Mode)
+    return Enzyme.set_runtime_activity(mode)
 end
 
 end

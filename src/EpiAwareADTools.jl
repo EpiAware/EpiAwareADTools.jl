@@ -85,6 +85,7 @@ export matrix_exp
 # Public, not exported: generic names a caller imports by name, so they do not
 # collide on `using`.
 public primal, primal_distribution, nondifferentiable, fixed_draw, ad_eltype
+public dynamicppl_runtime_activity
 
 # Tape-strip helpers: reduce an AD-wrapped scalar/distribution to its primal.
 include("primal.jl")
@@ -119,5 +120,7 @@ include("reparameterise.jl")
 # The matrix exponential, with the exponential-minus-identity and Frechet
 # derivative helpers its rules are built on.
 include("matrix_exp.jl")
+# The named Enzyme runtime-activity exception for DynamicPPL model evaluation.
+include("dynamicppl_activity.jl")
 
 end # module EpiAwareADTools
