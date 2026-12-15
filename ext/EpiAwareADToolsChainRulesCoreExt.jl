@@ -7,8 +7,8 @@ using EpiAwareADTools: primal, _gamma_cdf, _gamma_cdf_value_and_partials,
     _beta_logccdf, _beta_logccdf_value_and_partials,
     _beta_cdf, _beta_cdf_value_and_partials,
     _skellam_cdf, _skellam_cdf_value_and_partials,
-    _NonDifferentiable
-using ChainRulesCore: ChainRulesCore, NoTangent
+    _NonDifferentiable, matrix_exp, matrix_expm1, matrix_exp_frechet
+using ChainRulesCore: ChainRulesCore, AbstractZero, NoTangent, ZeroTangent, unthunk
 
 # `primal` is a tape-strip returning a non-differentiable primal value (a
 # quadrature-window endpoint, a clamp location — just *where* to do something,
@@ -137,6 +137,31 @@ function ChainRulesCore.frule(
     )
     Ω, dμ1, dμ2 = _skellam_cdf_value_and_partials(μ1, μ2, k)
     return Ω, dμ1 * Δμ1 + dμ2 * Δμ2
+end
+
+# `matrix_expm1(A) = matrix_exp(A) - I` has the same derivative as
+# `matrix_exp(A)`. Both rules differentiate the exponential itself through the
+# Frechet derivative, not the value-dependent scaling-and-squaring loop.
+for f in (:matrix_exp, :matrix_expm1)
+    @eval begin
+        function ChainRulesCore.rrule(::typeof($f), A::AbstractMatrix{<:Real})
+            Y = $f(A)
+            function pullback(Ybar)
+                Ȳ = unthunk(Ybar)
+                Ȳ isa AbstractZero && return (NoTangent(), ZeroTangent())
+                return (NoTangent(), matrix_exp_frechet(A', Ȳ))
+            end
+            return Y, pullback
+        end
+
+        function ChainRulesCore.frule(
+                (_, dA)::Tuple{Any, Any}, ::typeof($f), A::AbstractMatrix{<:Real}
+            )
+            dĀ = unthunk(dA)
+            dĀ isa AbstractZero && return $f(A), ZeroTangent()
+            return $f(A), matrix_exp_frechet(A, dĀ)
+        end
+    end
 end
 
 end

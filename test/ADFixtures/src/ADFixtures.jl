@@ -113,6 +113,12 @@ backend_broken_scenarios() = Dict{String, Set{String}}()
 "Per-backend scenario names too unstable to run at all."
 backend_skip_scenarios() = Dict{String, Set{String}}()
 
+# Scalar losses of a 3×3 matrix held as a vector, for the matrix exponential
+# scenarios. Top-level functions keep the closures the AD backends see simple.
+_matrix_exp_loss(θ) = sum(abs2, matrix_exp(reshape(θ, 3, 3)))
+_matrix_expm1_loss(θ) = sum(abs2, EpiAwareADTools.matrix_expm1(reshape(θ, 3, 3)))
+
+
 """
     scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
 
@@ -695,6 +701,15 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             θ₀, (Constant(obs_pos),)
         )
     end
+
+    # The matrix exponentials, checked against finite differences. The large
+    # norm case needs several squarings; the small one is where `expm1` keeps
+    # its relative precision.
+    A₀ = [-1.2, 0.3, 0.0, 0.7, -0.9, 0.5, 0.1, 0.2, -0.4]
+    _push_fd!("matrix_exp", _matrix_exp_loss, A₀, ())
+    _push_fd!("matrix_exp large norm", _matrix_exp_loss, 3 .* A₀, ())
+    _push_fd!("matrix_expm1", _matrix_expm1_loss, A₀, ())
+    _push_fd!("matrix_expm1 small", _matrix_expm1_loss, 1.0e-3 .* A₀, ())
 
     # `quantile_ad_safe` across incomplete-Gamma/Beta families, TDist,
     # AffineDistribution, MixtureModel, and deep left/right tails, differentiated

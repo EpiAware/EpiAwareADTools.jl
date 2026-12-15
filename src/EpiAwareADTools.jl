@@ -86,6 +86,7 @@ export nondifferentiable
 export truncated_ad_safe
 export logsumexp_stream
 export fixed_draw, ad_eltype
+export matrix_exp
 
 # Tape-strip helpers: reduce an AD-wrapped scalar/distribution to its primal.
 include("primal.jl")
@@ -117,5 +118,8 @@ include("nondifferentiable.jl")
 include("logsumexp_stream.jl")
 # The reparameterisation-trick pair: fixed_draw/ad_eltype.
 include("reparameterise.jl")
+# The matrix exponential, with the exponential-minus-identity and Frechet
+# derivative helpers its rules are built on.
+include("matrix_exp.jl")
 
 end # module EpiAwareADTools

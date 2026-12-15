@@ -1,7 +1,8 @@
 module EpiAwareADToolsReverseDiffExt
 
 import EpiAwareADTools: primal, _gamma_cdf, _gamma_logccdf, _beta_cdf,
-    _skellam_cdf, _gamma_logcdf, _beta_logcdf, _beta_logccdf
+    _skellam_cdf, _gamma_logcdf, _beta_logcdf, _beta_logccdf,
+    matrix_exp, matrix_expm1
 using ReverseDiff: ReverseDiff, @grad_from_chainrules, TrackedReal
 
 # Strip a ReverseDiff `TrackedReal` to its primal value. Reading `.value` off
@@ -75,5 +76,10 @@ end
 )
 @grad_from_chainrules _skellam_cdf(μ1::TrackedReal, μ2::Real, k::Integer)
 @grad_from_chainrules _skellam_cdf(μ1::Real, μ2::TrackedReal, k::Integer)
+
+# Record one rule call on the tape for the matrix exponentials, not the
+# value-dependent scaling-and-squaring loop.
+@grad_from_chainrules matrix_exp(A::ReverseDiff.TrackedArray)
+@grad_from_chainrules matrix_expm1(A::ReverseDiff.TrackedArray)
 
 end
