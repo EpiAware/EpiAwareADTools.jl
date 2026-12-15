@@ -89,16 +89,19 @@ function backends()
             backend = AutoMooncake(config = nothing),
         ),
         (name = "Mooncake forward", backend = AutoMooncakeForward()),
+        # Strict Enzyme modes: runtime activity would hide activity bugs, so it is
+        # off. The `_rt_const` rules in the Enzyme extension are exercised under
+        # runtime activity by their own test items in `test/ad/skellam_ad.jl`.
         (
             name = "Enzyme reverse",
             backend = AutoEnzyme(
-                mode = Enzyme.set_runtime_activity(Enzyme.Reverse)
+                mode = Enzyme.Reverse
             ),
         ),
         (
             name = "Enzyme forward",
             backend = AutoEnzyme(
-                mode = Enzyme.set_runtime_activity(Enzyme.Forward)
+                mode = Enzyme.Forward
             ),
         ),
     ]
