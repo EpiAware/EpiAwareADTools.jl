@@ -2,11 +2,15 @@ module EpiAwareADToolsEnzymeExt
 
 using EpiAwareADTools: primal, _gamma_cdf, _gamma_cdf_value_and_partials,
     _gamma_logccdf, _gamma_logccdf_value_and_partials,
+    _gamma_logcdf, _gamma_logcdf_value_and_partials,
+    _beta_logcdf, _beta_logcdf_value_and_partials,
+    _beta_logccdf, _beta_logccdf_value_and_partials,
     _beta_cdf, _beta_cdf_value_and_partials,
     _skellam_cdf, _skellam_cdf_value_and_partials,
-    _NonDifferentiable
-using Enzyme: Enzyme
-using Enzyme.EnzymeRules: EnzymeRules
+    _NonDifferentiable, matrix_exp, matrix_expm1, matrix_exp_frechet
+using Enzyme: Enzyme, BatchDuplicated, Const, Duplicated
+using Enzyme.EnzymeRules: EnzymeRules, AugmentedReturn, FwdConfig, RevConfigWidth,
+    needs_primal, needs_shadow
 using LinearAlgebra: dot
 using SpecialFunctions: gamma, digamma
 
@@ -73,6 +77,40 @@ EnzymeRules.@easy_rule(
 # helper calls `pdf(Gamma(...))`, which uses `gamma` outside the `_gamma_cdf`
 # rule, so this keeps the shape partial correct.
 EnzymeRules.@easy_rule(gamma(x::Real), (Ω * digamma(x),))
+
+# `EnzymeRules.@easy_rule` for the log-space CDFs `_gamma_logcdf`,
+# `_beta_logcdf` and `_beta_logccdf`, with the partials from the matching
+# `_value_and_partials` helpers in `src/log_cdf_ad.jl`.
+EnzymeRules.@easy_rule(
+    _gamma_logcdf(k::Real, θ::Real, x::Real),
+    @setup(
+        _vp = _gamma_logcdf_value_and_partials(k, θ, x),
+        dk = _vp[2],
+        dθ = _vp[3],
+        dx = _vp[4],
+    ),
+    (dk, dθ, dx)
+)
+EnzymeRules.@easy_rule(
+    _beta_logcdf(α::Real, β::Real, x::Real),
+    @setup(
+        _vp = _beta_logcdf_value_and_partials(α, β, x),
+        dα = _vp[2],
+        dβ = _vp[3],
+        dx = _vp[4],
+    ),
+    (dα, dβ, dx)
+)
+EnzymeRules.@easy_rule(
+    _beta_logccdf(α::Real, β::Real, x::Real),
+    @setup(
+        _vp = _beta_logccdf_value_and_partials(α, β, x),
+        dα = _vp[2],
+        dβ = _vp[3],
+        dx = _vp[4],
+    ),
+    (dα, dβ, dx)
+)
 
 # `EnzymeRules.@easy_rule` for `_beta_cdf`, the `_gamma_cdf` rule's counterpart.
 # The analytical (dα, dβ, dx) come from `_beta_cdf_value_and_partials` in
@@ -192,6 +230,59 @@ function EnzymeRules.forward(
         return dvals
     else
         return nothing
+    end
+end
+
+# Matrix exponential rules, so Enzyme calls the Frechet derivative and does not
+# differentiate the scaling-and-squaring loop. `matrix_expm1` has the same
+# derivative as `matrix_exp`. The forward rules cover single and batched
+# directions; the reverse rule covers width one.
+for f in (:matrix_exp, :matrix_expm1)
+    @eval begin
+        function EnzymeRules.forward(
+                config::FwdConfig, ::Const{typeof($f)}, ::Type{<:Duplicated},
+                A::Duplicated
+            )
+            Y = $f(A.val)
+            dY = matrix_exp_frechet(A.val, A.dval)
+            needs_primal(config) && needs_shadow(config) && return Duplicated(Y, dY)
+            needs_shadow(config) && return dY
+            needs_primal(config) && return Y
+            return nothing
+        end
+
+        function EnzymeRules.forward(
+                config::FwdConfig, ::Const{typeof($f)}, ::Type{<:BatchDuplicated},
+                A::BatchDuplicated
+            )
+            Y = $f(A.val)
+            dY = map(d -> matrix_exp_frechet(A.val, d), A.dval)
+            needs_primal(config) && needs_shadow(config) && return BatchDuplicated(Y, dY)
+            needs_shadow(config) && return dY
+            needs_primal(config) && return Y
+            return nothing
+        end
+
+        function EnzymeRules.augmented_primal(
+                config::RevConfigWidth{1}, ::Const{typeof($f)}, ::Type{<:Duplicated},
+                A::Duplicated
+            )
+            Y = $f(A.val)
+            shadow = needs_shadow(config) ? zero(Y) : nothing
+            out = needs_primal(config) ? Y : nothing
+            return AugmentedReturn(out, shadow, (copy(A.val), shadow))
+        end
+
+        function EnzymeRules.reverse(
+                config::RevConfigWidth{1}, ::Const{typeof($f)}, ::Type{<:Duplicated},
+                tape, A::Duplicated
+            )
+            Aval, Ybar = tape
+            isnothing(Ybar) && return (nothing,)
+            A.dval .+= matrix_exp_frechet(Aval', Ybar)
+            fill!(Ybar, zero(eltype(Ybar)))
+            return (nothing,)
+        end
     end
 end
 

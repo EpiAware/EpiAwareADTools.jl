@@ -2,10 +2,13 @@ module EpiAwareADToolsChainRulesCoreExt
 
 using EpiAwareADTools: primal, _gamma_cdf, _gamma_cdf_value_and_partials,
     _gamma_logccdf, _gamma_logccdf_value_and_partials,
+    _gamma_logcdf, _gamma_logcdf_value_and_partials,
+    _beta_logcdf, _beta_logcdf_value_and_partials,
+    _beta_logccdf, _beta_logccdf_value_and_partials,
     _beta_cdf, _beta_cdf_value_and_partials,
     _skellam_cdf, _skellam_cdf_value_and_partials,
-    _NonDifferentiable
-using ChainRulesCore: ChainRulesCore, NoTangent
+    _NonDifferentiable, matrix_exp, matrix_expm1, matrix_exp_frechet
+using ChainRulesCore: ChainRulesCore, AbstractZero, NoTangent, ZeroTangent, unthunk
 
 # `primal` is a tape-strip returning a non-differentiable primal value (a
 # quadrature-window endpoint, a clamp location — just *where* to do something,
@@ -72,6 +75,30 @@ function ChainRulesCore.frule(
     return Ω, dk * Δk + dθ * Δθ + dx * Δx
 end
 
+# Reverse- and forward-mode rules for the log-space CDFs `_gamma_logcdf`,
+# `_beta_logcdf` and `_beta_logccdf`, which stay finite where the probability
+# underflows. Each takes its partials from the matching
+# `_value_and_partials` helper in `src/log_cdf_ad.jl`.
+for (f, vp) in (
+        (:_gamma_logcdf, :_gamma_logcdf_value_and_partials),
+        (:_beta_logcdf, :_beta_logcdf_value_and_partials),
+        (:_beta_logccdf, :_beta_logccdf_value_and_partials),
+    )
+    @eval begin
+        function ChainRulesCore.rrule(::typeof($f), a::Real, b::Real, x::Real)
+            Ω, da, db, dx = $vp(a, b, x)
+            _log_cdf_pullback(ȳ) = (NoTangent(), da * ȳ, db * ȳ, dx * ȳ)
+            return Ω, _log_cdf_pullback
+        end
+        function ChainRulesCore.frule(
+                (_, Δa, Δb, Δx), ::typeof($f), a::Real, b::Real, x::Real
+            )
+            Ω, da, db, dx = $vp(a, b, x)
+            return Ω, da * Δa + db * Δb + dx * Δx
+        end
+    end
+end
+
 # Reverse- and forward-mode rules for `_beta_cdf(α, β, x) = I_x(α, β)`. The
 # analytical partials live in `_beta_cdf_value_and_partials` (in
 # `src/beta_ad.jl`) so the ForwardDiff Dual path and the direct Enzyme rule
@@ -110,6 +137,31 @@ function ChainRulesCore.frule(
     )
     Ω, dμ1, dμ2 = _skellam_cdf_value_and_partials(μ1, μ2, k)
     return Ω, dμ1 * Δμ1 + dμ2 * Δμ2
+end
+
+# `matrix_expm1(A) = matrix_exp(A) - I` has the same derivative as
+# `matrix_exp(A)`. Both rules differentiate the exponential itself through the
+# Frechet derivative, not the value-dependent scaling-and-squaring loop.
+for f in (:matrix_exp, :matrix_expm1)
+    @eval begin
+        function ChainRulesCore.rrule(::typeof($f), A::AbstractMatrix{<:Real})
+            Y = $f(A)
+            function pullback(Ybar)
+                Ȳ = unthunk(Ybar)
+                Ȳ isa AbstractZero && return (NoTangent(), ZeroTangent())
+                return (NoTangent(), matrix_exp_frechet(A', Ȳ))
+            end
+            return Y, pullback
+        end
+
+        function ChainRulesCore.frule(
+                (_, dA)::Tuple{Any, Any}, ::typeof($f), A::AbstractMatrix{<:Real}
+            )
+            dĀ = unthunk(dA)
+            dĀ isa AbstractZero && return $f(A), ZeroTangent()
+            return $f(A), matrix_exp_frechet(A, dĀ)
+        end
+    end
 end
 
 end

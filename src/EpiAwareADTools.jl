@@ -86,6 +86,7 @@ export nondifferentiable
 export truncated_ad_safe
 export logsumexp_stream
 export fixed_draw, ad_eltype
+export matrix_exp
 
 # Tape-strip helpers: reduce an AD-wrapped scalar/distribution to its primal.
 include("primal.jl")
@@ -97,6 +98,9 @@ include("gamma_ad.jl")
 # shape partials, the AD-safe `_beta_cdf`, and the shared value-and-partials
 # helper the per-backend extensions consume.
 include("beta_ad.jl")
+# Log-space Gamma and Beta CDFs and the Beta log survival, for the regime where
+# the probability underflows.
+include("log_cdf_ad.jl")
 # Student-t CDF machinery (internal): `_t_cdf` and its log/survival
 # companions, composed over `_beta_cdf` so they inherit its per-backend rules
 # rather than carrying their own.
@@ -114,5 +118,8 @@ include("nondifferentiable.jl")
 include("logsumexp_stream.jl")
 # The reparameterisation-trick pair: fixed_draw/ad_eltype.
 include("reparameterise.jl")
+# The matrix exponential, with the exponential-minus-identity and Frechet
+# derivative helpers its rules are built on.
+include("matrix_exp.jl")
 
 end # module EpiAwareADTools

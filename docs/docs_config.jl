@@ -126,6 +126,7 @@ const PACKAGE_SECTIONS = Pair{String, Any}[
             "tools/logsumexp-stream.md",
         "Reparameterisation trick: fixed_draw/ad_eltype" =>
             "tools/reparameterisation.md",
+        "Matrix exponential: matrix_exp" => "tools/matrix-exp.md",
         "Methods added to Distributions" => "tools/distributions-methods.md",
     ],
 ]

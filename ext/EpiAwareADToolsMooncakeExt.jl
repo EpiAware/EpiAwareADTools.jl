@@ -2,7 +2,8 @@ module EpiAwareADToolsMooncakeExt
 
 using Distributions: Skellam, cdf, pdf
 using EpiAwareADTools: primal, _gamma_cdf, _gamma_logccdf, _beta_cdf,
-    _skellam_cdf, _NonDifferentiable
+    _skellam_cdf, _NonDifferentiable, _gamma_logcdf, _beta_logcdf, _beta_logccdf,
+    matrix_exp, matrix_expm1
 using Mooncake: Mooncake
 
 # Lifts the `ChainRulesCore.rrule` and `ChainRulesCore.frule` defined in
@@ -22,6 +23,18 @@ Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
 # survival companion to `_gamma_cdf`.
 Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
     typeof(_gamma_logccdf), Real, Real, Real,
+}
+
+# Same lift for the log-space CDFs `_gamma_logcdf`, `_beta_logcdf` and
+# `_beta_logccdf`.
+Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
+    typeof(_gamma_logcdf), Real, Real, Real,
+}
+Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
+    typeof(_beta_logcdf), Real, Real, Real,
+}
+Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
+    typeof(_beta_logccdf), Real, Real, Real,
 }
 
 # Same lift for `_beta_cdf(α, β, x) = I_x(α, β)`.
@@ -99,5 +112,10 @@ Mooncake.@zero_derivative Mooncake.DefaultCtx Tuple{typeof(primal), Real}
 # value: the captured contribution is silently zeroed too, the same as
 # every other supported backend (see `nondifferentiable`'s docstring).
 Mooncake.@zero_derivative Mooncake.DefaultCtx Tuple{_NonDifferentiable, Vararg}
+
+# Lift the matrix exponential rules so Mooncake calls them and does not trace
+# the scaling-and-squaring loop.
+Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{typeof(matrix_exp), Matrix{Float64}}
+Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{typeof(matrix_expm1), Matrix{Float64}}
 
 end

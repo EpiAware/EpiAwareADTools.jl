@@ -44,6 +44,9 @@ Automatic-differentiation safety machinery for the EpiAware modelling stack.
 - The reparameterisation pair `fixed_draw` and `ad_eltype` pins a random draw
   as a constant realisation the parameters vary against, and resolves the type
   a parameter-dependent accumulator combined with such a draw is seeded at.
+- `matrix_exp` is a matrix exponential that runs on ForwardDiff duals and
+  ReverseDiff tracked values, with Fréchet-derivative rules for the other
+  backends.
 
 Per-backend behaviour for ForwardDiff, ReverseDiff, Enzyme, Mooncake, and
 ChainRulesCore is supplied by package extensions loaded when each backend is

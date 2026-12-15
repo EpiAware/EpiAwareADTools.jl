@@ -116,6 +116,12 @@ backend_broken_scenarios() = Dict{String, Set{String}}()
 "Per-backend scenario names too unstable to run at all."
 backend_skip_scenarios() = Dict{String, Set{String}}()
 
+# Scalar losses of a 3×3 matrix held as a vector, for the matrix exponential
+# scenarios. Top-level functions keep the closures the AD backends see simple.
+_matrix_exp_loss(θ) = sum(abs2, matrix_exp(reshape(θ, 3, 3)))
+_matrix_expm1_loss(θ) = sum(abs2, EpiAwareADTools.matrix_expm1(reshape(θ, 3, 3)))
+
+
 """
     scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
 
@@ -240,6 +246,35 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         "logccdf_ad_safe Beta",
         (θ, obs) -> sum(x -> logccdf_ad_safe(Beta(θ[1], θ[2]), x), obs),
         [2.0, 1.0], (Constant(obs_beta),)
+    )
+    # Underflow regimes: the stock CDF underflows to zero, so `log(cdf)` is
+    # `-Inf` with NaN gradients. Each reference is the leading-term gradient
+    # of log P ~ k log z - loggamma(k + 1) (and the Beta analogue), exact to
+    # O(1e-8) at these points.
+    _ψ = Distributions.SpecialFunctions.digamma
+    _push!(
+        "logcdf_ad_safe Gamma underflow",
+        (θ, obs) -> sum(x -> logcdf_ad_safe(Gamma(θ[1], θ[2]), x), obs),
+        [60.0, 1.0], (Constant([1.0e-8]),);
+        reference = [log(1.0e-8) - _ψ(61.0), -60.0]
+    )
+    _push!(
+        "logcdf_ad_safe Beta underflow",
+        (θ, obs) -> sum(x -> logcdf_ad_safe(Beta(θ[1], θ[2]), x), obs),
+        [60.0, 2.0], (Constant([1.0e-8]),);
+        reference = [
+            log(1.0e-8) - 1 / 60.0 - (_ψ(60.0) - _ψ(62.0)),
+            -(_ψ(2.0) - _ψ(62.0)),
+        ]
+    )
+    _push!(
+        "logccdf_ad_safe Beta underflow",
+        (θ, obs) -> sum(x -> logccdf_ad_safe(Beta(θ[1], θ[2]), x), obs),
+        [2.0, 60.0], (Constant([1 - 1.0e-8]),);
+        reference = [
+            -(_ψ(2.0) - _ψ(62.0)),
+            log(1.0e-8) - 1 / 60.0 - (_ψ(60.0) - _ψ(62.0)),
+        ]
     )
     _push!(
         "pdf_ad_safe Beta",
@@ -669,6 +704,15 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             θ₀, (Constant(obs_pos),)
         )
     end
+
+    # The matrix exponentials, checked against finite differences. The large
+    # norm case needs several squarings; the small one is where `expm1` keeps
+    # its relative precision.
+    A₀ = [-1.2, 0.3, 0.0, 0.7, -0.9, 0.5, 0.1, 0.2, -0.4]
+    _push_fd!("matrix_exp", _matrix_exp_loss, A₀, ())
+    _push_fd!("matrix_exp large norm", _matrix_exp_loss, 3 .* A₀, ())
+    _push_fd!("matrix_expm1", _matrix_expm1_loss, A₀, ())
+    _push_fd!("matrix_expm1 small", _matrix_expm1_loss, 1.0e-3 .* A₀, ())
 
     # `quantile_ad_safe` across incomplete-Gamma/Beta families, TDist,
     # AffineDistribution, MixtureModel, and deep left/right tails, differentiated
