@@ -16,18 +16,18 @@
     n = Normal(0.0, 1.0)
     @test truncated_ad_safe(n; lower = -Inf, upper = 1.0).lower === nothing
 
-    # Interior bounds are the stock constructor's result.
+    # Interior bounds give the stock constructor's result.
     stock = truncated(e, 0.5, 4.0)
     safe = truncated_ad_safe(e, 0.5, 4.0)
     for x in (0.7, 1.5, 3.9)
-        @test logpdf(safe, x) == logpdf(stock, x)
-        @test cdf(safe, x) == cdf(stock, x)
+        @test logpdf(safe, x) ≈ logpdf(stock, x) rtol = 1.0e-14
+        @test cdf(safe, x) ≈ cdf(stock, x) rtol = 1.0e-14
     end
-    @test quantile(safe, 0.4) == quantile(stock, 0.4)
+    @test quantile(safe, 0.4) ≈ quantile(stock, 0.4) rtol = 1.0e-14
 
     # Keyword and positional forms agree.
     kw = truncated_ad_safe(e; lower = 0.5, upper = 4.0)
-    @test logpdf(kw, 1.5) == logpdf(safe, 1.5)
+    @test logpdf(kw, 1.5) ≈ logpdf(safe, 1.5) rtol = 1.0e-14
 
     # Discrete distributions use the same rule.
     @test truncated_ad_safe(Poisson(3.0); lower = 0) === Poisson(3.0)
@@ -92,4 +92,69 @@ end
     fd_l = (fl(0.5 + 1.0e-6) - fl(0.5 - 1.0e-6)) / 2.0e-6
     @test ForwardDiff.derivative(fl, 0.5) ≈ fd_l rtol = 1.0e-5
     @test ForwardDiff.derivative(fl, 0.0) == 0.0
+end
+
+@testitem "truncated_ad_safe mass matches the stock constructor in the bulk" begin
+    using EpiAwareADTools, Distributions, Test
+
+    cases = [
+        (Gamma(3.0, 1.0), 1.0, 6.0), (Beta(2.0, 3.0), 0.2, 0.7),
+        (Normal(0.0, 1.0), -1.0, 2.0), (Poisson(3.0), 1, 6),
+    ]
+    for (d, l, u) in cases
+        safe = truncated_ad_safe(d, l, u)
+        stock = truncated(d, l, u)
+        @test typeof(safe) == typeof(stock)
+        @test safe.logtp ≈ stock.logtp rtol = 1.0e-13
+        @test safe.lcdf ≈ stock.lcdf rtol = 1.0e-13
+        @test safe.ucdf ≈ stock.ucdf rtol = 1.0e-13
+        # One-sided forms.
+        @test truncated_ad_safe(d; lower = l).logtp ≈
+            truncated(d; lower = l).logtp rtol = 1.0e-13
+        @test truncated_ad_safe(d; upper = u).logtp ≈
+            truncated(d; upper = u).logtp rtol = 1.0e-13
+    end
+end
+
+@testitem "truncated_ad_safe builds the mass through the log-space tail rules" begin
+    using EpiAwareADTools, Distributions, ForwardDiff, Test
+
+    function central_difference(f, θ; h = 1.0e-6)
+        return map(eachindex(θ)) do i
+            up = copy(θ)
+            dn = copy(θ)
+            δ = h * max(1, abs(θ[i]))
+            up[i] += δ
+            dn[i] -= δ
+            (f(up) - f(dn)) / (2δ)
+        end
+    end
+
+    # A bound deep in the left tail, where the probability underflows: the
+    # stock constructor cannot be differentiated here, the hook-built one can.
+    function deep(dist)
+        return θ -> logpdf(truncated_ad_safe(dist(θ); upper = 1.0e-8), 5.0e-9)
+    end
+    deep_gamma = deep(θ -> Gamma(θ[1], θ[2]))
+    deep_beta = deep(θ -> Beta(θ[1], θ[2]))
+    for (f, θ) in ((deep_gamma, [60.0, 1.0]), (deep_beta, [60.0, 2.0]))
+        g = ForwardDiff.gradient(f, θ)
+        @test isfinite(f(θ))
+        @test all(isfinite, g)
+        @test g ≈ central_difference(f, θ) rtol = 1.0e-5
+    end
+
+    # Two bounds in the right tail: the mass is a survival difference.
+    function right(θ)
+        d = truncated_ad_safe(Gamma(θ[1], θ[2]); lower = 30.0, upper = 40.0)
+        return logpdf(d, 35.0)
+    end
+    @test ForwardDiff.gradient(right, [3.0, 1.0]) ≈
+        central_difference(right, [3.0, 1.0]) rtol = 1.0e-5
+
+    # `Q(3, x) = e^{-x} (1 + x + x^2 / 2)` for a unit-scale Gamma of shape 3.
+    q(x) = exp(-x) * (1 + x + x^2 / 2)
+    exact = log(q(big(30.0)) - q(big(40.0)))
+    d = truncated_ad_safe(Gamma(3.0, 1.0); lower = 30.0, upper = 40.0)
+    @test d.logtp ≈ Float64(exact) rtol = 1.0e-12
 end

@@ -60,6 +60,7 @@ julia> EpiAwareADTools.primal(3.0)
 using Distributions: Distributions, Gamma, Beta,
     LogNormal, Weibull, TDist, Skellam, Erlang, InverseGamma, Chi, Chisq,
     BetaPrime, FDist, Continuous, Truncated, UnivariateDistribution,
+    DiscreteUnivariateDistribution,
     UnivariateMixture, MixtureModel, Categorical, components, probs, params,
     partype, shape, scale, pdf, logpdf, cdf, logcdf, ccdf, logccdf, quantile,
     truncated, censored

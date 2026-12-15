@@ -956,6 +956,45 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         [2.0], (Constant(obs_trunc),)
     )
 
+    # Bounds where the truncation mass is built from the log-space tail rules:
+    # a bound deep in the left tail, where the probability underflows, and two
+    # bounds in the right tail. Checked against finite differences.
+    obs_deep = [2.0e-9, 5.0e-9, 8.0e-9]
+    obs_right = [32.0, 35.0, 38.0]
+    _push_fd!(
+        "truncated_ad_safe Gamma deep upper",
+        (θ, o) -> sum(
+            x -> logpdf(
+                truncated_ad_safe(Gamma(θ[1], θ[2]); upper = 1.0e-8), x
+            ),
+            o
+        ),
+        [60.0, 1.0], (Constant(obs_deep),)
+    )
+    _push_fd!(
+        "truncated_ad_safe Beta deep upper",
+        (θ, o) -> sum(
+            x -> logpdf(
+                truncated_ad_safe(Beta(θ[1], θ[2]); upper = 1.0e-8), x
+            ),
+            o
+        ),
+        [60.0, 2.0], (Constant(obs_deep),)
+    )
+    _push_fd!(
+        "truncated_ad_safe Gamma right tail",
+        (θ, o) -> sum(
+            x -> logpdf(
+                truncated_ad_safe(
+                    Gamma(θ[1], θ[2]); lower = 30.0, upper = 40.0
+                ),
+                x
+            ),
+            o
+        ),
+        [3.0, 1.0], (Constant(obs_right),)
+    )
+
     return out
 end
 
