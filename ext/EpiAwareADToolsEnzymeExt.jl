@@ -231,36 +231,42 @@ end
 
 # Matrix exponential rules, so Enzyme calls the Frechet derivative and does not
 # differentiate the scaling-and-squaring loop. `matrix_expm1` has the same
-# derivative as `matrix_exp`. The forward rules cover single and batched
-# directions; the reverse rule covers width one.
+# derivative as `matrix_exp`.
+#
+# Forward mode: Enzyme differentiates the `matrix_exp` loop directly, two to
+# three times faster than the Frechet derivative, whose block matrix is twice
+# the size. `matrix_expm1` needs a rule because its loop raises a runtime
+# activity error under strict forward mode. The rules cover single and batched
+# directions.
+function EnzymeRules.forward(
+        config::FwdConfig, ::Const{typeof(matrix_expm1)},
+        ::Type{<:Duplicated}, A::Duplicated
+    )
+    Y = matrix_expm1(A.val)
+    dY = matrix_exp_frechet(A.val, A.dval)
+    needs_primal(config) && needs_shadow(config) &&
+        return Duplicated(Y, dY)
+    needs_shadow(config) && return dY
+    needs_primal(config) && return Y
+    return nothing
+end
+
+function EnzymeRules.forward(
+        config::FwdConfig, ::Const{typeof(matrix_expm1)},
+        ::Type{<:BatchDuplicated}, A::BatchDuplicated
+    )
+    Y = matrix_expm1(A.val)
+    dY = map(d -> matrix_exp_frechet(A.val, d), A.dval)
+    needs_primal(config) && needs_shadow(config) &&
+        return BatchDuplicated(Y, dY)
+    needs_shadow(config) && return dY
+    needs_primal(config) && return Y
+    return nothing
+end
+
+# Reverse mode, width one, for both functions.
 for f in (:matrix_exp, :matrix_expm1)
     @eval begin
-        function EnzymeRules.forward(
-                config::FwdConfig, ::Const{typeof($f)},
-                ::Type{<:Duplicated}, A::Duplicated
-            )
-            Y = $f(A.val)
-            dY = matrix_exp_frechet(A.val, A.dval)
-            needs_primal(config) && needs_shadow(config) &&
-                return Duplicated(Y, dY)
-            needs_shadow(config) && return dY
-            needs_primal(config) && return Y
-            return nothing
-        end
-
-        function EnzymeRules.forward(
-                config::FwdConfig, ::Const{typeof($f)},
-                ::Type{<:BatchDuplicated}, A::BatchDuplicated
-            )
-            Y = $f(A.val)
-            dY = map(d -> matrix_exp_frechet(A.val, d), A.dval)
-            needs_primal(config) && needs_shadow(config) &&
-                return BatchDuplicated(Y, dY)
-            needs_shadow(config) && return dY
-            needs_primal(config) && return Y
-            return nothing
-        end
-
         function EnzymeRules.augmented_primal(
                 config::RevConfigWidth{1}, ::Const{typeof($f)},
                 ::Type{<:Duplicated}, A::Duplicated

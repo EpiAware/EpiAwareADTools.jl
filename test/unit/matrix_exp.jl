@@ -59,3 +59,12 @@ end
     @test_throws DimensionMismatch matrix_exp(zeros(2, 3))
     @test_throws DomainError matrix_exp([NaN 0.0; 0.0 0.0])
 end
+
+@testitem "matrix_exp keeps a small entry accurate when the series stops early" begin
+    using EpiAwareADTools, LinearAlgebra
+
+    # The (1, 2) entry is of order 1e-9, so an absolute stop would truncate it.
+    A = [-1.0 1.0e-9 0.0; 0.0 -2.0 1.0e-9; 0.0 0.0 -0.5]
+    @test matrix_exp(A) ≈ exp(A) rtol = 1.0e-12
+    @test EpiAwareADTools.matrix_expm1(A) ≈ exp(A) - I atol = 1.0e-13
+end
