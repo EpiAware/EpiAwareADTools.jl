@@ -69,8 +69,7 @@ docstrings.
 ## Upstream target
 
 The whole family stands in for a differentiable `beta_inc`.
-There is no tracking issue open against `SpecialFunctions.jl` for the
-shape-parameter partials at the time of writing (unlike `gamma_inc`'s
-[issue #531](https://github.com/JuliaMath/SpecialFunctions.jl/issues/531)).
+`SpecialFunctions.jl` has no open request for these shape-parameter
+partials at the time of writing.
 Once `beta_inc` carries a complete `ChainRule`, `_beta_cdf` and its rules are
 deleted and the hooks route through the stock CDF.

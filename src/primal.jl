@@ -34,7 +34,7 @@ it stays hosted here until those packages depend on it directly.
 
 # Examples
 ```jldoctest
-julia> using EpiAwareADTools
+julia> using EpiAwareADTools: primal
 
 julia> primal(3.0), primal(((1.0, 2.0), 3.0)), primal([1.0, 2.0])
 (3.0, ((1.0, 2.0), 3.0), [1.0, 2.0])
@@ -81,7 +81,9 @@ round-trips through its own constructor. One that defines no
 
 # Examples
 ```jldoctest
-julia> using EpiAwareADTools, Distributions
+julia> using EpiAwareADTools: primal_distribution
+
+julia> using Distributions
 
 julia> primal_distribution(Gamma(2.0, 1.0)) == Gamma(2.0, 1.0)
 true
@@ -99,7 +101,7 @@ function primal_distribution(d)
     return D(p...)
 end
 
-# `params(::Truncated)` has no matching constructor (#57, #58); rebuild
+# `params(::Truncated)` has no matching constructor; rebuild
 # through the public `truncated` instead.
 function primal_distribution(d::Truncated)
     return truncated(
@@ -113,6 +115,23 @@ function primal_distribution(d::Distributions.Censored)
     return censored(
         primal_distribution(d.uncensored);
         lower = primal(d.lower), upper = primal(d.upper)
+    )
+end
+
+# `params(::AffineDistribution)` contains the inner distribution `d.ρ`, which
+# `primal` does not strip on its own.
+function primal_distribution(d::Distributions.AffineDistribution)
+    return Distributions.AffineDistribution(
+        primal(d.μ), primal(d.σ), primal_distribution(d.ρ)
+    )
+end
+
+# `params(::MixtureModel)` returns component parameter tuples alongside weight
+# probabilities rather than `(components, prior)`.
+function primal_distribution(d::MixtureModel)
+    return MixtureModel(
+        collect(map(primal_distribution, components(d))),
+        Categorical(primal(probs(d)))
     )
 end
 
@@ -130,9 +149,9 @@ end
 @noinline function _unreconstructable(d, D)
     throw(
         ArgumentError(
-            "primal_distribution cannot rebuild a $(typeof(d)): its `params` " *
-                "do not match a `$(D)` constructor. Define a `primal_distribution` " *
-                "method for this type."
+            "primal_distribution cannot rebuild a $(typeof(d)): its " *
+                "`params` do not match a `$(D)` constructor. Define a " *
+                "`primal_distribution` method for this type."
         )
     )
 end

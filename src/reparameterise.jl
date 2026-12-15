@@ -1,5 +1,5 @@
 # The reparameterisation-trick / common-random-numbers complement to the
-# tape-strip pair (EpiAwareADTools#38, part of the AD/numerics epic #35).
+# tape-strip pair.
 # Differentiating a quantity built from a random draw only makes sense when
 # the draw is held fixed while the parameters vary against it; otherwise the
 # derivative is meaningless rather than merely noisy. `primal` already
@@ -39,7 +39,7 @@ combined with a fixed draw should be seeded at.
 
 # Examples
 ```jldoctest
-julia> using EpiAwareADTools
+julia> using EpiAwareADTools: fixed_draw
 
 julia> z = fixed_draw(rand(3));
 
@@ -86,7 +86,7 @@ runtime type.
 
 # Examples
 ```jldoctest
-julia> using EpiAwareADTools
+julia> using EpiAwareADTools: ad_eltype, fixed_draw
 
 julia> T = ad_eltype(3.0);
 

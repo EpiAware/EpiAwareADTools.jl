@@ -45,6 +45,8 @@ otherwise error; see [AD-safe evaluation hooks](@ref ad-safe-hooks).
 Use them to keep a non-differentiable hyperparameter off the AD path.
 
 ```@example getting-started
+using EpiAwareADTools: primal, primal_distribution
+
 primal(3.0), primal_distribution(Gamma(2.0, 1.5))
 ```
 
@@ -52,6 +54,7 @@ See [Tape-strip: `primal`](@ref tape-strip) for the backend details.
 
 ## Learning more
 
+- The [Differentiating a Gamma CDF and quantile](@ref gamma-gradients) tutorial runs a Gamma CDF and quantile gradient on every supported backend.
 - The [Charter and status](@ref charter) page lists every entry, its upstream
   target, and its deletion condition.
 - The [Public API](@ref public-api) has the full interface.

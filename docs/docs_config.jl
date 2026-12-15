@@ -11,10 +11,9 @@ const LIGHT_TUTORIALS = String[]
 
 # Heavy tutorials (live MCMC fits, multi-backend AD, plotting) each run once
 # in a fresh subprocess so native/memory state cannot accumulate. The
-# AD-backends tutorial was retired: its content now lives on the
-# AD-comparison benchmark page (`HEAVY_BENCHMARKS` below), which carries the
-# `ad-backends` anchor so existing `@ref` links keep resolving.
-const HEAVY_TUTORIALS = String[]
+# backend comparison lives on the AD-comparison benchmark page
+# (`HEAVY_BENCHMARKS` below), which carries the `ad-backends` anchor.
+const HEAVY_TUTORIALS = ["gamma-gradients.jl"]
 
 # Where tutorial `.jl` sources and rendered `.md` pages live, relative to
 # `docs/src`.
@@ -23,7 +22,10 @@ const TUTORIALS_SUBDIR = "tutorials"
 # Fast-build stubs (`--skip-notebooks`): `"file.md" => "# Heading"` pairs.
 # Preserve the tutorial's `@id` in the heading so cross-references still
 # resolve in a fast build.
-const TUTORIAL_STUBS = Pair{String, String}[]
+const TUTORIAL_STUBS = Pair{String, String}[
+    "gamma-gradients.md" =>
+        "# [Differentiating a Gamma CDF and quantile](@id gamma-gradients)",
+]
 
 # Heavy tutorials that always render from their `TUTORIAL_STUBS` heading and
 # never execute, independent of `--skip-notebooks` — the escape hatch for a
@@ -50,8 +52,7 @@ const ORG_BRANDING = true
 
 # Regexes for URLs to skip during the (full-build) linkcheck. The stable docs
 # site does not exist until the first deploy, and Discussions is off until
-# enabled on the repo, so both self-links are ignored (mirrors
-# ConvolvedDistributions).
+# enabled on the repo, so both self-links are ignored.
 const LINKCHECK_IGNORE = [
     r"^https://epiawareadtools\.epiaware\.org/stable",
     r"github\.com/EpiAware/EpiAwareADTools\.jl/discussions",
@@ -100,6 +101,7 @@ const TUTORIALS = Pair{String, Any}[
     "Getting started" => [
         "Installation" => "getting-started/installation.md",
     ],
+    "Differentiating a Gamma CDF and quantile" => "gamma-gradients.md",
 ]
 
 # How-to guides, listed under "How-to guides" in the generated nav.
@@ -123,6 +125,8 @@ const PACKAGE_SECTIONS = Pair{String, Any}[
             "tools/logsumexp-stream.md",
         "Reparameterisation trick: fixed_draw/ad_eltype" =>
             "tools/reparameterisation.md",
+        "Matrix exponential: matrix_exp" => "tools/matrix-exp.md",
+        "Methods added to Distributions" => "tools/distributions-methods.md",
     ],
 ]
 

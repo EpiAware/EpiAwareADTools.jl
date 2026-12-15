@@ -2,7 +2,7 @@
 # suite in `scenarios.jl`: those check end-to-end gradient agreement at scenario
 # tolerance (~1e-6); these pin the implementation-level guarantees (agreement
 # with Distributions.jl, the `x == 0` guard, tail accuracy, and the `truncated`
-# constructor issue #80 reported) that no scenario exercises directly. Mirrors
+# constructor failure reported) that no scenario exercises directly. Mirrors
 # `beta_ad.jl`'s structure for the Student-t counterpart.
 #
 # `_t_cdf` composes over `_beta_cdf` rather than carrying rules of its own, so
@@ -36,8 +36,8 @@ end
     # tail through the complementary branch) has lost most of its significant
     # digits. Ground truth is the leading term of the incomplete beta as its
     # argument goes to zero, `I_u(p, q) → u^p / (p B(p, q))`, which gives
-    # `P(T_ν ≤ -x) → (ν / x^2)^(ν/2) / (ν B(ν/2, 1/2))` — independent of the
-    # implementation and of Distributions.jl.
+    # `P(T_ν ≤ -x) → (ν / x^2)^(ν/2) / (ν B(ν/2, 1/2))`, independent of
+    # the implementation and of Distributions.jl.
     using SpecialFunctions: logbeta
     using EpiAwareADTools: _t_logcdf, _t_logccdf
 
@@ -81,7 +81,7 @@ end
 @testitem "truncated Student-t gradient matches central differences" tags = [
     :ad, :forwarddiff,
 ] begin
-    # Issue #80's own reproduction. `truncated` normalises eagerly, so
+    # The original reproduction. `truncated` normalises eagerly, so
     # building the distribution calls `logcdf` before any density is
     # evaluated; without the `Dual` methods this errors inside
     # `SpecialFunctions.beta_inc` rather than returning a wrong number.

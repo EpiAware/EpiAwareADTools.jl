@@ -2,11 +2,16 @@ module EpiAwareADToolsEnzymeExt
 
 using EpiAwareADTools: primal, _gamma_cdf, _gamma_cdf_value_and_partials,
     _gamma_logccdf, _gamma_logccdf_value_and_partials,
+    _gamma_logcdf, _gamma_logcdf_value_and_partials,
+    _beta_logcdf, _beta_logcdf_value_and_partials,
+    _beta_logccdf, _beta_logccdf_value_and_partials,
     _beta_cdf, _beta_cdf_value_and_partials,
     _skellam_cdf, _skellam_cdf_value_and_partials,
-    NonDifferentiable
-using Enzyme: Enzyme
-using Enzyme.EnzymeRules: EnzymeRules
+    _NonDifferentiable, matrix_exp, matrix_expm1, matrix_exp_frechet
+using EpiAwareADTools: EpiAwareADTools
+using Enzyme: Enzyme, BatchDuplicated, Const, Duplicated
+using Enzyme.EnzymeRules: EnzymeRules, AugmentedReturn, FwdConfig,
+    RevConfigWidth, needs_primal, needs_shadow
 using LinearAlgebra: dot
 using SpecialFunctions: gamma, digamma
 
@@ -19,16 +24,11 @@ using SpecialFunctions: gamma, digamma
 # Mooncake `@zero_derivative` rule.
 EnzymeRules.inactive(::typeof(primal), args...) = nothing
 
-# `NonDifferentiable` (EpiAwareADTools#37): the same `inactive` marking,
-# generalised from the one specific function `primal` to ANY instance of the
-# wrapper type, regardless of the wrapped function `F` — one registration
-# covers every user function wrapped with `nondifferentiable`, including a
-# closure, since dispatch matches on the wrapper's own (unparametrised)
-# type. Enzyme treats the whole call as a constant in every mode (confirmed
-# directly: this also silently zeroes a captured value's contribution if the
-# wrapped closure closes over a live differentiated value rather than
-# receiving it as an argument — see `nondifferentiable`'s docstring).
-EnzymeRules.inactive(::NonDifferentiable, args...) = nothing
+# `_NonDifferentiable`: the same `inactive` marking for any instance of the
+# wrapper type, whatever the wrapped function, closures included. Enzyme
+# treats the whole call as a constant in every mode, which also zeroes a
+# captured value's contribution (see `nondifferentiable`'s docstring).
+EnzymeRules.inactive(::_NonDifferentiable, args...) = nothing
 
 # `EnzymeRules.@easy_rule` expands into both the reverse-mode
 # (`augmented_primal` / `reverse`) and forward-mode (`forward`) rules for
@@ -49,10 +49,10 @@ EnzymeRules.@easy_rule(
 )
 
 # `EnzymeRules.@easy_rule` for `_gamma_logccdf`, the `_gamma_cdf` rule's
-# log-space survival counterpart (EpiAwareADTools#47). The analytical
-# (dk, dθ, dx) come from `_gamma_logccdf_value_and_partials` in
-# `src/gamma_ad.jl`, the same source-of-truth helper the ChainRules rrule and
-# the ForwardDiff Dual path use.
+# log-space survival counterpart. The analytical (dk, dθ, dx) come from
+# `_gamma_logccdf_value_and_partials` in `src/gamma_ad.jl`, the same
+# source-of-truth helper the ChainRules rrule and the ForwardDiff Dual path
+# use.
 EnzymeRules.@easy_rule(
     _gamma_logccdf(k::Real, θ::Real, x::Real),
     @setup(
@@ -65,23 +65,58 @@ EnzymeRules.@easy_rule(
 )
 
 # Rule for `SpecialFunctions.gamma`, derivative `d/dx Γ(x) = Γ(x) ψ(x)` (`Ω`
-# binds to the primal `Γ(x)`; same formula as the ChainRules `gamma` frule/rrule
-# that Mooncake/ReverseDiff pick up). Enzyme's own `EnzymeSpecialFunctionsExt`
-# ships no `gamma` rule and instead mis-lowers `gamma(x)` to the `loggamma`
-# known-op, returning `ψ(x)` — wrong by a factor of `Γ(x)` in both modes
-# (an upstream Enzyme bug). The `_gamma_cdf_value_and_partials`
-# helper calls `pdf(Gamma(...))`, which uses `gamma` outside the `_gamma_cdf`
-# rule, so this keeps the shape partial correct.
+# binds to the primal `Γ(x)`; same formula as the ChainRules `gamma`
+# frule/rrule that Mooncake/ReverseDiff pick up). Enzyme's own
+# `EnzymeSpecialFunctionsExt` ships no `gamma` rule and instead mis-lowers
+# `gamma(x)` to the `loggamma` known-op, returning `ψ(x)` — wrong by a factor
+# of `Γ(x)` in both modes (an upstream Enzyme bug). The
+# `_gamma_cdf_value_and_partials` helper calls `pdf(Gamma(...))`, which uses
+# `gamma` outside the `_gamma_cdf` rule, so this keeps the shape partial
+# correct.
 EnzymeRules.@easy_rule(gamma(x::Real), (Ω * digamma(x),))
 
-# `EnzymeRules.@easy_rule` for `_beta_cdf`, the `_gamma_cdf` rule's counterpart.
-# The analytical (dα, dβ, dx) come from `_beta_cdf_value_and_partials` in
-# `src/beta_ad.jl`, the same source-of-truth helper the ChainRules rrule and
-# the ForwardDiff Dual path use. Routing `_beta_cdf` through this rule avoids
-# Enzyme differentiating `SpecialFunctions.beta_inc` directly, and — since
-# Enzyme never traces into the black-box helper — the `gamma(x)` mis-lowering
-# noted above cannot affect the `pdf(Beta(...))` call `_beta_cdf_value_and_partials`
-# makes for `dx` either.
+# `EnzymeRules.@easy_rule` for the log-space CDFs `_gamma_logcdf`,
+# `_beta_logcdf` and `_beta_logccdf`, with the partials from the matching
+# `_value_and_partials` helpers in `src/log_cdf_ad.jl`.
+EnzymeRules.@easy_rule(
+    _gamma_logcdf(k::Real, θ::Real, x::Real),
+    @setup(
+        _vp = _gamma_logcdf_value_and_partials(k, θ, x),
+        dk = _vp[2],
+        dθ = _vp[3],
+        dx = _vp[4],
+    ),
+    (dk, dθ, dx)
+)
+EnzymeRules.@easy_rule(
+    _beta_logcdf(α::Real, β::Real, x::Real),
+    @setup(
+        _vp = _beta_logcdf_value_and_partials(α, β, x),
+        dα = _vp[2],
+        dβ = _vp[3],
+        dx = _vp[4],
+    ),
+    (dα, dβ, dx)
+)
+EnzymeRules.@easy_rule(
+    _beta_logccdf(α::Real, β::Real, x::Real),
+    @setup(
+        _vp = _beta_logccdf_value_and_partials(α, β, x),
+        dα = _vp[2],
+        dβ = _vp[3],
+        dx = _vp[4],
+    ),
+    (dα, dβ, dx)
+)
+
+# `EnzymeRules.@easy_rule` for `_beta_cdf`, the `_gamma_cdf` rule's
+# counterpart. The analytical (dα, dβ, dx) come from
+# `_beta_cdf_value_and_partials` in `src/beta_ad.jl`, the same
+# source-of-truth helper the ChainRules rrule and the ForwardDiff Dual path
+# use. Routing `_beta_cdf` through this rule avoids Enzyme differentiating
+# `SpecialFunctions.beta_inc` directly, and, since Enzyme never traces into
+# the helper, the `gamma(x)` mis-lowering noted above cannot affect the
+# `pdf(Beta(...))` call it makes for `dx` either.
 EnzymeRules.@easy_rule(
     _beta_cdf(α::Real, β::Real, x::Real),
     @setup(
@@ -193,6 +228,73 @@ function EnzymeRules.forward(
     else
         return nothing
     end
+end
+
+# Matrix exponential rules, so Enzyme calls the Frechet derivative and does not
+# differentiate the scaling-and-squaring loop. `matrix_expm1` has the same
+# derivative as `matrix_exp`.
+#
+# Forward mode: Enzyme differentiates the `matrix_exp` loop directly, two to
+# three times faster than the Frechet derivative, whose block matrix is twice
+# the size. `matrix_expm1` needs a rule because its loop raises a runtime
+# activity error under strict forward mode. The rules cover single and batched
+# directions.
+function EnzymeRules.forward(
+        config::FwdConfig, ::Const{typeof(matrix_expm1)},
+        ::Type{<:Duplicated}, A::Duplicated
+    )
+    Y = matrix_expm1(A.val)
+    dY = matrix_exp_frechet(A.val, A.dval)
+    needs_primal(config) && needs_shadow(config) &&
+        return Duplicated(Y, dY)
+    needs_shadow(config) && return dY
+    needs_primal(config) && return Y
+    return nothing
+end
+
+function EnzymeRules.forward(
+        config::FwdConfig, ::Const{typeof(matrix_expm1)},
+        ::Type{<:BatchDuplicated}, A::BatchDuplicated
+    )
+    Y = matrix_expm1(A.val)
+    dY = map(d -> matrix_exp_frechet(A.val, d), A.dval)
+    needs_primal(config) && needs_shadow(config) &&
+        return BatchDuplicated(Y, dY)
+    needs_shadow(config) && return dY
+    needs_primal(config) && return Y
+    return nothing
+end
+
+# Reverse mode, width one, for both functions.
+for f in (:matrix_exp, :matrix_expm1)
+    @eval begin
+        function EnzymeRules.augmented_primal(
+                config::RevConfigWidth{1}, ::Const{typeof($f)},
+                ::Type{<:Duplicated}, A::Duplicated
+            )
+            Y = $f(A.val)
+            shadow = needs_shadow(config) ? zero(Y) : nothing
+            out = needs_primal(config) ? Y : nothing
+            return AugmentedReturn(out, shadow, (copy(A.val), shadow))
+        end
+
+        function EnzymeRules.reverse(
+                config::RevConfigWidth{1}, ::Const{typeof($f)},
+                ::Type{<:Duplicated}, tape, A::Duplicated
+            )
+            Aval, Ybar = tape
+            isnothing(Ybar) && return (nothing,)
+            A.dval .+= matrix_exp_frechet(Aval', Ybar)
+            fill!(Ybar, zero(eltype(Ybar)))
+            return (nothing,)
+        end
+    end
+end
+
+# The named exception to strict Enzyme for DynamicPPL model evaluation; the
+# reason is in the docstring of `dynamicppl_runtime_activity`.
+function EpiAwareADTools.dynamicppl_runtime_activity(mode::Enzyme.Mode)
+    return Enzyme.set_runtime_activity(mode)
 end
 
 end

@@ -14,23 +14,27 @@ Automatic-differentiation safety machinery for the EpiAware modelling stack.
 
 ## Why EpiAwareADTools?
 
-EpiAwareADTools is the EpiAware org's shared home for AD-safety machinery and AD
-workarounds.
-It is deliberately framed as fixes we host while we try to fix things upstream:
-every entry is documented with the upstream package or issue where it ideally
-belongs, and each is deleted once that upstream fix lands.
+- Gradient-based inference needs every density, CDF and quantile in a model to differentiate, and several functions in `Distributions.jl` and `SpecialFunctions.jl` do not.
+- The `Gamma` and `Beta` CDFs have no derivative in their shape parameters, because `gamma_inc` and `beta_inc` leave it unimplemented.
+- Quantiles have no parameter derivative either, because `gamma_inc_inv` and `beta_inc_inv` carry none.
+- A workaround written in one package gets rewritten in the next, so these live here once.
+- Wrapper packages overload one set of hooks for their own component types, so their densities differentiate on ForwardDiff, ReverseDiff, Enzyme and Mooncake.
 
-Five families make up the current surface.
+## Features
 
 - The tape-strip pair `primal` and `primal_distribution` reduce an AD-wrapped
   scalar or distribution to its underlying primal, keeping a non-differentiable
   hyperparameter (an integration window, a clamp location) off the AD path on
   every backend.
 - The AD-safe evaluation hooks (`cdf_ad_safe`, `logcdf_ad_safe`,
-  `ccdf_ad_safe`, `logccdf_ad_safe`, and `pdf_ad_safe`) let a wrapper package
-  overload CDF evaluation for its own component types, backed by analytic
-  `Gamma` and `Beta` CDF derivatives that `SpecialFunctions` leaves
+  `ccdf_ad_safe`, `logccdf_ad_safe`, `pdf_ad_safe`, and `logpdf_ad_safe`) let a
+  wrapper package overload CDF evaluation for its own component types, backed by
+  analytic `Gamma` and `Beta` CDF derivatives that `SpecialFunctions` leaves
   unimplemented.
+- `quantile_ad_safe` differentiates a quantile in both the distribution
+  parameters and the probability by two Newton implicit-function steps from a
+  non-differentiable primal quantile, standing in for the missing parameter
+  derivatives of `gamma_inc_inv` and `beta_inc_inv`.
 - `nondifferentiable` generalises the tape-strip discipline to an arbitrary
   user-supplied function: a deliberate, user-facing opt-out from
   differentiation, never a hidden default.
@@ -40,6 +44,9 @@ Five families make up the current surface.
 - The reparameterisation pair `fixed_draw` and `ad_eltype` pins a random draw
   as a constant realisation the parameters vary against, and resolves the type
   a parameter-dependent accumulator combined with such a draw is seeded at.
+- `matrix_exp` is a matrix exponential that runs on ForwardDiff duals and
+  ReverseDiff tracked values, with Fréchet-derivative rules for the other
+  backends.
 
 Per-backend behaviour for ForwardDiff, ReverseDiff, Enzyme, Mooncake, and
 ChainRulesCore is supplied by package extensions loaded when each backend is
@@ -52,6 +59,7 @@ full walkthrough.
 
 ```julia
 using EpiAwareADTools, Distributions
+using EpiAwareADTools: primal
 
 # AD-safe Gamma CDF, differentiable in shape/scale on every supported backend.
 cdf_ad_safe(Gamma(2.0, 1.0), 3.0)

@@ -5,7 +5,8 @@ EpiAwareADTools = "908e2895-a690-4874-a954-ca006cb9734d"
 
 [sources]
 EpiAwareADTools = {path = "../.."}
+EpiAwarePackageTools = {url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "0e0334d8b1d2b62a8965273b120086b5850590ed"}
 
 [compat]
-EpiAwarePackageTools = "0.5"
+EpiAwarePackageTools = "0.6"
 JET = "0.11, 0.12, 0.13"

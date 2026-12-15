@@ -1,27 +1,22 @@
-# A user-facing, deliberate opt-out from differentiation (EpiAwareADTools#37,
-# part of the AD/numerics epic #35). The internal tape-strip pair
-# `primal`/`primal_distribution` and the per-backend
-# `@non_differentiable`/`inactive`/`@zero_derivative` rules already give
-# `primal` itself this discipline; `nondifferentiable` generalises the SAME
-# recipe to an arbitrary user-supplied function, written ONCE here rather
-# than per user function, so a caller reaches for it deliberately instead of
-# threading `primal` through their own code by hand.
+# A user-facing, deliberate opt-out from differentiation. It applies the
+# tape-strip discipline of `primal` to an arbitrary user-supplied function,
+# so a caller does not thread `primal` through their own code by hand.
 
 @doc """
 A callable wrapper holding a function out of differentiation.
 
-`NonDifferentiable(f)` (built via [`nondifferentiable`](@ref); use that, not
+`_NonDifferentiable(f)` (built via [`nondifferentiable`](@ref); use that, not
 this type, as the public entry point) strips every argument to its primal
 via [`primal`](@ref) before calling `f`, and also strips `f`'s RESULT the
 same way, so the call contributes no derivative on any supported backend
 regardless of what `f` itself does internally — see [`nondifferentiable`](@ref)
 for the full contract.
 """
-struct NonDifferentiable{F}
+struct _NonDifferentiable{F}
     f::F
 end
 
-function (nd::NonDifferentiable)(args...)
+function (nd::_NonDifferentiable)(args...)
     return primal(nd.f(map(primal, args)...))
 end
 
@@ -70,7 +65,7 @@ differentiated.
 
 # Examples
 ```jldoctest
-julia> using EpiAwareADTools
+julia> using EpiAwareADTools: nondifferentiable
 
 julia> window_midpoint(lo, hi) = (lo + hi) / 2;
 
@@ -80,4 +75,4 @@ julia> frozen_midpoint(0.0, 1.0)
 0.5
 ```
 """
-nondifferentiable(f) = NonDifferentiable(f)
+nondifferentiable(f) = _NonDifferentiable(f)

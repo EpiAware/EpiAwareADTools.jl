@@ -4,6 +4,7 @@ AlgebraOfGraphics = "cbdf2221-f076-402e-a563-3d30da359d67"
 CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
 Chairmarks = "0ca39b1e-fe0b-4e98-acfc-b1656634c4de"
 DataFramesMeta = "1313f7d8-7da2-5740-9ea0-a2ca25f37964"
+DifferentiationInterface = "a0c0ee7d-e4b9-4e03-894e-1c5f64a51d63"
 DifferentiationInterfaceTest = "a82114a7-5aa3-49a8-9643-716bb13727a3"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
@@ -21,18 +22,20 @@ SurvivalDistributions = "7121986e-ae89-4673-ae4e-1cb822919a18"
 [sources]
 ADFixtures = {path = "../test/ADFixtures"}
 EpiAwareADTools = {path = ".."}
+EpiAwarePackageTools = {url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "0e0334d8b1d2b62a8965273b120086b5850590ed"}
 
 [compat]
 AlgebraOfGraphics = "0.13"
 CairoMakie = "0.15.13"
 Chairmarks = "1"
 DataFramesMeta = "0.15.6"
+DifferentiationInterface = "0.7"
 DifferentiationInterfaceTest = "0.11.0"
 Distributions = "0.25.92"
 Documenter = "1"
 DocumenterCitations = "1"
 DocumenterVitepress = "0.3"
-EpiAwarePackageTools = "0.5.3"
+EpiAwarePackageTools = "0.6"
 ForwardDiff = "0.10, 1"
 Literate = "2"
 Markdown = "1.11"
