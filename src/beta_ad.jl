@@ -96,13 +96,11 @@ end
 # Only valid for `x <= p/(p+q)`; the caller applies the reflection symmetry
 # for the complementary regime. `maxiter` caps the term count needed for
 # the hardest cases this package's tests validate against `beta_inc` at
-# widely disparate `p`/`q` near the `x` boundary: the original
-# 100-term default left ~1e-5 relative error in the primal there (and,
-# combined with the overflow below, NaN shape partials). The loop below
-# exits as soon as the ratios the final formulas depend on stop moving
-# (see `rtol`), so well-behaved, balanced-shape calls — the common case —
-# converge in far fewer terms and do not pay for the 1000-term ceiling only
-# the disparate regime needs.
+# widely disparate `p`/`q` near the `x` boundary; 100 terms leave ~1e-5
+# relative error in the primal there. The loop exits as soon as the ratios
+# the final formulas depend on stop moving (see `rtol`), so well-behaved,
+# balanced-shape calls converge in far fewer terms and do not pay for the
+# 1000-term ceiling only the disparate regime needs.
 #
 # For widely disparate `p`/`q` near the `x` boundary, the raw A_n/B_n
 # accumulators (and their derivative counterparts) can grow past the float
@@ -110,11 +108,9 @@ end
 # `A * dB_p / B^2` combination into `Inf/Inf` or `Inf - Inf` (NaN). Each
 # iteration rescales the current accumulators (and the previous iterate
 # about to feed the next one) by their shared magnitude once it crosses
-# `sqrt(floatmax(T))` — type-dependent, so Float32 (whose `floatmax` of
-# ~3.4e38 sits ~62 orders below the fixed `1e100` trigger this replaces,
-# which therefore could never fire before Float32 overflow) is guarded
-# too, with half the exponent range left as headroom against the few
-# orders of per-iteration growth. The two-term recurrence is linear and
+# `sqrt(floatmax(T))`. The threshold is type-dependent, so Float32 is
+# guarded too, with half the exponent range left as headroom against the
+# few orders of per-iteration growth. The two-term recurrence is linear and
 # homogeneous in each of the A- and B-histories, so dividing every tracked
 # quantity — A, B and both derivative pairs — by the same factor leaves
 # every ratio the final formulas use (`A / B`, `dA_p / B`, `A * dB_p / B^2`)
@@ -150,12 +146,10 @@ function _rib_value_and_partials(
     # `dA_p / B` and `dB_p / B` individually keep drifting for hundreds of
     # iterations even in the well-behaved cases below (a redundant degree
     # of freedom in how the recurrence splits between the two), but that
-    # drift cancels in `G_p`/`G_q`, which converge in a handful of terms;
-    # tracking the raw ratios instead of this combination was tried and
-    # measured to never trigger the exit before `maxiter`, defeating the
-    # point. `r_A` (and thus `G_p`/`G_q`) survives the rescaling below
-    # unaffected, since numerator and denominator share the same factor
-    # `s`.
+    # drift cancels in `G_p`/`G_q`, which converge in a handful of terms,
+    # whereas the raw ratios would not trigger the exit before `maxiter`.
+    # `r_A` (and thus `G_p`/`G_q`) survives the rescaling below unaffected,
+    # since numerator and denominator share the same factor `s`.
     r_A = A / B
     G_p = dA_p / B - r_A * dB_p / B
     G_q = dA_q / B - r_A * dB_q / B
@@ -210,11 +204,12 @@ function _rib_value_and_partials(
         r_A, G_p, G_q = r_A_new, G_p_new, G_q_new
         converged && break
     end
-    # An under-converged return is quieter than the NaN it replaced,
-    # so leave a trace; the disparate-shape tests assert a wide margin
-    # against this ceiling.
-    converged ||
-        @debug "_rib_value_and_partials hit maxiter without converging" x p q maxiter
+    # An under-converged return is otherwise silent, so leave a trace; the
+    # disparate-shape tests assert a wide margin against this ceiling.
+    converged || @debug(
+        "_rib_value_and_partials hit maxiter without converging",
+        x, p, q, maxiter
+    )
 
     logK = p * log(x) + (q - 1) * log1p(-x) - log(p) - logbeta(p, q)
     K = exp(logK)

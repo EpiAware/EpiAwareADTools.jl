@@ -147,9 +147,9 @@ end
 @noinline function _unreconstructable(d, D)
     throw(
         ArgumentError(
-            "primal_distribution cannot rebuild a $(typeof(d)): its `params` " *
-                "do not match a `$(D)` constructor. Define a `primal_distribution` " *
-                "method for this type."
+            "primal_distribution cannot rebuild a $(typeof(d)): its " *
+                "`params` do not match a `$(D)` constructor. Define a " *
+                "`primal_distribution` method for this type."
         )
     )
 end

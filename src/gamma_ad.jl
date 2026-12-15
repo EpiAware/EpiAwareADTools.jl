@@ -12,12 +12,11 @@ relative `rtol` therefore takes about
 ```
 
 terms, which grows like `√a` along `z ≈ a`. Half again the decay
-estimate is carried as margin. The fixed 10,000 this replaces was
-exhausted above shape `~4e5` and truncated the sum silently, costing 5%
-relative accuracy at shape `1e6` and all of it by `1e7`.
+estimate is carried as margin. A fixed budget of 10,000 is exhausted
+above shape `~4e5` and truncates the sum silently, costing 5% relative
+accuracy at shape `1e6` and all of it by `1e7`.
 
-The floor keeps every shape below `~4e5` on exactly the iteration
-sequence it had before, so nothing in the reachable range moves. The
+The floor of 10,000 terms applies to every shape below `~4e5`. The
 ceiling bounds the worst case at a few milliseconds and binds only above
 shape `~4e8`. Non-finite inputs fall back to the floor rather than
 throwing on the `Int` conversion; the series' own `z <= 0` guard and the
@@ -88,9 +87,8 @@ magnitude better than the quotient wherever `z - a` is large, well
 before the `√eps` switchover hands over to it.
 
 `maxiter` defaults to [`_grad_p_a_maxiter`](@ref) rather than a fixed
-count so the series always runs to its own convergence. A fixed 10,000
-silently truncated above shape `~4e5` — 5% relative error at shape `1e6`
-and complete loss by `1e7`, since the term count grows like `√a`.
+count so the series always runs to its own convergence: the term count
+grows like `√a`, so any fixed count silently truncates at large shape.
 
 # References
 
@@ -221,10 +219,11 @@ Unlike the naive `log1p(-_gamma_cdf(k, θ, x))`, this never forms the CDF as a
 literal float and subtracts it from `1`: [`_gamma_logQ`](@ref) reads the
 survival from `SpecialFunctions.gamma_inc`'s own second output, computed
 independently of the CDF, so precision survives far into the right tail
-where the CDF itself has already rounded to exactly `1`. AD coverage follows the same per-backend pattern as
-`_gamma_cdf`: [`_gamma_logccdf_value_and_partials`](@ref) supplies the
-shared primal and partials the ChainRules rule, the ForwardDiff `Dual`
-methods, and the Enzyme rule all consume.
+where the CDF itself has already rounded to exactly `1`. AD coverage
+follows the same per-backend pattern as `_gamma_cdf`:
+[`_gamma_logccdf_value_and_partials`](@ref) supplies the shared primal and
+partials the ChainRules rule, the ForwardDiff `Dual` methods, and the Enzyme
+rule all consume.
 """
 function _gamma_logccdf(k::Real, θ::Real, x::Real)
     x <= 0 && return zero(k) * zero(θ) * zero(x)
@@ -319,7 +318,7 @@ contributing, and stopping on `tₙ` there silently truncates `S'`. Used by
 [`_gamma_logccdf_value_and_partials`](@ref) once
 `Q < √eps(T)` (`~1.5e-8` in Float64): there `z - a ≳ 16` for any shape,
 so the truncation error is at worst `~1e-7` and falls exponentially with
-depth, while the exact `∂P/∂a / Q` quotient it replaces is *losing* a
+depth, while the exact `∂P/∂a / Q` quotient is *losing* a
 digit for every decade `Q` drops (measured against finite differences of
 the stock `logccdf`, both paths hold `~1e-6` relative error or better at
 the crossover, the series reaching `~1e-12` once `Q < 1e-10`). The

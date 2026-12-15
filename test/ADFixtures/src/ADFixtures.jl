@@ -89,9 +89,10 @@ function backends()
             backend = AutoMooncake(config = nothing),
         ),
         (name = "Mooncake forward", backend = AutoMooncakeForward()),
-        # Strict Enzyme modes: runtime activity would hide activity bugs, so it is
-        # off. The `_rt_const` rules in the Enzyme extension are exercised under
-        # runtime activity by their own test items in `test/ad/skellam_ad.jl`.
+        # Strict Enzyme modes: runtime activity would hide activity bugs, so it
+        # is off. The `_rt_const` rules in the Enzyme extension are exercised
+        # under runtime activity by their own test items in
+        # `test/ad/skellam_ad.jl`.
         (
             name = "Enzyme reverse",
             backend = AutoEnzyme(
@@ -119,7 +120,9 @@ backend_skip_scenarios() = Dict{String, Set{String}}()
 # Scalar losses of a 3×3 matrix held as a vector, for the matrix exponential
 # scenarios. Top-level functions keep the closures the AD backends see simple.
 _matrix_exp_loss(θ) = sum(abs2, matrix_exp(reshape(θ, 3, 3)))
-_matrix_expm1_loss(θ) = sum(abs2, EpiAwareADTools.matrix_expm1(reshape(θ, 3, 3)))
+function _matrix_expm1_loss(θ)
+    return sum(abs2, EpiAwareADTools.matrix_expm1(reshape(θ, 3, 3)))
+end
 
 
 """
@@ -320,7 +323,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     )
 
     # The location-scale wrapper `μ + σ * TDist(ν)`, differentiated in all
-    # three parameters at once: this is the type the issue's own call site
+    # three parameters at once: this is the type a downstream call site
     # builds, and the one whose stock `logcdf` promotes an untouched `ν` to
     # the AD type on the way into `beta_inc`.
     _push!(
@@ -621,7 +624,9 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     _push!(
         "cdf_ad_safe AffineDistribution Skellam",
         (θ, obs) -> sum(
-            x -> cdf_ad_safe(AffineDistribution(θ[1], θ[2], Skellam(θ[3], θ[4])), x),
+            x -> cdf_ad_safe(
+                AffineDistribution(θ[1], θ[2], Skellam(θ[3], θ[4])), x
+            ),
             obs,
         ),
         [0.5, 1.5, 2.3, 1.7], (Constant(obs_disc_off),)
@@ -639,7 +644,9 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     _push!(
         "logccdf_ad_safe AffineDistribution Binomial -",
         (θ, obs) -> sum(
-            x -> logccdf_ad_safe(AffineDistribution(θ[1], θ[2], Binomial(5, 0.3)), x),
+            x -> logccdf_ad_safe(
+                AffineDistribution(θ[1], θ[2], Binomial(5, 0.3)), x
+            ),
             obs,
         ),
         [0.5, -1.5], (Constant(obs_disc_off),)
@@ -715,8 +722,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     _push_fd!("matrix_expm1 small", _matrix_expm1_loss, 1.0e-3 .* A₀, ())
 
     # `quantile_ad_safe` across incomplete-Gamma/Beta families, TDist,
-    # AffineDistribution, MixtureModel, and deep left/right tails, differentiated
-    # in both distribution parameters and probability `p`.
+    # AffineDistribution, MixtureModel, and deep left/right tails,
+    # differentiated in both distribution parameters and probability `p`.
     _push_fd!(
         "quantile_ad_safe Gamma",
         (θ, _o) -> quantile_ad_safe(Gamma(θ[1], θ[2]), θ[3]),
@@ -806,13 +813,19 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     ]
     _push!(
         "truncated_ad_safe Exponential at lower = 0",
-        (θ, o) -> sum(x -> logpdf(truncated_ad_safe(Exponential(θ[1]); lower = 0.0), x), o),
+        (θ, o) -> sum(
+            x -> logpdf(truncated_ad_safe(Exponential(θ[1]); lower = 0.0), x),
+            o
+        ),
         [2.0], (Constant(obs_trunc),); reference = exp_ref
     )
     _push!(
         "truncated_ad_safe LogNormal at upper = Inf",
         (θ, o) -> sum(
-            x -> logpdf(truncated_ad_safe(LogNormal(θ[1], θ[2]); upper = Inf), x), o
+            x -> logpdf(
+                truncated_ad_safe(LogNormal(θ[1], θ[2]); upper = Inf), x
+            ),
+            o
         ),
         [ln_μ, ln_σ], (Constant(obs_trunc),); reference = ln_ref
     )
@@ -820,7 +833,10 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         "truncated_ad_safe LogNormal at both edges",
         (θ, o) -> sum(
             x -> logpdf(
-                truncated_ad_safe(LogNormal(θ[1], θ[2]); lower = 0.0, upper = Inf), x
+                truncated_ad_safe(
+                    LogNormal(θ[1], θ[2]); lower = 0.0, upper = Inf
+                ),
+                x
             ), o
         ),
         [ln_μ, ln_σ], (Constant(obs_trunc),); reference = ln_ref
@@ -828,14 +844,22 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     _push!(
         "truncated_ad_safe Weibull at upper = Inf",
         (θ, o) -> sum(
-            x -> logpdf(truncated_ad_safe(Weibull(θ[1], θ[2]); upper = Inf), x), o
+            x -> logpdf(
+                truncated_ad_safe(Weibull(θ[1], θ[2]); upper = Inf), x
+            ),
+            o
         ),
         [1.5, 2.0], (Constant(obs_trunc),)
     )
     _push!(
         "truncated_ad_safe Normal at lower = -Inf, interior upper",
         (θ, o) -> sum(
-            x -> logpdf(truncated_ad_safe(Normal(θ[1], θ[2]); lower = -Inf, upper = 6.0), x),
+            x -> logpdf(
+                truncated_ad_safe(
+                    Normal(θ[1], θ[2]); lower = -Inf, upper = 6.0
+                ),
+                x
+            ),
             o
         ),
         [1.0, 1.5], (Constant(obs_trunc),)
@@ -843,7 +867,11 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     _push!(
         "truncated_ad_safe Exponential interior bounds cdf",
         (θ, o) -> sum(
-            x -> cdf(truncated_ad_safe(Exponential(θ[1]); lower = 0.5, upper = 4.0), x), o
+            x -> cdf(
+                truncated_ad_safe(Exponential(θ[1]); lower = 0.5, upper = 4.0),
+                x
+            ),
+            o
         ),
         [2.0], (Constant(obs_trunc),)
     )

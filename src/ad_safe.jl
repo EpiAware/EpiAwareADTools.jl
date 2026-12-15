@@ -16,32 +16,33 @@
 # Upstream target: the whole family exists because `Distributions.cdf`/`logcdf`
 # for `Gamma` route through `SpecialFunctions.gamma_inc` (and StatsFuns'
 # `_gammalogcdf`/`_gammalogccdf`), which carry no shape derivative — the same
-# gap `_gamma_cdf` fills. The hooks are deleted
-# once a Gamma CDF differentiable in its parameters ships upstream and wrapper
-# packages can call `cdf`/`logcdf` directly.
+# gap `_gamma_cdf` fills. The hooks are deleted once a Gamma CDF
+# differentiable in its parameters ships upstream and wrapper packages can call
+# `cdf`/`logcdf` directly.
 #
 # The `TDist` methods (and those for `AffineDistribution` wrapping a t) are the
 # same story one composition further out: a Student-t CDF is a regularised
 # incomplete beta, so `Distributions.logcdf(::TDist)` reaches `beta_inc`
 # through `StatsFuns.tdistlogcdf` and breaks the same way. They route through
-# `_t_cdf` and its companions, which compose over `_beta_cdf`.
-# `tdistlogcdf` is typed `(ν::T, x::T)`, so it promotes an
-# untouched degrees of freedom to the AD type: the break lands even when only
-# the location and scale are differentiated. Derived
-# incomplete-Gamma (`Erlang`, `InverseGamma`, `Chi`, `Chisq`) and
-# incomplete-Beta (`BetaPrime`, `FDist`) families compose over those same
-# `Gamma` and `Beta` hooks.
+# `_t_cdf` and its companions, which compose over `_beta_cdf`. `tdistlogcdf`
+# is typed `(ν::T, x::T)`, so it promotes an untouched degrees of freedom to
+# the AD type: the break lands even when only the location and scale are
+# differentiated. Derived incomplete-Gamma (`Erlang`, `InverseGamma`, `Chi`,
+# `Chisq`) and incomplete-Beta (`BetaPrime`, `FDist`) families compose over
+# those same `Gamma` and `Beta` hooks.
 #
 # The `LogNormal`/`Weibull`/boundary methods guard support endpoints (`u <= 0`)
 # where the underlying formula evaluates `log(max(u, 0))` or `0 * (-Inf)`
 # (`log(max(u, 0))` for `LogNormal` in Distributions.jl `lognormal.jl`,
 # `log1mexp(-zval)` with `zval = (max(u, 0)/θ)^α = 0` for `Weibull` in
 # `weibull.jl`). Both produce `0 * (-Inf)` or `0/0` in the chain rule, so a
-# finite primal comes back with a `NaN` gradient
-# in the Convolved lattice. The guards return typed boundary constants (`_boundary_type(dist, u)`) so AD
-# return types remain uniform across branches.
+# finite primal comes back with a `NaN` gradient. The guards return typed
+# boundary constants (`_boundary_type(dist, u)`) so AD return types remain
+# uniform across branches.
 
-@inline _boundary_type(dist, u::Real) = promote_type(partype(dist), typeof(float(u)))
+@inline function _boundary_type(dist, u::Real)
+    return promote_type(partype(dist), typeof(float(u)))
+end
 
 # `convert(T, x)` that is a compile-time no-op when `x` already has type `T`
 # (the common case), so the identity conversion adds nothing to a differentiated
@@ -56,8 +57,12 @@
 @inline _as_float(::Type{T}, x) where {T <: AbstractFloat} = _as_type(T, x)
 @inline _as_float(::Type, x) = x
 
-@inline _as_gamma(d::Erlang) = Gamma(oftype(float(d.θ), d.α), d.θ; check_args = false)
-@inline _as_gamma(d::Chisq) = Gamma(d.ν / 2, oftype(float(d.ν), 2); check_args = false)
+@inline function _as_gamma(d::Erlang)
+    return Gamma(oftype(float(d.θ), d.α), d.θ; check_args = false)
+end
+@inline function _as_gamma(d::Chisq)
+    return Gamma(d.ν / 2, oftype(float(d.ν), 2); check_args = false)
+end
 
 @inline _as_chisq(d::Chi) = Chisq(d.ν; check_args = false)
 
@@ -195,7 +200,9 @@ function logcdf_ad_safe(dist::TDist, u::Real)
     return _t_logcdf(dist.ν, u)
 end
 
-function logcdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, u::Real)
+function logcdf_ad_safe(
+        dist::Distributions.ContinuousAffineDistribution, u::Real
+    )
     z = (u - dist.μ) / dist.σ
     primal(dist.σ) > 0 && return logcdf_ad_safe(dist.ρ, z)
     return logccdf_ad_safe(dist.ρ, z)
@@ -393,9 +400,9 @@ function logccdf_ad_safe(dist::Beta, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return zero(T)
     u >= 1 && return oftype(one(T), -Inf)
-    # One rule call; `_beta_logccdf` picks the tail. The typed constants above keep
-    # the return type stable across the early returns; `_as_float` is a no-op on
-    # AD number types.
+    # One rule call; `_beta_logccdf` picks the tail. The typed constants above
+    # keep the return type stable across the early returns; `_as_float` is a
+    # no-op on AD number types.
     return _as_float(T, _beta_logccdf(dist.α, dist.β, u))
 end
 
@@ -442,13 +449,17 @@ function logccdf_ad_safe(dist::TDist, u::Real)
     return _t_logccdf(dist.ν, u)
 end
 
-function logccdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, u::Real)
+function logccdf_ad_safe(
+        dist::Distributions.ContinuousAffineDistribution, u::Real
+    )
     z = (u - dist.μ) / dist.σ
     primal(dist.σ) > 0 && return logccdf_ad_safe(dist.ρ, z)
     return logcdf_ad_safe(dist.ρ, z)
 end
 
-function logccdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
+function logccdf_ad_safe(
+        dist::Distributions.DiscreteAffineDistribution, u::Real
+    )
     T = float(_boundary_type(dist, u))
     zp = primal((u - dist.μ) / dist.σ)
     primal(dist.σ) > 0 && return _as_type(T, logccdf_ad_safe(dist.ρ, zp))
@@ -513,7 +524,9 @@ function ccdf_ad_safe(dist::Beta, u::Real)
     u >= 1 && return zero(T)
     # Same single call site and right-tail reflection as `logccdf_ad_safe`.
     flip = primal(u) > 0.5
-    c = _beta_cdf(flip ? dist.β : dist.α, flip ? dist.α : dist.β, flip ? 1 - u : u)
+    c = _beta_cdf(
+        flip ? dist.β : dist.α, flip ? dist.α : dist.β, flip ? 1 - u : u
+    )
     return _as_float(T, flip ? c : 1 - c)
 end
 
@@ -619,14 +632,12 @@ julia> round(pdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
 pdf_ad_safe(dist, t::Real) = pdf(dist, t)
 
 # The stock `pdf(::Beta)` routes through `StatsFuns.betapdf`, which computes
-# `exp(xlogy(α-1, x) + xlog1py(β-1, -x) - logbeta(α, β))`. Enzyme's own rule
-# for `LogExpFunctions.xlog1py`'s first argument is wrong (confirmed against a
-# ForwardDiff/plain-log reference: returns 1.5 instead of the correct ≈0.807
-# for a `Beta(2,1)` density at `x=0.5`) — `xlogy`'s own first-argument
-# derivative is fine, only `xlog1py`'s is affected. Routes around
-# both by using `log`/`log1p` directly, safe here because the `t <= 0 || t >= 1`
-# guard already excludes the `0 * log(0)` edge case `xlogy`/`xlog1py`
-# themselves exist to handle.
+# `exp(xlogy(α-1, x) + xlog1py(β-1, -x) - logbeta(α, β))`. Enzyme's rule for
+# the first argument of `LogExpFunctions.xlog1py` is wrong (1.5 instead of
+# ≈0.807 for a `Beta(2,1)` density at `x=0.5`); `xlogy` is unaffected. This
+# method uses `log`/`log1p` directly, which is safe because the
+# `t <= 0 || t >= 1` guard already excludes the `0 * log(0)` edge case
+# `xlogy`/`xlog1py` exist to handle.
 function pdf_ad_safe(dist::Beta, t::Real)
     T = _boundary_type(dist, t)
     (t <= 0 || t >= 1) && return zero(T)
@@ -641,9 +652,8 @@ const _POSITIVE_SUPPORT_FAMILIES = Union{
 # `DomainError` on `InverseGamma` or yielding `0 * (-Inf) = NaN` partials at
 # `t == 0`); stock `pdf(::LogNormal)` takes `log(zero(x))` at the boundary,
 # so the `-Inf` carries through the chain rule as `0 * (-Inf)` and the
-# gradient comes back `NaN` in the Convolved lattice. Guarding
-# `t <= 0` with the promoted parameter/point type prevents
-# `Union{Float64, Dual}` or `Float32` widening.
+# gradient comes back `NaN`. Guarding `t <= 0` with the promoted
+# parameter/point type prevents `Union{Float64, Dual}` or `Float32` widening.
 function pdf_ad_safe(dist::_POSITIVE_SUPPORT_FAMILIES, t::Real)
     T = _boundary_type(dist, t)
     t <= 0 && return zero(T)
@@ -659,7 +669,9 @@ function pdf_ad_safe(dist::UnivariateMixture, t::Real)
     return _mixture_sum(pdf_ad_safe, dist, t)
 end
 
-function _skellam_pmf(fn::F, dist::Skellam, t::Real, off_support::Float64) where {F}
+function _skellam_pmf(
+        fn::F, dist::Skellam, t::Real, off_support::Float64
+    ) where {F}
     T = float(_boundary_type(dist, t))
     tp = primal(t)
     isnan(tp) && return oftype(one(T), NaN)
@@ -710,7 +722,8 @@ function logpdf_ad_safe(dist::Beta, t::Real)
     T = _boundary_type(dist, t)
     (t <= 0 || t >= 1) && return oftype(one(T), -Inf)
     α, β = dist.α, dist.β
-    return _as_type(T, (α - 1) * log(t) + (β - 1) * log1p(-t) - logbeta(α, β))
+    lp = (α - 1) * log(t) + (β - 1) * log1p(-t) - logbeta(α, β)
+    return _as_type(T, lp)
 end
 
 function logpdf_ad_safe(dist::_POSITIVE_SUPPORT_FAMILIES, t::Real)
@@ -719,7 +732,9 @@ function logpdf_ad_safe(dist::_POSITIVE_SUPPORT_FAMILIES, t::Real)
     return _as_type(T, logpdf(dist, t))
 end
 
-function logpdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, t::Real)
+function logpdf_ad_safe(
+        dist::Distributions.ContinuousAffineDistribution, t::Real
+    )
     z = (t - dist.μ) / dist.σ
     return logpdf_ad_safe(dist.ρ, z) - log(abs(dist.σ))
 end
@@ -738,10 +753,10 @@ const _IFT_QUANTILE_FAMILIES = Union{
 }
 
 # Two-step Newton implicit-function envelope from the frozen primal quantile.
-# Iteration 1 uses the exact primal root `x0` so `x1` has `O(Δθ^2)` error (exact
-# first derivatives on all backends); iteration 2 squares the error to `O(Δθ^4)`,
-# giving exact second-order `ForwardDiff.hessian` derivatives in both bulk and
-# deep log-space tails.
+# Iteration 1 uses the exact primal root `x0` so `x1` has `O(Δθ^2)` error
+# (exact first derivatives on all backends); iteration 2 squares the error to
+# `O(Δθ^4)`, giving exact second-order `ForwardDiff.hessian` derivatives in
+# both bulk and deep log-space tails.
 function _quantile_ad_safe_ift(dist, p::Real)
     p0 = primal(p)
     (0 <= p0 <= 1) ||
@@ -762,9 +777,9 @@ function _quantile_ad_safe_ift(dist, p::Real)
     hi = primal(maximum(dist))
     (lo < x0 < hi) || return x
     # A Newton step that leaves the open support, or is not finite, means the
-    # primal quantile was too far from the root for the step to be useful (the
-    # stock `Beta` quantile is not a root below `p ≈ 1e-78`). Keep the previous
-    # iterate, i.e. the plain quantile, instead of propagating `NaN`.
+    # primal quantile was too far from the root for the step to be useful
+    # (the stock `Beta` quantile is not a root below `p ≈ 1e-78`). Keep the
+    # previous iterate, i.e. the plain quantile, instead of propagating `NaN`.
     inside(xn) = lo < primal(xn) < hi
     if p0 < 1.0e-6
         lp = log(p)
@@ -828,7 +843,9 @@ function quantile_ad_safe(dist::_IFT_QUANTILE_FAMILIES, p::Real)
     return _quantile_ad_safe_ift(dist, p)
 end
 
-function quantile_ad_safe(dist::Distributions.ContinuousAffineDistribution, p::Real)
+function quantile_ad_safe(
+        dist::Distributions.ContinuousAffineDistribution, p::Real
+    )
     q = primal(dist.σ) > 0 ? p : 1 - p
     return dist.μ + dist.σ * quantile_ad_safe(dist.ρ, q)
 end

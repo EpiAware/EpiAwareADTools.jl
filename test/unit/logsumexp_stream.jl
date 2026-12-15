@@ -21,7 +21,8 @@
     )
 
     @test result.terms_used == n
-    @test result.converged == false  # the hard cap, not the run rule, stopped it
+    # The hard cap, not the run rule, stopped it.
+    @test result.converged == false
     @test result.value ≈ logsumexp(fixed)
 end
 

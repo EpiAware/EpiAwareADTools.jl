@@ -78,10 +78,10 @@ end
     :ad, :enzyme, :enzyme_reverse,
 ] begin
     # Pins the `EnzymeRules.@easy_rule` for `_gamma_cdf` in
-    # EpiAwareADToolsEnzymeExt (the original `Enzyme.@import_rrule` lift returned
-    # the wrong ∂P/∂k, ~8% off). The direct rule should match the ForwardDiff
-    # reference on both modes at implementation tolerance — scenario grids only
-    # agree to ~1e-6, where a wrong shape partial can slip through.
+    # EpiAwareADToolsEnzymeExt (an `Enzyme.@import_rrule` lift returns the
+    # wrong ∂P/∂k, ~8% off). The direct rule should match the ForwardDiff
+    # reference on both modes at implementation tolerance — scenario grids
+    # only agree to ~1e-6, where a wrong shape partial can slip through.
     using ADTypes: AutoEnzyme, AutoForwardDiff
     using DifferentiationInterface: gradient
     using Enzyme: Enzyme
@@ -107,10 +107,11 @@ end
 @testitem "Enzyme gamma rule" tags = [:ad, :enzyme, :enzyme_reverse] begin
     # Pins the `SpecialFunctions.gamma` rule in EpiAwareADToolsEnzymeExt. With
     # only EnzymeSpecialFunctionsExt loaded, Enzyme mis-lowers `gamma` to the
-    # `loggamma` known-op and returns `ψ(x)` instead of `Γ(x) ψ(x)` — silently
-    # wrong by a factor of `Γ(x)` in both modes. `_gamma_cdf_value_and_partials`
-    # calls `pdf(Gamma(...))`, which uses `gamma` outside the `_gamma_cdf` rule,
-    # so this gap would corrupt the shape partial of the whole pipeline.
+    # `loggamma` known-op and returns `ψ(x)` instead of `Γ(x) ψ(x)` —
+    # silently wrong by a factor of `Γ(x)` in both modes.
+    # `_gamma_cdf_value_and_partials` calls `pdf(Gamma(...))`, which uses
+    # `gamma` outside the `_gamma_cdf` rule, so this gap would corrupt the
+    # shape partial of the whole pipeline.
     using ADTypes: AutoEnzyme, AutoForwardDiff
     using DifferentiationInterface: gradient
     using Enzyme: Enzyme
@@ -151,11 +152,10 @@ end
 @testitem "_gamma_logccdf matches FiniteDifferences away from the tail" tags = [
     :ad, :forwarddiff,
 ] begin
-    # `_gamma_logccdf_value_and_partials` reuses `_gamma_cdf`'s shape/scale
-    # partials, so this pins that the log-space survival's OWN gradient (not
-    # just its value) is correct where the naive `log1p(-F)` formula it
-    # replaces used to hold up, following the same finite-difference
-    # discipline as `_grad_p_a_series matches FiniteDifferences`.
+    # Pins that the log-space survival's OWN gradient (not just its value)
+    # is correct where the naive `log1p(-F)` formula holds up, following the
+    # same finite-difference discipline as
+    # `_grad_p_a_series matches FiniteDifferences`.
     using FiniteDifferences: central_fdm
     using DifferentiationInterface: AutoFiniteDifferences, gradient
     using ForwardDiff: ForwardDiff

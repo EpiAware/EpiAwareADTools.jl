@@ -12,7 +12,8 @@ const _TAYLOR_TERMS = 30
 # `A / 2^s` with `s` the smallest power that brings the infinity norm to at most
 # one. `primal` keeps the choice of `s` off the AD path.
 function _scale_for_series(A::AbstractMatrix)
-    size(A, 1) == size(A, 2) || throw(DimensionMismatch("matrix must be square"))
+    size(A, 1) == size(A, 2) ||
+        throw(DimensionMismatch("matrix must be square"))
     nrm = primal(maximum(sum(abs, A; dims = 2)))
     isfinite(nrm) || throw(DomainError(nrm, "matrix entries must be finite"))
     s = max(0, ceil(Int, log2(nrm + eps())))
@@ -116,7 +117,9 @@ julia> EpiAwareADTools.matrix_exp_frechet([0.0 0.0; 0.0 0.0], [1.0 2.0; 3.0 4.0]
  3.0  4.0
 ```
 """
-function matrix_exp_frechet(A::AbstractMatrix{<:Real}, E::AbstractMatrix{<:Real})
+function matrix_exp_frechet(
+        A::AbstractMatrix{<:Real}, E::AbstractMatrix{<:Real}
+    )
     n = size(A, 1)
     c = primal(maximum(abs, E))
     iszero(c) && return zeros(promote_type(eltype(A), eltype(E), Float64), n, n)

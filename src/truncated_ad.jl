@@ -44,8 +44,13 @@ function truncated_ad_safe(
         dist::UnivariateDistribution, lower::Union{Real, Nothing},
         upper::Union{Real, Nothing}
     )
-    if !isnothing(lower) && !isnothing(upper) && !(primal(lower) <= primal(upper))
-        throw(ArgumentError("the lower bound must be less or equal than the upper bound"))
+    if !isnothing(lower) && !isnothing(upper) &&
+            !(primal(lower) <= primal(upper))
+        throw(
+            ArgumentError(
+                "the lower bound must be less or equal than the upper bound"
+            )
+        )
     end
     lo = _bound_inside(lower, minimum(dist), <=)
     hi = _bound_inside(upper, maximum(dist), >=)

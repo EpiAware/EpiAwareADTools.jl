@@ -9,8 +9,8 @@ using EpiAwareADTools: primal, _gamma_cdf, _gamma_cdf_value_and_partials,
     _skellam_cdf, _skellam_cdf_value_and_partials,
     _NonDifferentiable, matrix_exp, matrix_expm1, matrix_exp_frechet
 using Enzyme: Enzyme, BatchDuplicated, Const, Duplicated
-using Enzyme.EnzymeRules: EnzymeRules, AugmentedReturn, FwdConfig, RevConfigWidth,
-    needs_primal, needs_shadow
+using Enzyme.EnzymeRules: EnzymeRules, AugmentedReturn, FwdConfig,
+    RevConfigWidth, needs_primal, needs_shadow
 using LinearAlgebra: dot
 using SpecialFunctions: gamma, digamma
 
@@ -23,15 +23,10 @@ using SpecialFunctions: gamma, digamma
 # Mooncake `@zero_derivative` rule.
 EnzymeRules.inactive(::typeof(primal), args...) = nothing
 
-# `_NonDifferentiable`: the same `inactive` marking,
-# generalised from the one specific function `primal` to ANY instance of the
-# wrapper type, regardless of the wrapped function `F` — one registration
-# covers every user function wrapped with `nondifferentiable`, including a
-# closure, since dispatch matches on the wrapper's own (unparametrised)
-# type. Enzyme treats the whole call as a constant in every mode (confirmed
-# directly: this also silently zeroes a captured value's contribution if the
-# wrapped closure closes over a live differentiated value rather than
-# receiving it as an argument — see `nondifferentiable`'s docstring).
+# `_NonDifferentiable`: the same `inactive` marking for any instance of the
+# wrapper type, whatever the wrapped function, closures included. Enzyme
+# treats the whole call as a constant in every mode, which also zeroes a
+# captured value's contribution (see `nondifferentiable`'s docstring).
 EnzymeRules.inactive(::_NonDifferentiable, args...) = nothing
 
 # `EnzymeRules.@easy_rule` expands into both the reverse-mode
@@ -53,10 +48,10 @@ EnzymeRules.@easy_rule(
 )
 
 # `EnzymeRules.@easy_rule` for `_gamma_logccdf`, the `_gamma_cdf` rule's
-# log-space survival counterpart. The analytical
-# (dk, dθ, dx) come from `_gamma_logccdf_value_and_partials` in
-# `src/gamma_ad.jl`, the same source-of-truth helper the ChainRules rrule and
-# the ForwardDiff Dual path use.
+# log-space survival counterpart. The analytical (dk, dθ, dx) come from
+# `_gamma_logccdf_value_and_partials` in `src/gamma_ad.jl`, the same
+# source-of-truth helper the ChainRules rrule and the ForwardDiff Dual path
+# use.
 EnzymeRules.@easy_rule(
     _gamma_logccdf(k::Real, θ::Real, x::Real),
     @setup(
@@ -69,13 +64,14 @@ EnzymeRules.@easy_rule(
 )
 
 # Rule for `SpecialFunctions.gamma`, derivative `d/dx Γ(x) = Γ(x) ψ(x)` (`Ω`
-# binds to the primal `Γ(x)`; same formula as the ChainRules `gamma` frule/rrule
-# that Mooncake/ReverseDiff pick up). Enzyme's own `EnzymeSpecialFunctionsExt`
-# ships no `gamma` rule and instead mis-lowers `gamma(x)` to the `loggamma`
-# known-op, returning `ψ(x)` — wrong by a factor of `Γ(x)` in both modes
-# (an upstream Enzyme bug). The `_gamma_cdf_value_and_partials`
-# helper calls `pdf(Gamma(...))`, which uses `gamma` outside the `_gamma_cdf`
-# rule, so this keeps the shape partial correct.
+# binds to the primal `Γ(x)`; same formula as the ChainRules `gamma`
+# frule/rrule that Mooncake/ReverseDiff pick up). Enzyme's own
+# `EnzymeSpecialFunctionsExt` ships no `gamma` rule and instead mis-lowers
+# `gamma(x)` to the `loggamma` known-op, returning `ψ(x)` — wrong by a factor
+# of `Γ(x)` in both modes (an upstream Enzyme bug). The
+# `_gamma_cdf_value_and_partials` helper calls `pdf(Gamma(...))`, which uses
+# `gamma` outside the `_gamma_cdf` rule, so this keeps the shape partial
+# correct.
 EnzymeRules.@easy_rule(gamma(x::Real), (Ω * digamma(x),))
 
 # `EnzymeRules.@easy_rule` for the log-space CDFs `_gamma_logcdf`,
@@ -112,14 +108,14 @@ EnzymeRules.@easy_rule(
     (dα, dβ, dx)
 )
 
-# `EnzymeRules.@easy_rule` for `_beta_cdf`, the `_gamma_cdf` rule's counterpart.
-# The analytical (dα, dβ, dx) come from `_beta_cdf_value_and_partials` in
-# `src/beta_ad.jl`, the same source-of-truth helper the ChainRules rrule and
-# the ForwardDiff Dual path use. Routing `_beta_cdf` through this rule avoids
-# Enzyme differentiating `SpecialFunctions.beta_inc` directly, and — since
-# Enzyme never traces into the black-box helper — the `gamma(x)` mis-lowering
-# noted above cannot affect the `pdf(Beta(...))` call `_beta_cdf_value_and_partials`
-# makes for `dx` either.
+# `EnzymeRules.@easy_rule` for `_beta_cdf`, the `_gamma_cdf` rule's
+# counterpart. The analytical (dα, dβ, dx) come from
+# `_beta_cdf_value_and_partials` in `src/beta_ad.jl`, the same
+# source-of-truth helper the ChainRules rrule and the ForwardDiff Dual path
+# use. Routing `_beta_cdf` through this rule avoids Enzyme differentiating
+# `SpecialFunctions.beta_inc` directly, and, since Enzyme never traces into
+# the helper, the `gamma(x)` mis-lowering noted above cannot affect the
+# `pdf(Beta(...))` call it makes for `dx` either.
 EnzymeRules.@easy_rule(
     _beta_cdf(α::Real, β::Real, x::Real),
     @setup(
@@ -240,32 +236,34 @@ end
 for f in (:matrix_exp, :matrix_expm1)
     @eval begin
         function EnzymeRules.forward(
-                config::FwdConfig, ::Const{typeof($f)}, ::Type{<:Duplicated},
-                A::Duplicated
+                config::FwdConfig, ::Const{typeof($f)},
+                ::Type{<:Duplicated}, A::Duplicated
             )
             Y = $f(A.val)
             dY = matrix_exp_frechet(A.val, A.dval)
-            needs_primal(config) && needs_shadow(config) && return Duplicated(Y, dY)
+            needs_primal(config) && needs_shadow(config) &&
+                return Duplicated(Y, dY)
             needs_shadow(config) && return dY
             needs_primal(config) && return Y
             return nothing
         end
 
         function EnzymeRules.forward(
-                config::FwdConfig, ::Const{typeof($f)}, ::Type{<:BatchDuplicated},
-                A::BatchDuplicated
+                config::FwdConfig, ::Const{typeof($f)},
+                ::Type{<:BatchDuplicated}, A::BatchDuplicated
             )
             Y = $f(A.val)
             dY = map(d -> matrix_exp_frechet(A.val, d), A.dval)
-            needs_primal(config) && needs_shadow(config) && return BatchDuplicated(Y, dY)
+            needs_primal(config) && needs_shadow(config) &&
+                return BatchDuplicated(Y, dY)
             needs_shadow(config) && return dY
             needs_primal(config) && return Y
             return nothing
         end
 
         function EnzymeRules.augmented_primal(
-                config::RevConfigWidth{1}, ::Const{typeof($f)}, ::Type{<:Duplicated},
-                A::Duplicated
+                config::RevConfigWidth{1}, ::Const{typeof($f)},
+                ::Type{<:Duplicated}, A::Duplicated
             )
             Y = $f(A.val)
             shadow = needs_shadow(config) ? zero(Y) : nothing
@@ -274,8 +272,8 @@ for f in (:matrix_exp, :matrix_expm1)
         end
 
         function EnzymeRules.reverse(
-                config::RevConfigWidth{1}, ::Const{typeof($f)}, ::Type{<:Duplicated},
-                tape, A::Duplicated
+                config::RevConfigWidth{1}, ::Const{typeof($f)},
+                ::Type{<:Duplicated}, tape, A::Duplicated
             )
             Aval, Ybar = tape
             isnothing(Ybar) && return (nothing,)
