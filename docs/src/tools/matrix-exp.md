@@ -9,13 +9,14 @@ Its squaring count and its convergence test depend on the values, so a compiled 
 ## The fix
 
 `matrix_exp(A)` is `exp(A)` by scaling and squaring with a Taylor inner series, written with plain `*` and `+`.
-The series runs to its full 30 terms on the scaled matrix.
+The series stops once every entry of the next term is below machine precision relative to the matching entry of the running sum, and never runs past 30 terms on the scaled matrix.
 Stopping on an absolute tolerance would truncate small entries, such as a density at a short time.
 
 The derivative rules differentiate the exponential itself.
 They use the Fréchet derivative, the upper-right block of `exp([A E; 0 A])`, and never touch the scaling loop.
 The adjoint is the same routine at `A'`, so one function gives the forward and the reverse rule.
-Rules exist for ChainRulesCore, Enzyme (forward, batched forward and reverse), Mooncake and ReverseDiff, and ForwardDiff differentiates the series directly.
+Rules exist for ChainRulesCore, Enzyme reverse, Mooncake and ReverseDiff, and ForwardDiff differentiates the series directly.
+Enzyme forward differentiates the series directly for `matrix_exp`, which is faster than the Fréchet derivative, and has a rule for `matrix_expm1` only.
 
 ```@example matrix-exp
 using EpiAwareADTools, ForwardDiff
