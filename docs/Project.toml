@@ -22,6 +22,7 @@ SurvivalDistributions = "7121986e-ae89-4673-ae4e-1cb822919a18"
 [sources]
 ADFixtures = {path = "../test/ADFixtures"}
 EpiAwareADTools = {path = ".."}
+EpiAwarePackageTools = {url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "0e0334d8b1d2b62a8965273b120086b5850590ed"}
 
 [compat]
 AlgebraOfGraphics = "0.13"
@@ -34,7 +35,7 @@ Distributions = "0.25.92"
 Documenter = "1"
 DocumenterCitations = "1"
 DocumenterVitepress = "0.3"
-EpiAwarePackageTools = "0.5.3"
+EpiAwarePackageTools = "0.6"
 ForwardDiff = "0.10, 1"
 Literate = "2"
 Markdown = "1.11"

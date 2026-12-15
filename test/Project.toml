@@ -36,7 +36,7 @@ DifferentiationInterfaceTest = "0.9, 0.10, 0.11"
 # Floored at 0.25.92: matches the main Project.toml floor (see there for why).
 Distributions = "0.25.92"
 Documenter = "1"
-EpiAwarePackageTools = "0.5.3"
+EpiAwarePackageTools = "0.6"
 ExplicitImports = "1.6"
 ForwardDiff = "0.10, 1"
 LinearAlgebra = "1"
@@ -50,3 +50,4 @@ TestItems = "1"
 
 [sources]
 EpiAwareADTools = {path = ".."}
+EpiAwarePackageTools = {url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "0e0334d8b1d2b62a8965273b120086b5850590ed"}
