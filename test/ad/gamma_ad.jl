@@ -395,32 +395,57 @@ end
 @testitem "_gamma_logccdf shape partial at large shape" tags = [
     :ad, :forwarddiff,
 ] setup = [GammaSeriesReference] begin
-    # Where the series' shape-parameter error actually reaches a caller:
-    # `∂ log Q / ∂a` above the `√eps` switchover is `-∂P/∂a / Q`, so a
-    # relative error in the series lands undiluted in `dk`. Below the
-    # switchover `_dlogQ_da_tail_series` takes over and the error vanishes.
-    # The tail-series column is measured here too, because at these shapes
-    # it is the more accurate of the two well before the switchover fires —
-    # the evidence for widening that boundary.
+    # The quotient `-∂P/∂a / Q` carries an absolute rounding error from the
+    # series that `Q` does not dilute, so at large shape it is the less
+    # accurate path well above the `√eps` switchover. `dk` is chosen between
+    # the quotient and `_dlogQ_da_tail_series` by which is more accurate, so
+    # it holds `1e-11` at these points, measured against a 512-bit reference.
     using SpecialFunctions: gamma_inc
-    using EpiAwareADTools: _gamma_logccdf_value_and_partials,
-        _dlogQ_da_tail_series
+    using EpiAwareADTools: _gamma_logccdf_value_and_partials
 
-    for (k, t, quotient_bound) in [
-            (1.0e3, 5.0, 1.0e-6), (1.0e5, 3.0, 1.0e-8), (1.0e5, 5.0, 1.0e-4),
-        ]
+    for (k, t) in [(1.0e3, 3.0), (1.0e3, 5.0), (1.0e5, 3.0), (1.0e5, 5.0)]
         z = k + t * sqrt(k)
         truth = setprecision(BigFloat, 512) do
             -ref_grad_p_a(k, z) / last(gamma_inc(BigFloat(k), BigFloat(z)))
         end
         _, dk, _, _ = _gamma_logccdf_value_and_partials(k, 1.0, z)
         @test isfinite(dk) && dk > 0
-        @test abs(dk - Float64(truth)) <= quotient_bound * abs(truth)
-        # The unused branch, at the same point, is six or more orders of
-        # magnitude better.
-        tail = _dlogQ_da_tail_series(k, z)
-        @test abs(tail - Float64(truth)) <= 1.0e-11 * abs(truth)
+        @test abs(dk - Float64(truth)) <= 1.0e-11 * abs(truth)
     end
+end
+
+@testitem "_use_dlogQ_tail picks the more accurate shape partial" tags = [
+    :ad, :forwarddiff,
+] begin
+    using EpiAwareADTools: _use_dlogQ_tail
+
+    # Small shape at `Q = 1e-3`: `z - a` is only `5.9`, so the quotient wins.
+    @test !_use_dlogQ_tail(1.0, 6.9, 1.0e-3)
+    # Large shape at the same `Q`: `z - a ≈ 98`, so the series wins.
+    @test _use_dlogQ_tail(1.0e3, 1098.0, 1.0e-3)
+    # Below `√eps` the quotient is never used, at any shape.
+    @test _use_dlogQ_tail(1.0, 20.0, 1.0e-9)
+    @test _use_dlogQ_tail(1.0e5, 1.0e5 + 3000.0, 1.0e-12)
+    # `Float32` has its own `√eps`.
+    @test _use_dlogQ_tail(1.0f0, 12.0f0, 1.0f-4)
+end
+
+@testitem "_dlogQ_da_tail_series budget grows with the shape" tags = [
+    :ad, :forwarddiff,
+] begin
+    using EpiAwareADTools: _dlogQ_da_tail_series, _dlogQ_da_maxiter
+
+    @test _dlogQ_da_maxiter(10.0, 30.0) == 2500
+    @test _dlogQ_da_maxiter(1.0e6, 1.0e6 + 5000.0) > 2500
+    @test _dlogQ_da_maxiter(NaN, 1.0) == 2500
+
+    # Above shape `~2e5` a fixed `2500` terms truncated the sum. The sized
+    # budget agrees with a budget far larger than needed.
+    a = 1.0e6
+    z = a + 4 * sqrt(a)
+    sized = _dlogQ_da_tail_series(a, z)
+    ample = _dlogQ_da_tail_series(a, z; maxiter = 1_000_000)
+    @test sized ≈ ample rtol = 1.0e-13
 end
 
 @testitem "_gamma_cdf nested Dual Hessian and mixed-tag derivatives" tags = [

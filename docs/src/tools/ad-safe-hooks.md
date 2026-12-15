@@ -190,7 +190,9 @@ julia> round(cdf_ad_safe(ds, 1); digits = 6), round(ccdf_ad_safe(ds, 1); digits 
     Its *value* therefore tracks the stock `logccdf` at implementation tolerance across the whole domain, including deep into the right tail where `F` itself has already rounded to `1`.
     The *gradient* stays finite and accurate to arbitrary tail depth as well.
     The `x` and `θ` partials reduce to the hazard-type ratio `f/Q` and are formed in log space as `exp(logpdf - logccdf)`, which never underflows.
-    The shape partial divides the exact series by `gamma_inc`'s accurately-computed survival while that is at least `√eps` of the working float type, and switches to a corrected asymptotic series beyond, holding a relative error of about `1e-6` or better at every depth in Float64.
+    The shape partial divides the exact series by `gamma_inc`'s accurately-computed survival until a corrected asymptotic series is the more accurate.
+    That is always so below `√eps` of the working float type, and at a much larger survival for a large shape.
+    The relative error is about `1e-6` or better at every depth in Float64, and about `1e-11` or better at large shape.
 
 ## [Deep tails](@id deep-tail-hooks)
 
