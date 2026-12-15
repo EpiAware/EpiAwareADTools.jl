@@ -1,4 +1,4 @@
-"""
+@doc raw"""
     ADFixtures
 
 Shared AD gradient scenarios and backend metadata for EpiAwareADTools. Used by
@@ -16,8 +16,7 @@ scenario pinned at `shape == 1` covers the `xlogy`/`xlog1py` Mooncake rules.
 The reference gradient is computed with `ForwardDiff`, which propagates its Dual
 numbers through the package's own gamma-CDF machinery and matches the reverse
 backends (ReverseDiff, Mooncake reverse, Enzyme reverse) to ~1e-6.
-"""
-module ADFixtures
+""" module ADFixtures
 
 # `__precompile__(false)` skips the precompile cache so the Mooncake / Enzyme
 # load chain does not break the package build on CI. Negligible cost — this
@@ -68,7 +67,7 @@ function _reference(f, θ, contexts)
     )
 end
 
-"""
+@doc raw"""
     backends()
 
 AD backends tested, as `(; name, backend)` named tuples. The `name` is what
@@ -115,6 +114,37 @@ broken_scenario_names() = String[]
 "Per-backend broken scenario names (`Dict{String, Set{String}}`)."
 backend_broken_scenarios() = Dict{String, Set{String}}()
 
+@doc raw"""
+    reference_function_overrides()
+
+For a scenario that deliberately holds part of its computation out of
+differentiation, a function with the scenario's signature that the
+finite-difference reference differentiates instead. Each holds the
+out-of-differentiation value fixed at the scenario's input, computed once, so
+finite differences see the same function the strip hooks present to AD.
+"""
+function reference_function_overrides()
+    θ_a = [2.0, 1.5]
+    held_square = θ_a[1]^2
+    held_sum = sum(θ_a)
+    held_draw = θ_a[1]
+    θ_b = [1.5, 2.0]
+    held_exponential = quantile(truncated(Exponential(θ_b[1]), 0.5, 10.0), 0.9)
+    held_normal = quantile(
+        truncated(Normal(θ_b[1], θ_b[2]); lower = 0.5), 0.9
+    )
+    return Dict{String, Function}(
+        "nondifferentiable wrapped term" => (θ, _o) -> held_square + θ[2]^2,
+        "nondifferentiable array argument" => (θ, _o) -> held_sum + θ[2]^2,
+        "nondifferentiable captured value" => (θ, _o) -> held_square + θ[2]^2,
+        "primal_distribution truncated window" =>
+            (θ, _o) -> held_exponential + θ[2]^2,
+        "primal_distribution left-truncated window" =>
+            (θ, _o) -> held_normal + θ[2]^2,
+        "fixed_draw pinned realisation" => (θ, _o) -> held_draw + θ[2]^2,
+    )
+end
+
 "Per-backend scenario names too unstable to run at all."
 backend_skip_scenarios() = Dict{String, Set{String}}()
 
@@ -131,7 +161,7 @@ function _matrix_expm1_loss(θ)
 end
 
 
-"""
+@doc raw"""
     scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
 
 The AD gradient scenarios. Each is a `DIT.Scenario{:gradient, :out}` whose
@@ -729,10 +759,12 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             (θ, o) -> sum(x -> cdf_ad_safe(ctor(θ), x), o),
             θ₀, (Constant(obs_pos),)
         )
+        is_affine = label == "AffineDistribution Gamma"
+        obs_logcdf = is_affine ? obs_pos_affine : obs_pos
         _push!(
             "logcdf_ad_safe $label",
             (θ, o) -> sum(x -> logcdf_ad_safe(ctor(θ), x), o),
-            θ₀, (Constant(label == "AffineDistribution Gamma" ? obs_pos_affine : obs_pos),)
+            θ₀, (Constant(obs_logcdf),)
         )
         _push!(
             "ccdf_ad_safe $label",
@@ -751,13 +783,11 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         )
     end
 
+    _affine_gamma(θ) = AffineDistribution(θ[1], θ[2], Gamma(θ[3], θ[4]))
     _push!(
         "logcdf_ad_safe AffineDistribution Gamma below support",
         (θ, o) -> sum(
-            x -> _clamp_log(
-                logcdf_ad_safe(AffineDistribution(θ[1], θ[2], Gamma(θ[3], θ[4])), x)
-            ),
-            o,
+            x -> _clamp_log(logcdf_ad_safe(_affine_gamma(θ), x)), o
         ),
         [0.5, 1.5, 2.5, 1.2], (Constant(obs_pos),)
     )

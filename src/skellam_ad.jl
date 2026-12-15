@@ -9,7 +9,7 @@
 # `-X ~ Skellam(μ2, μ1)`, i.e. `_skellam_cdf(μ2, μ1, -k - 1)`, which evaluates
 # the right tail directly without `1 - cdf` cancellation.
 
-"""
+@doc """
 $(TYPEDSIGNATURES)
 
 Internal AD primitive for `cdf(Skellam(μ1, μ2), k)` with integer `k`.
@@ -20,7 +20,7 @@ function _skellam_cdf(μ1::Real, μ2::Real, k::Integer)
     return convert(T, cdf(Skellam(μ1p, μ2p), k))
 end
 
-"""
+@doc """
 $(TYPEDSIGNATURES)
 
 Evaluate `cdf(Skellam(μ1, μ2), k)` and its exact partial derivatives

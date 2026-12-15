@@ -1,4 +1,4 @@
-"""
+@doc raw"""
     EpiAwareADTools
 
 The EpiAware org's shared home for automatic-differentiation safety machinery
@@ -51,8 +51,7 @@ julia> round(cdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
 julia> EpiAwareADTools.primal(3.0)
 3.0
 ```
-"""
-module EpiAwareADTools
+""" module EpiAwareADTools
 
 # Functions whose AD-safe companions wrap them, and the distribution
 # introspection the tape-strip and gamma methods need. All module-scope
