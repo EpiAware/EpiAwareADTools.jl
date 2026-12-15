@@ -34,7 +34,7 @@ it stays hosted here until those packages depend on it directly.
 
 # Examples
 ```jldoctest
-julia> using EpiAwareADTools
+julia> using EpiAwareADTools: primal
 
 julia> primal(3.0), primal(((1.0, 2.0), 3.0)), primal([1.0, 2.0])
 (3.0, ((1.0, 2.0), 3.0), [1.0, 2.0])
@@ -81,7 +81,9 @@ round-trips through its own constructor. One that defines no
 
 # Examples
 ```jldoctest
-julia> using EpiAwareADTools, Distributions
+julia> using EpiAwareADTools: primal_distribution
+
+julia> using Distributions
 
 julia> primal_distribution(Gamma(2.0, 1.0)) == Gamma(2.0, 1.0)
 true

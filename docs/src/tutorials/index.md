@@ -45,6 +45,8 @@ otherwise error; see [AD-safe evaluation hooks](@ref ad-safe-hooks).
 Use them to keep a non-differentiable hyperparameter off the AD path.
 
 ```@example getting-started
+using EpiAwareADTools: primal, primal_distribution
+
 primal(3.0), primal_distribution(Gamma(2.0, 1.5))
 ```
 
