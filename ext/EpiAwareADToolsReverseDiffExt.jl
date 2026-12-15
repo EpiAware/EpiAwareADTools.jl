@@ -1,7 +1,7 @@
 module EpiAwareADToolsReverseDiffExt
 
 import EpiAwareADTools: primal, _gamma_cdf, _gamma_logccdf, _beta_cdf,
-    _skellam_cdf
+    _skellam_cdf, _gamma_logcdf, _beta_logcdf, _beta_logccdf
 using ReverseDiff: ReverseDiff, @grad_from_chainrules, TrackedReal
 
 # Strip a ReverseDiff `TrackedReal` to its primal value. Reading `.value` off
@@ -40,6 +40,20 @@ primal(x::TrackedReal) = primal(ReverseDiff.value(x))
 @grad_from_chainrules _gamma_logccdf(k::TrackedReal, θ::Real, x::Real)
 @grad_from_chainrules _gamma_logccdf(k::Real, θ::TrackedReal, x::Real)
 @grad_from_chainrules _gamma_logccdf(k::Real, θ::Real, x::TrackedReal)
+
+# Same lift for the log-space CDFs `_gamma_logcdf`, `_beta_logcdf` and
+# `_beta_logccdf`, defined in `EpiAwareADToolsChainRulesCoreExt`: one method per
+# non-trivial subset of tracked and untracked arguments.
+for f in (:_gamma_logcdf, :_beta_logcdf, :_beta_logccdf),
+        (A, B, C) in (
+            (:TrackedReal, :TrackedReal, :TrackedReal),
+            (:TrackedReal, :TrackedReal, :Real), (:TrackedReal, :Real, :TrackedReal),
+            (:Real, :TrackedReal, :TrackedReal), (:TrackedReal, :Real, :Real),
+            (:Real, :TrackedReal, :Real), (:Real, :Real, :TrackedReal),
+        )
+
+    @eval @grad_from_chainrules $f(a::$A, b::$B, x::$C)
+end
 
 # Same lift for `_beta_cdf(α, β, x) = I_x(α, β)`, defined in
 # `EpiAwareADToolsChainRulesCoreExt`. Without this, ReverseDiff falls back to

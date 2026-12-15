@@ -97,6 +97,9 @@ include("gamma_ad.jl")
 # shape partials, the AD-safe `_beta_cdf`, and the shared value-and-partials
 # helper the per-backend extensions consume.
 include("beta_ad.jl")
+# Log-space Gamma and Beta CDFs and the Beta log survival, for the regime where
+# the probability underflows.
+include("log_cdf_ad.jl")
 # Student-t CDF machinery (internal): `_t_cdf` and its log/survival
 # companions, composed over `_beta_cdf` so they inherit its per-backend rules
 # rather than carrying their own.

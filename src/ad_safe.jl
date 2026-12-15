@@ -143,14 +143,14 @@ logcdf_ad_safe(dist, u::Real) = logcdf(dist, u)
 function logcdf_ad_safe(dist::Gamma, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return oftype(one(T), -Inf)
-    return _as_type(T, log(_gamma_cdf(shape(dist), scale(dist), u)))
+    return _as_type(T, _gamma_logcdf(shape(dist), scale(dist), u))
 end
 
 function logcdf_ad_safe(dist::Beta, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return oftype(one(T), -Inf)
     u >= 1 && return zero(T)
-    return _as_type(T, log(_beta_cdf(dist.α, dist.β, u)))
+    return _as_type(T, _beta_logcdf(dist.α, dist.β, u))
 end
 
 function logcdf_ad_safe(dist::Erlang, u::Real)
@@ -393,14 +393,10 @@ function logccdf_ad_safe(dist::Beta, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return zero(T)
     u >= 1 && return oftype(one(T), -Inf)
-    # One `_beta_cdf` call site, so a backend that builds its rule per call
-    # pays for one. The right tail uses the reflection
-    # `I_x(α, β) = 1 - I_{1-x}(β, α)` to take the survival directly, so it never
-    # forms `1 - F` near one. The typed constants above keep the return type stable
-    # across the early returns; `_as_float` is a no-op on AD number types.
-    flip = primal(u) > 0.5
-    c = _beta_cdf(flip ? dist.β : dist.α, flip ? dist.α : dist.β, flip ? 1 - u : u)
-    return _as_float(T, flip ? log(c) : log1p(-c))
+    # One rule call; `_beta_logccdf` picks the tail. The typed constants above keep
+    # the return type stable across the early returns; `_as_float` is a no-op on
+    # AD number types.
+    return _as_float(T, _beta_logccdf(dist.α, dist.β, u))
 end
 
 function logccdf_ad_safe(dist::Erlang, u::Real)

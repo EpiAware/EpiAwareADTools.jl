@@ -192,6 +192,18 @@ julia> round(cdf_ad_safe(ds, 1); digits = 6), round(ccdf_ad_safe(ds, 1); digits 
     The `x` and `θ` partials reduce to the hazard-type ratio `f/Q` and are formed in log space as `exp(logpdf - logccdf)`, which never underflows.
     The shape partial divides the exact series by `gamma_inc`'s accurately-computed survival while that is at least `√eps` of the working float type, and switches to a corrected asymptotic series beyond, holding a relative error of about `1e-6` or better at every depth in Float64.
 
+## [Deep tails](@id deep-tail-hooks)
+
+`logcdf_ad_safe` on a `Gamma` and a `Beta`, and `logccdf_ad_safe` on a `Beta`, are evaluated in log space.
+Forming `log(F)` from the probability returns `-Inf` once `F` falls below the smallest float, although `log F` is a finite number of order `a log z`.
+Every gradient is then `NaN`.
+Past that point the value comes from a convergent positive series, and the partials are analytic.
+Where the stock evaluator is accurate (the probability above `sqrt(floatmin)`) the two agree exactly, and the value is always the primal that the non-AD path returns.
+The `Beta` log-survival past the mean is read from the reflected log-CDF `log I_{1-x}(β, α)`, with the partials swapped.
+
+Each backend reaches these functions through one primitive per quantity (`_gamma_logcdf`, `_beta_logcdf`, `_beta_logccdf`) with one-pass value-and-partials evaluation, so the log-survival costs about the same as the log-CDF on every backend.
+Other families need no rule: the `Weibull` and `LogNormal` log-survival are finite and differentiable on all seven backends at the depths tested.
+
 ## Upstream target
 
 The family exists because the Gamma and Beta CDFs are not differentiable in
