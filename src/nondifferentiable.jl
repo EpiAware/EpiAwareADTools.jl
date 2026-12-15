@@ -65,7 +65,7 @@ differentiated.
 
 # Examples
 ```jldoctest
-julia> using EpiAwareADTools
+julia> using EpiAwareADTools: nondifferentiable
 
 julia> window_midpoint(lo, hi) = (lo + hi) / 2;
 

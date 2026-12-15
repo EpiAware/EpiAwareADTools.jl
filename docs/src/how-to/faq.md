@@ -36,6 +36,7 @@ They strip an AD wrapper back to its underlying value, so a hyperparameter that 
 
 ```@example faq
 using EpiAwareADTools, Distributions
+using EpiAwareADTools: primal, primal_distribution
 
 primal(3.0), primal_distribution(Gamma(2.0, 1.5))
 ```

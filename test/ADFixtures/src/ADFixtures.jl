@@ -25,6 +25,7 @@ module ADFixtures
 __precompile__(false)
 
 using EpiAwareADTools
+using EpiAwareADTools: primal_distribution, nondifferentiable, fixed_draw
 using EpiAwareADTools: _gamma_cdf, _beta_cdf, _t_cdf
 using Distributions: Distributions, Gamma, Beta, LogNormal, Weibull,
     Exponential, Normal, TDist, Skellam, Binomial, Erlang, InverseGamma, Chi,
@@ -116,6 +117,11 @@ backend_broken_scenarios() = Dict{String, Set{String}}()
 
 "Per-backend scenario names too unstable to run at all."
 backend_skip_scenarios() = Dict{String, Set{String}}()
+
+# A log value clamped to `-1e6`, so a `-Inf` output below a support edge becomes
+# a constant and the scenario stays finite-difference checkable. A `NaN`
+# gradient from the guarded point would still reach the sum.
+_clamp_log(v) = clamp(v, -1.0e6, 0.0)
 
 # Scalar losses of a 3×3 matrix held as a vector, for the matrix exponential
 # scenarios. Top-level functions keep the closures the AD backends see simple.
@@ -371,6 +377,10 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     # evaluator still routes the fixed boundary value through an expression
     # that carries the Dual shape/scale parameters).
     obs_below_support = [-0.5, 0.3, 1.2, 2.5, 5.1]
+    # `logcdf` is `-Inf` below the support, so finite differences are `NaN`
+    # there. The `logcdf` scenarios use the in-support points, and a guard
+    # scenario clamps the output so the below-support point stays finite.
+    obs_in_support = obs_below_support[2:end]
 
     _push!(
         "cdf_ad_safe LogNormal",
@@ -380,6 +390,13 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     _push!(
         "logcdf_ad_safe LogNormal",
         (θ, obs) -> sum(x -> logcdf_ad_safe(LogNormal(θ[1], θ[2]), x), obs),
+        [1.0, 0.75], (Constant(obs_in_support),)
+    )
+    _push!(
+        "logcdf_ad_safe LogNormal below support",
+        (θ, obs) -> sum(
+            x -> _clamp_log(logcdf_ad_safe(LogNormal(θ[1], θ[2]), x)), obs
+        ),
         [1.0, 0.75], (Constant(obs_below_support),)
     )
     _push!(
@@ -406,6 +423,13 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     _push!(
         "logcdf_ad_safe Weibull",
         (θ, obs) -> sum(x -> logcdf_ad_safe(Weibull(θ[1], θ[2]), x), obs),
+        [2.0, 1.5], (Constant(obs_in_support),)
+    )
+    _push!(
+        "logcdf_ad_safe Weibull below support",
+        (θ, obs) -> sum(
+            x -> _clamp_log(logcdf_ad_safe(Weibull(θ[1], θ[2]), x)), obs
+        ),
         [2.0, 1.5], (Constant(obs_below_support),)
     )
     _push!(
@@ -649,6 +673,18 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             ),
             obs,
         ),
+        [0.5, -1.5], (Constant(obs_disc_off[1:2]),)
+    )
+    _push!(
+        "logccdf_ad_safe AffineDistribution Binomial - above support",
+        (θ, obs) -> sum(
+            x -> _clamp_log(
+                logccdf_ad_safe(
+                    AffineDistribution(θ[1], θ[2], Binomial(5, 0.3)), x
+                )
+            ),
+            obs,
+        ),
         [0.5, -1.5], (Constant(obs_disc_off),)
     )
     _push!(
@@ -665,6 +701,9 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     # Derived incomplete-Gamma and incomplete-Beta families, AffineDistribution,
     # and MixtureModel across all 5 evaluation hooks + `quantile_ad_safe`.
     obs_pos = [0.2, 0.8, 1.8, 3.5]
+    # The affine Gamma starts at its location `0.5`, so `obs_pos` leads with a
+    # point below its support, where `logcdf` is `-Inf`.
+    obs_pos_affine = obs_pos[2:end]
     for (label, ctor, θ₀) in (
             ("Erlang", θ -> Erlang(3, θ[1]), [1.5]),
             ("InverseGamma", θ -> InverseGamma(θ[1], θ[2]), [3.5, 2.0]),
@@ -693,7 +732,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         _push!(
             "logcdf_ad_safe $label",
             (θ, o) -> sum(x -> logcdf_ad_safe(ctor(θ), x), o),
-            θ₀, (Constant(obs_pos),)
+            θ₀, (Constant(label == "AffineDistribution Gamma" ? obs_pos_affine : obs_pos),)
         )
         _push!(
             "ccdf_ad_safe $label",
@@ -711,6 +750,17 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             θ₀, (Constant(obs_pos),)
         )
     end
+
+    _push!(
+        "logcdf_ad_safe AffineDistribution Gamma below support",
+        (θ, o) -> sum(
+            x -> _clamp_log(
+                logcdf_ad_safe(AffineDistribution(θ[1], θ[2], Gamma(θ[3], θ[4])), x)
+            ),
+            o,
+        ),
+        [0.5, 1.5, 2.5, 1.2], (Constant(obs_pos),)
+    )
 
     # The matrix exponentials, checked against finite differences. The large
     # norm case needs several squarings; the small one is where `expm1` keeps

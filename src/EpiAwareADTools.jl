@@ -48,7 +48,7 @@ julia> using EpiAwareADTools, Distributions
 julia> round(cdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
 0.800852
 
-julia> primal(3.0)
+julia> EpiAwareADTools.primal(3.0)
 3.0
 ```
 """
@@ -76,17 +76,16 @@ using DocStringExtensions: @template, DOCSTRING, EXPORTS, IMPORTS, TYPEDEF,
 # are defined (see src/docstrings.jl).
 include("docstrings.jl")
 
-# The tape-strip pair, the AD-safe evaluation hooks, and the user-facing
-# differentiation opt-out are the sanctioned public surface downstream
-# packages build on.
-export primal, primal_distribution
+# Exported: the names a user needs for the package's main job, the AD-safe
+# evaluation hooks and the quantities built on them.
 export cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe, pdf_ad_safe,
     logpdf_ad_safe, quantile_ad_safe
-export nondifferentiable
 export truncated_ad_safe
 export logsumexp_stream
-export fixed_draw, ad_eltype
 export matrix_exp
+# Public, not exported: generic names a caller imports by name, so they do not
+# collide on `using`.
+public primal, primal_distribution, nondifferentiable, fixed_draw, ad_eltype
 
 # Tape-strip helpers: reduce an AD-wrapped scalar/distribution to its primal.
 include("primal.jl")

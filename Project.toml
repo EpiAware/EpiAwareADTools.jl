@@ -28,23 +28,13 @@ EpiAwareADToolsSurvivalDistributionsExt = "SurvivalDistributions"
 
 [compat]
 ChainRulesCore = "1"
-# Floored at 0.25.130: the quantile-hook tail accuracy (`quantile_ad_safe` at
-# 1e-12) and the `DiscreteAffineDistribution` ForwardDiff path need it. It
-# also covers `Truncated` storing `nothing` for an absent bound (0.25.92),
-# which `primal_distribution` round-trips through.
 Distributions = "0.25.130"
 DocStringExtensions = "0.9, 0.10"
 Enzyme = "0.13"
 ForwardDiff = "0.10, 1"
 LinearAlgebra = "1"
-# Floored at 0.5.58: the first release carrying Mooncake's own `xlogy` and
-# `xlog1py` primitives. Below that floor Mooncake
-# derives those rules from the primal's `iszero(x)` branch and returns
-# `∂/∂x = 0` at `x == 0`, giving a wrong shape-gradient for any Gamma
-# log-density differentiated at `shape == 1`.
 Mooncake = "0.5.58"
 ReverseDiff = "1"
-# Floored at 2.5.0: below it the mixture log hooks allocate on `gamma_inc`.
 SpecialFunctions = "2.5"
 SurvivalDistributions = "0.1"
 julia = "1.12"

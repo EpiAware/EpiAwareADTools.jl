@@ -59,6 +59,7 @@ full walkthrough.
 
 ```julia
 using EpiAwareADTools, Distributions
+using EpiAwareADTools: primal
 
 # AD-safe Gamma CDF, differentiable in shape/scale on every supported backend.
 cdf_ad_safe(Gamma(2.0, 1.0), 3.0)
