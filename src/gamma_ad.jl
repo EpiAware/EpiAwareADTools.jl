@@ -262,11 +262,12 @@ point where `Q` itself underflows. `dx` and `dθ` both reduce to the ratio
 conditioned to arbitrary tail depth. `dk` divides
 [`_grad_p_a_series`](@ref)'s `∂P/∂a` by `gamma_inc`'s own
 accurately-computed `Q` (returned alongside `Ω` by [`_gamma_logQ`](@ref),
-never recovered as `exp(Ω)`) while `Q ≥ √eps(T)` — the scaling at which
-the series' absolute rounding error stays negligible against `∂Q/∂a` —
-and hands over to [`_dlogQ_da_tail_series`](@ref) below that: the naive
-quotient loses relative accuracy long before `Q` underflows, flipping
-sign entirely by `Q ≈ 1e-16` in Float64. The type-relative threshold
+never recovered as `exp(Ω)`) until [`_use_dlogQ_tail`](@ref) says the
+asymptotic [`_dlogQ_da_tail_series`](@ref) is the more accurate: the naive
+quotient loses relative accuracy as `Q` falls, by about `eps(T) a / Q`, and
+flips sign entirely by `Q ≈ 1e-16` in Float64, while the series' error
+depends on `z - a` and not on the shape. A large shape therefore reaches the
+series at a much larger `Q` than a small one, and `Q < √eps(T)` always does. The type-relative threshold
 keeps a BigFloat caller on the exact quotient to the depth its precision
 genuinely supports. At reduced precision (Float32) the two paths cross at
 a higher error floor, so `dk` carries `~1e-5` relative error in the
@@ -288,12 +289,52 @@ function _gamma_logccdf_value_and_partials(k::Real, θ::Real, x::Real)
     r = exp(logpdf(Gamma(k, θ), x) - Ω)
     dx = -r
     dθ = (x / θ) * r
-    if Q >= sqrt(eps(typeof(Q)))
-        dk = -_grad_p_a_series(k, z) / Q
-    else
+    if _use_dlogQ_tail(k, z, Q)
         dk = _dlogQ_da_tail_series(promote(k, z)...)
+    else
+        dk = -_grad_p_a_series(k, z) / Q
     end
     return (Ω, dk, dθ, dx)
+end
+
+@doc raw"""
+Whether `∂ log Q / ∂a` should come from [`_dlogQ_da_tail_series`](@ref) rather
+than the quotient `-∂P/∂a / Q`.
+
+The quotient's relative error grows like `eps(T) a / Q`: the series for `∂P/∂a`
+carries an absolute rounding error that `Q` does not dilute. The asymptotic
+series truncates with relative error about `exp(-(z - a))`, whatever the shape.
+The series is used once its error is the smaller, so a large shape reaches it
+at a much larger `Q` than a small one: at `Q = 1e-3` the quotient is better at
+shape `1` (`z - a = 5.9`) and the series is better from shape `1e3`
+(`z - a ≈ 98`). Below `Q = √eps(T)` the quotient is never used, because it
+loses its sign well before `Q` underflows.
+"""
+function _use_dlogQ_tail(a::Real, z::Real, Q::Real)
+    ap = primal(a)
+    zp = primal(z)
+    Qp = primal(Q)
+    ε = eps(typeof(Qp))
+    Qp < sqrt(ε) && return true
+    return zp - ap > log(Qp / (ε * max(ap, one(ap))))
+end
+
+@doc raw"""
+Term budget for [`_dlogQ_da_tail_series`](@ref), sized to the series rather
+than fixed.
+
+The terms shrink by `(a - n) / z` per step, so with `δ = z - a` the product
+falls below `eps` after about `√(2 a log(1 / eps) + δ²) - δ` terms, which grows
+like `√a`. This budget is `√(72 a + δ²)` plus a margin of `100`, which covers
+`log(1 / eps) ≤ 36`, with a floor of `2500` and a ceiling of `1_000_000`.
+Non-finite inputs fall back to the floor.
+"""
+function _dlogQ_da_maxiter(a::Real, z::Real)
+    ap = primal(a)
+    zp = primal(z)
+    n = sqrt(72 * ap + (zp - ap)^2) + 100
+    isfinite(n) || return 2500
+    return clamp(ceil(Int, n), 2500, 1_000_000)
 end
 
 @doc raw"""
@@ -322,17 +363,19 @@ depth, while the exact `∂P/∂a / Q` quotient is *losing* a
 digit for every decade `Q` drops (measured against finite differences of
 the stock `logccdf`, both paths hold `~1e-6` relative error or better at
 the crossover, the series reaching `~1e-12` once `Q < 1e-10`). The
-iteration count to the `eps` exit grows like `z - a ~ 5.6√a` in the slow
-geometric regime (`a` large, `z/a` near `1`), so the cap binds only above
-shape `~2e5`, where accuracy degrades gradually rather than failing.
+iteration count to the `eps` exit grows like `√a` in the slow geometric
+regime (`a` large, `z/a` near `1`), so the budget [`_dlogQ_da_maxiter`](@ref)
+grows with the shape instead of capping the sum at a fixed `2500` terms.
 """
-function _dlogQ_da_tail_series(a::T, z::T) where {T <: Real}
+function _dlogQ_da_tail_series(
+        a::T, z::T; maxiter::Int = _dlogQ_da_maxiter(a, z)
+    ) where {T <: Real}
     t = one(T)
     s = zero(T)
     S = one(T)
     Sp = zero(T)
     prev = one(T)
-    for n in 1:2500
+    for n in 1:maxiter
         snew = (s * (a - n) + t) / z
         tnew = t * (a - n) / z
         mag = abs(tnew) + abs(snew)
