@@ -3,11 +3,16 @@
 # cannot. The derivative rules live in the ChainRulesCore, Enzyme, Mooncake
 # and ReverseDiff extensions and share `matrix_exp_frechet`.
 
-# The series runs to its full length, not to an absolute tolerance. The scaled
-# norm is at most one, so 30 terms reach machine precision, and a small entry
-# of `exp(A)` (a density at a short time) needs its higher-order terms to keep
-# its relative precision.
+# The series stops when every entry of the next term is below machine precision
+# relative to the matching entry of the running sum, not on an absolute
+# tolerance: a small entry of `exp(A)` (a density at a short time) needs its
+# higher-order terms to keep its relative precision. The scaled norm is at most
+# one, so 30 terms are always enough.
 const _TAYLOR_TERMS = 30
+
+function _converged(term, total)
+    return all(i -> abs(primal(term[i])) <= eps() * abs(primal(total[i])), eachindex(total))
+end
 
 # `A / 2^s` with `s` the smallest power that brings the infinity norm to at most
 # one. `primal` keeps the choice of `s` off the AD path.
@@ -53,6 +58,7 @@ function matrix_exp(A::AbstractMatrix{<:Real})
     for k in 1:_TAYLOR_TERMS
         term = (term * B) ./ k
         E = E .+ term
+        _converged(term, E) && break
     end
     for _ in 1:s
         E = E * E
@@ -88,6 +94,7 @@ function matrix_expm1(A::AbstractMatrix{<:Real})
     for k in 1:_TAYLOR_TERMS
         term = (term * B) ./ k
         M = M .+ term
+        _converged(term, M) && break
     end
     for _ in 1:s
         M = 2 .* M .+ M * M
