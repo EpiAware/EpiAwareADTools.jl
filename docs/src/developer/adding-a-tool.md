@@ -18,20 +18,16 @@ Record the entry in the [Charter and status](@ref charter) table with its upstre
 
 ## Conventions the entries share
 
-**Extension-point hooks.**
-The AD-safe evaluation hooks (`cdf_ad_safe` and companions) are extension points: the generic method falls through to the stock `Distributions` function, and a bespoke method is added only for a type whose stock evaluation is not AD-safe.
+**Extension-point hooks.** The AD-safe evaluation hooks (`cdf_ad_safe` and companions) are extension points: the generic method falls through to the stock `Distributions` function, and a bespoke method is added only for a type whose stock evaluation is not AD-safe.
 A new hook follows the same shape — a generic passthrough plus the narrow method that fixes the problem — so a downstream package can overload it for its own component types without inheriting a hard dependency.
 
-**Per-backend rules live in extensions.**
-Backend-specific derivative rules (ForwardDiff `Dual` methods, `ChainRulesCore.rrule`/`frule`, Enzyme and Mooncake glue) live in `ext/`, loaded only when the backend package is present.
+**Per-backend rules live in extensions.** Backend-specific derivative rules (ForwardDiff `Dual` methods, `ChainRulesCore.rrule`/`frule`, Enzyme and Mooncake glue) live in `ext/`, loaded only when the backend package is present.
 The core package stays dependency-light: the backends are `weakdeps`, and `src/` carries only the analytic machinery the rules consume (as `gamma_ad.jl` does for the shared value-and-partials helper).
 
-**Centralised imports.**
-Every module-scope `using`/`import` lives in the module file (`src/EpiAwareADTools.jl`); the extensions import the package's own internals from there.
+**Centralised imports.** Every module-scope `using`/`import` lives in the module file (`src/EpiAwareADTools.jl`); the extensions import the package's own internals from there.
 The kit's import-centralisation quality gate enforces this.
 
-**AD-safe by construction.**
-Keep non-differentiable hyperparameters off the tape with [`primal`](@ref)/[`primal_distribution`](@ref) rather than `try`/`catch` (Mooncake reverse cannot differentiate through `try`/`catch`), and select methods by dispatch.
+**AD-safe by construction.** Keep non-differentiable hyperparameters off the tape with [`primal`](@ref)/[`primal_distribution`](@ref) rather than `try`/`catch` (Mooncake reverse cannot differentiate through `try`/`catch`), and select methods by dispatch.
 
 ## Verifying the new entry
 

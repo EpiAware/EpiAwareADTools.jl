@@ -39,7 +39,7 @@ combined with a fixed draw should be seeded at.
 
 # Examples
 ```jldoctest
-julia> using EpiAwareADTools
+julia> using EpiAwareADTools: fixed_draw
 
 julia> z = fixed_draw(rand(3));
 
@@ -86,7 +86,7 @@ runtime type.
 
 # Examples
 ```jldoctest
-julia> using EpiAwareADTools
+julia> using EpiAwareADTools: ad_eltype, fixed_draw
 
 julia> T = ad_eltype(3.0);
 

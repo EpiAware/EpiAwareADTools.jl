@@ -37,3 +37,13 @@ still needed.
 The [Public API](@ref public-api) and
 [Internal API](@ref "Internal Documentation") reference pages carry
 the full docstrings.
+
+## Dependency floors
+
+Some `[compat]` lower bounds are set by a behaviour the package depends on, not by the API.
+
+- **Distributions 0.25.130:** the `quantile_ad_safe` tail accuracy at `1e-12` and the `DiscreteAffineDistribution` ForwardDiff path need it.
+  It also covers `Truncated` storing `nothing` for an absent bound (0.25.92), which `primal_distribution` round-trips through.
+- **Mooncake 0.5.58:** the first release carrying Mooncake's own `xlogy` and `xlog1py` primitives.
+  Below it Mooncake derives those rules from the primal's `iszero(x)` branch and returns a zero derivative at `x == 0`, which gives a wrong shape gradient for a Gamma log-density differentiated at `shape == 1`.
+- **SpecialFunctions 2.5.0:** below it the mixture log hooks allocate on `gamma_inc`.

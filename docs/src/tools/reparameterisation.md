@@ -17,7 +17,7 @@ At that point writing the wrapper into a concretely-`Float64`-typed slot raises 
 Because it delegates directly, the existing per-backend `primal` marks (`@non_differentiable`, `EnzymeRules.inactive`, `@zero_derivative`) already cover it, so no new per-backend extension code is needed.
 
 ```@example reparameterisation
-using EpiAwareADTools
+using EpiAwareADTools: fixed_draw
 
 z = fixed_draw(rand(3))
 length(z)
@@ -30,6 +30,8 @@ The draw must already be independent of the differentiated parameters — genera
 Mixing a differentiated parameter alongside a `fixed_draw` constant in the same container still resolves to the wider type:
 
 ```@example reparameterisation
+using EpiAwareADTools: ad_eltype
+
 T = ad_eltype(3.0)
 total = sum(fixed_draw.([0.1, 0.4, 0.9]); init = zero(T))
 ```
