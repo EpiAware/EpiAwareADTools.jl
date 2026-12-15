@@ -8,7 +8,8 @@ using EpiAwareADTools: primal, _gamma_cdf, _gamma_cdf_value_and_partials,
     _beta_cdf, _beta_cdf_value_and_partials,
     _skellam_cdf, _skellam_cdf_value_and_partials,
     _NonDifferentiable, matrix_exp, matrix_expm1, matrix_exp_frechet
-using ChainRulesCore: ChainRulesCore, AbstractZero, NoTangent, ZeroTangent, unthunk
+using ChainRulesCore: ChainRulesCore, AbstractZero, NoTangent, ZeroTangent,
+    unthunk
 
 # `primal` is a tape-strip returning a non-differentiable primal value (a
 # quadrature-window endpoint, a clamp location — just *where* to do something,
@@ -16,13 +17,10 @@ using ChainRulesCore: ChainRulesCore, AbstractZero, NoTangent, ZeroTangent, unth
 # — and Mooncake, which lifts ChainRules rules — from tracing through it.
 ChainRulesCore.@non_differentiable primal(::Any)
 
-# `_NonDifferentiable` generalises the same
-# non-differentiable-primitive discipline `primal` gets above to an
-# arbitrary user function, registered ONCE here rather than once per user
-# function. The call's own body already strips both its arguments and its
-# result via `primal`, so this marking is defence-in-depth for a
-# ChainRules-consuming context beyond the four backends this package tests
-# directly (mirrors `primal`'s own registration above).
+# `_NonDifferentiable` applies the same discipline to an arbitrary user
+# function. Its body already strips both its arguments and its result via
+# `primal`, so this marking is defence-in-depth for a ChainRules-consuming
+# context beyond the backends this package tests directly.
 ChainRulesCore.@non_differentiable (nd::_NonDifferentiable)(args...)
 
 # Reverse- and forward-mode rules for `_gamma_cdf(k, θ, x) = P(k, x/θ)`. The
@@ -53,11 +51,10 @@ function ChainRulesCore.frule(
 end
 
 # Reverse- and forward-mode rules for `_gamma_logccdf(k, θ, x) =
-# log(Q(k, x/θ))`, the log-space survival companion to `_gamma_cdf`
-#. The analytical partials live in
-# `_gamma_logccdf_value_and_partials` (in `src/gamma_ad.jl`), which reuses
-# `_gamma_cdf_value_and_partials`'s `(dk, dθ, dx)` divided by an
-# accurately-computed `Q` rather than a literal `1 - P`.
+# log(Q(k, x/θ))`, the log-space survival companion to `_gamma_cdf`. The
+# analytical partials live in `_gamma_logccdf_value_and_partials` (in
+# `src/gamma_ad.jl`), which divides by an accurately computed `Q` rather than
+# a literal `1 - P`.
 function ChainRulesCore.rrule(
         ::typeof(_gamma_logccdf), k::Real, θ::Real, x::Real
     )
@@ -69,7 +66,8 @@ function ChainRulesCore.rrule(
 end
 
 function ChainRulesCore.frule(
-        (_, Δk, Δθ, Δx), ::typeof(_gamma_logccdf), k::Real, θ::Real, x::Real
+        (_, Δk, Δθ, Δx), ::typeof(_gamma_logccdf),
+        k::Real, θ::Real, x::Real
     )
     Ω, dk, dθ, dx = _gamma_logccdf_value_and_partials(k, θ, x)
     return Ω, dk * Δk + dθ * Δθ + dx * Δx
@@ -133,7 +131,8 @@ function ChainRulesCore.rrule(
 end
 
 function ChainRulesCore.frule(
-        (_, Δμ1, Δμ2, _), ::typeof(_skellam_cdf), μ1::Real, μ2::Real, k::Integer
+        (_, Δμ1, Δμ2, _), ::typeof(_skellam_cdf),
+        μ1::Real, μ2::Real, k::Integer
     )
     Ω, dμ1, dμ2 = _skellam_cdf_value_and_partials(μ1, μ2, k)
     return Ω, dμ1 * Δμ1 + dμ2 * Δμ2
@@ -155,7 +154,8 @@ for f in (:matrix_exp, :matrix_expm1)
         end
 
         function ChainRulesCore.frule(
-                (_, dA)::Tuple{Any, Any}, ::typeof($f), A::AbstractMatrix{<:Real}
+                (_, dA)::Tuple{Any, Any}, ::typeof($f),
+                A::AbstractMatrix{<:Real}
             )
             dĀ = unthunk(dA)
             dĀ isa AbstractZero && return $f(A), ZeroTangent()

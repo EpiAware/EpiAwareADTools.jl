@@ -15,16 +15,16 @@ using ForwardDiff: ForwardDiff, Dual, value, partials
 # `Dual`s so a higher-order tag chain still reduces to the scalar value.
 primal(x::Dual) = primal(value(x))
 
-# Forward-mode AD via explicit `Dual` methods on `_gamma_cdf`, `_gamma_logccdf`,
-# and `_beta_cdf`. ForwardDiff dispatches on `Dual` argument types (not via
-# ChainRules), so the reverse-mode rule in `EpiAwareADToolsChainRulesCoreExt`
-# never fires for forward-mode. Each Dual/Real combination of the three
-# arguments needs its own method declaration; the shared `_dual_eval` helper
-# peels only the outermost `Dual` tag selected by `ForwardDiff`'s tag-precedence
-# order (`promote_type`), then defers to the matching `_value_and_partials`
-# helper (in `src/gamma_ad.jl` / `src/beta_ad.jl`) for the primal and analytical
-# partials — the same helper the ChainRules and Enzyme extensions use, so the
-# formulas are not duplicated here.
+# Forward-mode AD via explicit `Dual` methods on `_gamma_cdf`,
+# `_gamma_logccdf`, and `_beta_cdf`. ForwardDiff dispatches on `Dual` argument
+# types (not via ChainRules), so the reverse-mode rule in
+# `EpiAwareADToolsChainRulesCoreExt` never fires for forward-mode. Each
+# Dual/Real combination of the three arguments needs its own method
+# declaration; the shared `_dual_eval` helper peels only the outermost `Dual`
+# tag selected by `ForwardDiff`'s tag-precedence order (`promote_type`), then
+# defers to the matching `_value_and_partials` helper for the primal and
+# analytical partials, the same helper the ChainRules and Enzyme extensions
+# use.
 
 _outer_tag_width(::Type{Dual{T, V, N}}) where {T, V, N} = (T, Val(N))
 _val(::Type{T}, x::Dual{T}) where {T} = value(x)
@@ -58,10 +58,10 @@ end
 # parametrisation across slots pins the tags equal, so the resolvers do not
 # dominate the mixed-tag intersections and `detect_ambiguities` flags every
 # partial pair. `_dual_eval` selects the outermost tag and partial width via
-# `promote_type` (respecting ForwardDiff's tag-precedence order) and peels only
-# that outer tag, so nested `Dual`s (e.g. `ForwardDiff.hessian`) and mixed tags
-# across arguments (e.g. nested `ForwardDiff.derivative`) both differentiate
-# without tag confusion.
+# `promote_type` (respecting ForwardDiff's tag-precedence order) and peels
+# only that outer tag, so nested `Dual`s (e.g. `ForwardDiff.hessian`) and mixed
+# tags across arguments (e.g. nested `ForwardDiff.derivative`) both
+# differentiate without tag confusion.
 function _gamma_cdf(k::Dual, θ::Dual, x::Dual)
     return _dual_eval(_gamma_cdf_value_and_partials, k, θ, x)
 end
@@ -188,19 +188,20 @@ end
 # through `beta_inc`, which has no `Dual` method either, so a
 # `truncated(Beta; lower)` normaliser breaks under ForwardDiff the same way.
 #
-# Same gap again for a Student-t, one composition further out
-#: `Distributions.logcdf(::TDist)` reaches `beta_inc`
-# through `StatsFuns.tdistlogcdf`, so `truncated(TDist(ν), l, u)` — which
-# normalises eagerly at construction — cannot be built at all when the degrees
-# of freedom or a bound carries a `Dual`. `tdistlogcdf` is typed `(ν::T, x::T)`,
-# so a `Dual` bound promotes an untouched `ν` and the break lands either way.
+# Same gap again for a Student-t, one composition further out:
+# `Distributions.logcdf(::TDist)` reaches `beta_inc` through
+# `StatsFuns.tdistlogcdf`, so `truncated(TDist(ν), l, u)` — which normalises
+# eagerly at construction — cannot be built at all when the degrees of freedom
+# or a bound carries a `Dual`. `tdistlogcdf` is typed `(ν::T, x::T)`, so a
+# `Dual` bound promotes an untouched `ν` and the break lands either way.
 #
 # The location-scale wrapper `μ + σ * TDist(ν)` needs no methods of its own.
 # `Distributions.logcdf(::ContinuousAffineDistribution, ::Real)` standardises
 # the evaluation point and delegates to the inner distribution, so a `Dual` in
 # `μ` or `σ` arrives below as a `Dual` evaluation point, and a `Dual` `ν`
 # arrives as a `TDist{<:Dual}`. Adding wrapper methods on top would only
-# reintroduce the ambiguity with `Distributions`' own `logcdf(::TDist, ::Real)`.
+# reintroduce the ambiguity with `Distributions`' own
+# `logcdf(::TDist, ::Real)`.
 # The wrapper's `logcdf_ad_safe` methods in `src/ad_safe.jl` are what the
 # backends that never surface a wrapper type reach instead.
 #
@@ -208,7 +209,9 @@ end
 # normalises eagerly at construction via `logcdf`/`logccdf`, so routing
 # `Dual` arguments through the AD-safe hooks enables ForwardDiff through
 # truncated `Erlang`, `InverseGamma`, `Chi`, `Chisq`, `BetaPrime`, and `FDist`.
-for D in (Gamma, Beta, TDist, Erlang, InverseGamma, Chi, Chisq, BetaPrime, FDist)
+for D in (
+        Gamma, Beta, TDist, Erlang, InverseGamma, Chi, Chisq, BetaPrime, FDist,
+    )
     @eval begin
         Distributions.logcdf(d::$D{<:Dual}, x::Real) = logcdf_ad_safe(d, x)
         Distributions.logcdf(d::$D, x::Dual) = logcdf_ad_safe(d, x)

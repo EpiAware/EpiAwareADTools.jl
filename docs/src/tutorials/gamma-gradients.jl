@@ -29,7 +29,8 @@ cdf_fn(θ), quantile_fn(θ)
 
 # On plain floats the hooks agree with the stock functions.
 
-cdf_fn(θ) ≈ cdf(Gamma(2.0, 1.5), 3.0), quantile_fn(θ) ≈ quantile(Gamma(2.0, 1.5), 0.75)
+cdf_fn(θ) ≈ cdf(Gamma(2.0, 1.5), 3.0),
+    quantile_fn(θ) ≈ quantile(Gamma(2.0, 1.5), 0.75)
 
 # ## A reference gradient
 

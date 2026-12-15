@@ -22,11 +22,10 @@ end
     using EpiAwareADTools
     using Distributions: Gamma, logccdf
 
-    # `log1p(-F)` underflows to `-Inf` once `F` rounds to
-    # `1` in Float64, far short of where the stock evaluator (which computes
-    # the survival directly rather than as `1 - F`) stays finite. Values
-    # mirror the issue's own measurements on `main`, where `x = 45` had
-    # already gone to `-Inf` and `x = 40` was 0.7% out.
+    # `log1p(-F)` underflows to `-Inf` once `F` rounds to `1` in Float64,
+    # far short of where the stock evaluator (which computes the survival
+    # directly rather than as `1 - F`) stays finite. A `1 - F` form gives
+    # `-Inf` at `x = 45` and is 0.7% out at `x = 40`.
     d = Gamma(2.0, 1.0)
     for x in (0.4, 1.0, 3.2, 8.0, 20.0, 30.0, 40.0, 45.0, 100.0, 1000.0)
         @test logccdf_ad_safe(d, x) ≈ logccdf(d, x) rtol = 1.0e-9
@@ -299,11 +298,13 @@ end
             k = floor(Int, x)
             @test cdf_ad_safe(d, x) ≈ cdf(d, x) rtol = 1.0e-6
             if cdf(d64, k) < 1.0 - 1.0e-12
-                @test Float64(logcdf_ad_safe(d, x)) ≈ logcdf(d64, x) rtol = 1.0e-6
+                @test Float64(logcdf_ad_safe(d, x)) ≈
+                    logcdf(d64, x) rtol = 1.0e-6
             else
                 @test isfinite(logcdf_ad_safe(d, x)) && logcdf_ad_safe(d, x) < 0
             end
-            ref_ccdf = k < 0 ? ccdf(d64, x) : cdf(Skellam(d64.μ2, d64.μ1), -k - 1)
+            ref_ccdf = k < 0 ? ccdf(d64, x) :
+                cdf(Skellam(d64.μ2, d64.μ1), -k - 1)
             @test Float64(ccdf_ad_safe(d, x)) ≈ ref_ccdf rtol = 1.0e-6
             @test Float64(logccdf_ad_safe(d, x)) ≈ log(ref_ccdf) rtol = 1.0e-6
         end
@@ -389,8 +390,8 @@ end
         end
     end
 
-    # Boundary guards on positive-support families (including InverseGamma x <= 0
-    # where Distributions.pdf throws DomainError).
+    # Boundary guards on positive-support families (including InverseGamma
+    # x <= 0 where Distributions.pdf throws DomainError).
     for d in (
             Erlang(3, 1.5), InverseGamma(3.5, 2.0), Chi(4.0), Chisq(4.0),
             BetaPrime(2.0, 3.0), FDist(4.0, 6.0),
@@ -453,7 +454,9 @@ end
     for d in dists
         @test quantile_ad_safe(d, 0.0) == minimum(d)
         @test quantile_ad_safe(d, 1.0) == maximum(d)
-        @test isapprox(quantile_ad_safe(d, 0.4), quantile(d, 0.4); rtol = 1.0e-11)
+        @test isapprox(
+            quantile_ad_safe(d, 0.4), quantile(d, 0.4); rtol = 1.0e-11
+        )
         @test isapprox(
             quantile_ad_safe(d, 1.0e-12), quantile(d, 1.0e-12); rtol = 1.0e-9
         )
@@ -496,7 +499,8 @@ end
     @test pdf_ad_safe(d32, 1.5f0) === 0.0f0
     @test logpdf_ad_safe(d32, 1.5f0) === -Inf32
 
-    # Active Skellam parameters with non-integer t and Dual t must not yield NaN partials.
+    # Active Skellam parameters with non-integer t and Dual t must not yield
+    # NaN partials.
     g_half = gradient(θ -> pdf_ad_safe(Skellam(θ[1], θ[2]), 1.5), [3.0, 1.5])
     @test g_half == [0.0, 0.0]
     g_log_half = gradient(
@@ -509,7 +513,8 @@ end
     )
     @test all(isfinite, g_both)
     @test iszero(g_both[3])
-    @test g_both[1:2] ≈ gradient(θ -> pdf(Skellam(θ[1], θ[2]), 2), [3.0, 1.5])
+    @test g_both[1:2] ≈
+        gradient(θ -> pdf(Skellam(θ[1], θ[2]), 2), [3.0, 1.5])
 end
 
 @testitem "DiscreteAffineDistribution freezes z on active μ and σ without index derivatives" begin
@@ -518,7 +523,8 @@ end
         Skellam, cdf, logcdf, ccdf, logccdf
     using ForwardDiff: ForwardDiff, gradient
 
-    # 1. DiscreteNonParametric: Distributions.pdf returns 0.0 for Dual support points.
+    # 1. DiscreteNonParametric: Distributions.pdf returns 0.0 for Dual support
+    # points.
     probs = [0.2, 0.5, 0.3]
     for σ_sign in (1.0, -1.0)
         θ0 = [0.5, σ_sign * 2.0, probs[1], probs[2]]
@@ -533,12 +539,16 @@ end
             f = θ -> hook(
                 AffineDistribution(
                     θ[1], θ[2],
-                    DiscreteNonParametric([0, 1, 2], [θ[3], θ[4], 1 - θ[3] - θ[4]])
+                    DiscreteNonParametric(
+                        [0, 1, 2], [θ[3], θ[4], 1 - θ[3] - θ[4]]
+                    )
                 ),
                 u,
             )
             ref = ref_fn(
-                AffineDistribution(0.5, σ_sign * 2.0, DiscreteNonParametric([0, 1, 2], probs)),
+                AffineDistribution(
+                    0.5, σ_sign * 2.0, DiscreteNonParametric([0, 1, 2], probs)
+                ),
                 u,
             )
             val = f(ForwardDiff.Dual.(θ0, 0.0))
@@ -550,7 +560,9 @@ end
                 p -> ref_fn(
                     AffineDistribution(
                         0.5, σ_sign * 2.0,
-                        DiscreteNonParametric([0, 1, 2], [p[1], p[2], 1 - p[1] - p[2]])
+                        DiscreteNonParametric(
+                            [0, 1, 2], [p[1], p[2], 1 - p[1] - p[2]]
+                        )
                     ),
                     u,
                 ),
@@ -570,10 +582,12 @@ end
                 (ccdf_ad_safe, ccdf),
                 (logccdf_ad_safe, logccdf),
             )
-            f = θ -> hook(AffineDistribution(θ[1], θ[2], Binomial(5, 0.3)), u)
+            f = θ -> hook(
+                AffineDistribution(θ[1], θ[2], Binomial(5, 0.3)), u
+            )
             val = f(ForwardDiff.Dual.(θb, 0.0))
-            @test ForwardDiff.value(val) ≈
-                ref_fn(AffineDistribution(0.5, σ0, Binomial(5, 0.3)), u) rtol = 1.0e-12
+            ref = ref_fn(AffineDistribution(0.5, σ0, Binomial(5, 0.3)), u)
+            @test ForwardDiff.value(val) ≈ ref rtol = 1.0e-12
             g = gradient(f, θb)
             @test iszero(g[1])
             @test iszero(g[2])
@@ -585,13 +599,17 @@ end
         θs = [0.5, σ0, 3.0, 1.5]
         u = 0.5 + σ0 * z_val
         for hook in (cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe)
-            f = θ -> hook(AffineDistribution(θ[1], θ[2], Skellam(θ[3], θ[4])), u)
+            f = θ -> hook(
+                AffineDistribution(θ[1], θ[2], Skellam(θ[3], θ[4])), u
+            )
             g = gradient(f, θs)
             @test iszero(g[1])
             @test iszero(g[2])
             @test all(isfinite, g)
             g_inner = gradient(
-                λ -> hook(AffineDistribution(0.5, σ0, Skellam(λ[1], λ[2])), u),
+                λ -> hook(
+                    AffineDistribution(0.5, σ0, Skellam(λ[1], λ[2])), u
+                ),
                 [3.0, 1.5],
             )
             @test g[3:4] ≈ g_inner rtol = 1.0e-12
@@ -645,7 +663,9 @@ end
     p_hi = 1 - 1.0e-10
     @test quantile(d, p_hi) == 1.0
     @test quantile_ad_safe(d, p_hi) == 1.0
-    g_hi = ForwardDiff.gradient(v -> quantile_ad_safe(Beta(v[1], v[2]), p_hi), [0.5, 0.5])
+    g_hi = ForwardDiff.gradient(
+        v -> quantile_ad_safe(Beta(v[1], v[2]), p_hi), [0.5, 0.5]
+    )
     @test all(!isnan, g_hi)
     @test !isnan(ForwardDiff.derivative(p -> quantile_ad_safe(d, p), p_hi))
     # Deep lower tail: the stock `Beta` quantile is not a root here, so the
@@ -653,7 +673,9 @@ end
     p_lo = 1.0e-200
     @test quantile_ad_safe(d, p_lo) == quantile(d, p_lo)
     @test isfinite(quantile_ad_safe(d, p_lo))
-    g_lo = ForwardDiff.gradient(v -> quantile_ad_safe(Beta(v[1], v[2]), p_lo), [0.5, 0.5])
+    g_lo = ForwardDiff.gradient(
+        v -> quantile_ad_safe(Beta(v[1], v[2]), p_lo), [0.5, 0.5]
+    )
     @test all(!isnan, g_lo)
     @test !isnan(ForwardDiff.derivative(p -> quantile_ad_safe(d, p), p_lo))
     # An interior point is unchanged.

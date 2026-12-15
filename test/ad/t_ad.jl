@@ -36,8 +36,8 @@ end
     # tail through the complementary branch) has lost most of its significant
     # digits. Ground truth is the leading term of the incomplete beta as its
     # argument goes to zero, `I_u(p, q) → u^p / (p B(p, q))`, which gives
-    # `P(T_ν ≤ -x) → (ν / x^2)^(ν/2) / (ν B(ν/2, 1/2))` — independent of the
-    # implementation and of Distributions.jl.
+    # `P(T_ν ≤ -x) → (ν / x^2)^(ν/2) / (ν B(ν/2, 1/2))`, independent of
+    # the implementation and of Distributions.jl.
     using SpecialFunctions: logbeta
     using EpiAwareADTools: _t_logcdf, _t_logccdf
 

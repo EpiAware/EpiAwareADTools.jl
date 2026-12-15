@@ -20,7 +20,10 @@
             "Gamma", θ -> quantile_ad_safe(Gamma(θ[1], θ[2]), θ[3]),
             [2.5, 1.5, 0.4],
         ),
-        ("Beta", θ -> quantile_ad_safe(Beta(θ[1], θ[2]), θ[3]), [2.0, 3.0, 0.4]),
+        (
+            "Beta", θ -> quantile_ad_safe(Beta(θ[1], θ[2]), θ[3]),
+            [2.0, 3.0, 0.4],
+        ),
         ("Erlang", θ -> quantile_ad_safe(Erlang(3, θ[1]), θ[2]), [1.5, 0.4]),
         (
             "InverseGamma",
@@ -34,7 +37,10 @@
             θ -> quantile_ad_safe(BetaPrime(θ[1], θ[2]), θ[3]),
             [2.0, 3.0, 0.4],
         ),
-        ("FDist", θ -> quantile_ad_safe(FDist(θ[1], θ[2]), θ[3]), [4.0, 6.0, 0.4]),
+        (
+            "FDist", θ -> quantile_ad_safe(FDist(θ[1], θ[2]), θ[3]),
+            [4.0, 6.0, 0.4],
+        ),
         ("TDist", θ -> quantile_ad_safe(TDist(θ[1]), θ[2]), [5.0, 0.2]),
         (
             "AffineDistribution pos",
@@ -71,7 +77,10 @@
     # Second-order ForwardDiff.hessian accuracy in bulk AND deep tails
     # (p = 1e-12 and p = 1 - 1e-12).
     hess_cases = (
-        ("Gamma bulk", θ -> quantile_ad_safe(Gamma(θ[1], θ[2]), 0.4), [2.5, 1.5]),
+        (
+            "Gamma bulk", θ -> quantile_ad_safe(Gamma(θ[1], θ[2]), 0.4),
+            [2.5, 1.5],
+        ),
         (
             "Gamma left tail",
             θ -> quantile_ad_safe(Gamma(θ[1], θ[2]), 1.0e-12),
@@ -82,7 +91,10 @@
             θ -> quantile_ad_safe(Gamma(θ[1], θ[2]), 1.0 - 1.0e-12),
             [2.5, 1.5],
         ),
-        ("Beta bulk", θ -> quantile_ad_safe(Beta(θ[1], θ[2]), 0.4), [2.0, 3.0]),
+        (
+            "Beta bulk", θ -> quantile_ad_safe(Beta(θ[1], θ[2]), 0.4),
+            [2.0, 3.0],
+        ),
         (
             "Beta left tail",
             θ -> quantile_ad_safe(Beta(θ[1], θ[2]), 1.0e-12),
@@ -93,7 +105,10 @@
             θ -> quantile_ad_safe(Beta(θ[1], θ[2]), 1.0 - 1.0e-12),
             [2.0, 3.0],
         ),
-        ("TDist left tail", θ -> quantile_ad_safe(TDist(θ[1]), 1.0e-12), [5.0]),
+        (
+            "TDist left tail", θ -> quantile_ad_safe(TDist(θ[1]), 1.0e-12),
+            [5.0],
+        ),
         (
             "InverseGamma right tail",
             θ -> quantile_ad_safe(InverseGamma(θ[1], θ[2]), 1.0 - 1.0e-12),
@@ -133,7 +148,9 @@ end
     for (f, θ₀) in (
             (θ -> logpdf(truncated(Erlang(3, θ[1]), 0.5, 8.0), 2.0), [1.5]),
             (
-                θ -> logpdf(truncated(InverseGamma(θ[1], θ[2]), 0.3, 6.0), 1.5),
+                θ -> logpdf(
+                    truncated(InverseGamma(θ[1], θ[2]), 0.3, 6.0), 1.5
+                ),
                 [3.5, 2.0],
             ),
             (θ -> logpdf(truncated(Chi(θ[1]), 0.5, 5.0), 2.0), [4.0]),
@@ -142,14 +159,18 @@ end
                 θ -> logpdf(truncated(BetaPrime(θ[1], θ[2]), 0.2, 5.0), 1.2),
                 [2.0, 3.0],
             ),
-            (θ -> logpdf(truncated(FDist(θ[1], θ[2]), 0.2, 5.0), 1.2), [4.0, 6.0]),
+            (
+                θ -> logpdf(truncated(FDist(θ[1], θ[2]), 0.2, 5.0), 1.2),
+                [4.0, 6.0],
+            ),
         )
         g = ForwardDiff.gradient(f, θ₀)
         ref = first(FiniteDifferences.grad(fdm, f, θ₀))
         @test isapprox(g, ref; rtol = 1.0e-7, atol = 1.0e-9)
     end
 
-    # Type-stable zero gradient at non-positive support boundary (including Float32).
+    # Type-stable zero gradient at the non-positive support boundary
+    # (including Float32).
     for (mk, θ₀) in (
             (θ -> Erlang(3, θ[1]), [1.5]),
             (θ -> InverseGamma(θ[1], θ[2]), [3.5, 2.0]),

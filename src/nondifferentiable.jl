@@ -1,10 +1,6 @@
-# A user-facing, deliberate opt-out from differentiation. The internal tape-strip pair
-# `primal`/`primal_distribution` and the per-backend
-# `@non_differentiable`/`inactive`/`@zero_derivative` rules already give
-# `primal` itself this discipline; `nondifferentiable` generalises the SAME
-# recipe to an arbitrary user-supplied function, written ONCE here rather
-# than per user function, so a caller reaches for it deliberately instead of
-# threading `primal` through their own code by hand.
+# A user-facing, deliberate opt-out from differentiation. It applies the
+# tape-strip discipline of `primal` to an arbitrary user-supplied function,
+# so a caller does not thread `primal` through their own code by hand.
 
 @doc """
 A callable wrapper holding a function out of differentiation.

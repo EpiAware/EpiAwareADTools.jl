@@ -1,9 +1,9 @@
-# Log-space CDF and log-survival for `Gamma` and `Beta`, for the regime where the
-# probability itself underflows. `log(gamma_inc(a, z)[1])` returns `-Inf` once
-# `P(a, z)` falls below the smallest float, although `log P` is a finite number
-# of order `a log z`, and every gradient is `NaN`. The functions here evaluate
-# `log P` from a convergent series in log space, with analytic partials, and
-# defer to the stock evaluators wherever those are accurate.
+# Log-space CDF and log-survival for `Gamma` and `Beta`, for the regime where
+# the probability itself underflows. `log(gamma_inc(a, z)[1])` returns `-Inf`
+# once `P(a, z)` falls below the smallest float, although `log P` is a finite
+# number of order `a log z`, and every gradient is `NaN`. The functions here
+# evaluate `log P` from a convergent series in log space, with analytic
+# partials, and defer to the stock evaluators wherever those are accurate.
 
 # Below this a stock probability is too close to underflow to trust `log`.
 _underflow_floor(::Type{T}) where {T <: AbstractFloat} = sqrt(floatmin(T))
@@ -126,7 +126,8 @@ function _gamma_logcdf_value_and_partials(k::Real, θ::Real, x::Real)
     end
     kp, zp, _ = promote(float(k), float(z), zero(T))
     Ω, S, Sa = _gamma_logP_series(kp, zp)
-    return (Ω, log(zp) - digamma(kp + 1) + Sa / S, -kp / (θ * S), kp / (x * S))
+    dk = log(zp) - digamma(kp + 1) + Sa / S
+    return (Ω, dk, -kp / (θ * S), kp / (x * S))
 end
 
 @doc """

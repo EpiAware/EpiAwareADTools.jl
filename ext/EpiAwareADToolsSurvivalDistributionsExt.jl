@@ -17,13 +17,13 @@ import SurvivalDistributions as SD
 # The `Gamma` methods of the hooks already differentiate the regularised lower
 # incomplete gamma via `_gamma_cdf`, whose per-backend rules live in this
 # package's AD extensions. Routing the inner Gamma through `cdf_ad_safe` (or,
-# for `logccdf_ad_safe`, directly through `_gamma_logccdf` via the already-fixed
+# for `logccdf_ad_safe`, through `_gamma_logccdf` via
 # `logccdf_ad_safe(::Gamma)`) at the transformed point `t^gamma` makes the
 # GeneralizedGamma CDF family differentiate everywhere the plain `Gamma` path
 # does, mirroring the `*_ad_safe(::Gamma)` methods and — for `logccdf` — its
-# far-right-tail accuracy too. The `t^gamma` transform and
-# the inner `shape`/`scale` (functions of `nu`, `gamma`, `sigma`) are
-# elementary, so the gradient flows through all three parameters.
+# far-right-tail accuracy too. The `t^gamma` transform and the inner
+# `shape`/`scale` (functions of `nu`, `gamma`, `sigma`) are elementary, so the
+# gradient flows through all three parameters.
 # GeneralizedGamma's constructor promotes its parameters into the inner
 # `Gamma{T}`, so a `Dual` / `Tracked` parameter survives into `d.G` and the
 # `_gamma_cdf` / `_gamma_logccdf` rules do the rest.
@@ -33,10 +33,9 @@ import SurvivalDistributions as SD
 # differentiates through the generic elementary fallback under every backend
 # without a `*_ad_safe` method.
 #
-# Upstream target: `SurvivalDistributions.jl`, which would carry these once the
-# Gamma CDF is differentiable in its parameters upstream
-# — the same deletion condition as the rest
-# of the hook family.
+# Upstream target: `SurvivalDistributions.jl`, which would carry these once
+# the Gamma CDF is differentiable in its parameters upstream — the same
+# deletion condition as the rest of the hook family.
 
 function _gg_cdf(d::SD.GeneralizedGamma, u::Real)
     return cdf_ad_safe(d.G, u^d.gamma)
@@ -59,8 +58,8 @@ end
 
 function logccdf_ad_safe(d::SD.GeneralizedGamma, u::Real)
     u <= 0 && return zero(float(u))
-    # Routes through the fixed `logccdf_ad_safe(::Gamma)`
-    # rather than `log1p(-_gg_cdf(d, u))`: the inner Gamma's log survival is
+    # Routes through `logccdf_ad_safe(::Gamma)` rather than
+    # `log1p(-_gg_cdf(d, u))`: the inner Gamma's log survival is
     # computed directly, so it stays accurate far beyond where the CDF-based
     # form underflows to `-Inf`. The `t^gamma` transform is elementary, so the
     # gradient still flows through all three GeneralizedGamma parameters.
@@ -80,9 +79,9 @@ end
 # any AD backend it strips the `Dual` and throws. Routing `logcdf` through the
 # AD-safe helper makes a bare `logcdf` differentiate everywhere, closing the
 # gap a user hits scoring a GeneralizedGamma leaf directly.
-# `cdf`/`ccdf`/`logccdf` are owned by
-# `SurvivalDistributions` (redefining them here is method-overwriting piracy
-# and breaks precompilation), so they are left to the `cdf_ad_safe` /
+# `cdf`/`ccdf`/`logccdf` are owned by `SurvivalDistributions` (redefining them
+# here is method-overwriting piracy and breaks precompilation), so they are
+# left to the `cdf_ad_safe` /
 # `ccdf_ad_safe` / `logccdf_ad_safe` hooks. Only `logcdf` is unclaimed and so
 # safely AD-routed at the public method.
 #

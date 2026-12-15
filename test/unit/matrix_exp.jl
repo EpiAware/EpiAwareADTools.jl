@@ -44,15 +44,17 @@ end
     using EpiAwareADTools
 
     # A norm above 2^62 must not overflow the squaring count.
-    @test matrix_exp([-1.0e19 0.0; 0.0 0.0]) ≈ [0.0 0.0; 0.0 1.0] atol = 1.0e-12
+    @test matrix_exp([-1.0e19 0.0; 0.0 0.0]) ≈
+        [0.0 0.0; 0.0 1.0] atol = 1.0e-12
 
     # The derivative is linear in the direction, however large it is.
     A = [-1.2 0.7; 0.3 -0.9]
     E = [0.1 0.2; 0.0 0.3]
-    L = EpiAwareADTools.matrix_exp_frechet(A, E)
-    @test EpiAwareADTools.matrix_exp_frechet(A, 1.0e8 .* E) ≈ 1.0e8 .* L rtol = 1.0e-12
-    @test EpiAwareADTools.matrix_exp_frechet(A, 1.0e20 .* E) ≈ 1.0e20 .* L rtol = 1.0e-12
-    @test EpiAwareADTools.matrix_exp_frechet(A, zeros(2, 2)) == zeros(2, 2)
+    frechet = EpiAwareADTools.matrix_exp_frechet
+    L = frechet(A, E)
+    @test frechet(A, 1.0e8 .* E) ≈ 1.0e8 .* L rtol = 1.0e-12
+    @test frechet(A, 1.0e20 .* E) ≈ 1.0e20 .* L rtol = 1.0e-12
+    @test frechet(A, zeros(2, 2)) == zeros(2, 2)
 
     @test_throws DimensionMismatch matrix_exp(zeros(2, 3))
     @test_throws DomainError matrix_exp([NaN 0.0; 0.0 0.0])

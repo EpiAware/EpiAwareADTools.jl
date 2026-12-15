@@ -12,13 +12,13 @@ using ReverseDiff: ReverseDiff, @grad_from_chainrules, TrackedReal
 primal(x::TrackedReal) = primal(ReverseDiff.value(x))
 
 # Lift the `ChainRulesCore.rrule` defined in
-# `EpiAwareADToolsChainRulesCoreExt` into ReverseDiff's gradient table. Without
-# this, ReverseDiff falls back to forward-mode through `gamma_inc` (no
+# `EpiAwareADToolsChainRulesCoreExt` into ReverseDiff's gradient table.
+# Without this, ReverseDiff falls back to forward-mode through `gamma_inc` (no
 # `TrackedReal` method, errors) or, depending on the call site, traces through
-# the function body — slower than calling our analytical rrule directly even
-# when it works. Seven overloads cover every non-trivial Tracked/untracked
-# subset of the three arguments — required because `@grad_from_chainrules` is
-# signature-specific, not abstract.
+# the function body, which is slower than the analytical rrule even when it
+# works. Seven overloads cover every non-trivial tracked/untracked subset of
+# the three arguments, because `@grad_from_chainrules` is signature-specific,
+# not abstract.
 @grad_from_chainrules _gamma_cdf(
     k::TrackedReal, θ::TrackedReal, x::TrackedReal
 )
@@ -43,12 +43,13 @@ primal(x::TrackedReal) = primal(ReverseDiff.value(x))
 @grad_from_chainrules _gamma_logccdf(k::Real, θ::Real, x::TrackedReal)
 
 # Same lift for the log-space CDFs `_gamma_logcdf`, `_beta_logcdf` and
-# `_beta_logccdf`, defined in `EpiAwareADToolsChainRulesCoreExt`: one method per
-# non-trivial subset of tracked and untracked arguments.
+# `_beta_logccdf`, defined in `EpiAwareADToolsChainRulesCoreExt`: one method
+# per non-trivial subset of tracked and untracked arguments.
 for f in (:_gamma_logcdf, :_beta_logcdf, :_beta_logccdf),
         (A, B, C) in (
             (:TrackedReal, :TrackedReal, :TrackedReal),
-            (:TrackedReal, :TrackedReal, :Real), (:TrackedReal, :Real, :TrackedReal),
+            (:TrackedReal, :TrackedReal, :Real),
+            (:TrackedReal, :Real, :TrackedReal),
             (:Real, :TrackedReal, :TrackedReal), (:TrackedReal, :Real, :Real),
             (:Real, :TrackedReal, :Real), (:Real, :Real, :TrackedReal),
         )

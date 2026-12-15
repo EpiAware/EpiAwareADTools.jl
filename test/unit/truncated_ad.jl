@@ -26,7 +26,8 @@
     @test quantile(safe, 0.4) == quantile(stock, 0.4)
 
     # Keyword and positional forms agree.
-    @test logpdf(truncated_ad_safe(e; lower = 0.5, upper = 4.0), 1.5) == logpdf(safe, 1.5)
+    kw = truncated_ad_safe(e; lower = 0.5, upper = 4.0)
+    @test logpdf(kw, 1.5) == logpdf(safe, 1.5)
 
     # Discrete distributions use the same rule.
     @test truncated_ad_safe(Poisson(3.0); lower = 0) === Poisson(3.0)
@@ -48,13 +49,36 @@ end
     end
 
     obs = [0.5, 1.2, 2.5, 3.8, 5.1]
+    # Log-likelihood of `obs` under `truncated_ad_safe(dist; bounds...)`.
+    loglik(dist; bounds...) =
+        sum(x -> logpdf(truncated_ad_safe(dist; bounds...), x), obs)
     cases = [
-        ("Exponential lower = 0", θ -> sum(x -> logpdf(truncated_ad_safe(Exponential(θ[1]); lower = 0.0), x), obs), [2.0]),
-        ("LogNormal upper = Inf", θ -> sum(x -> logpdf(truncated_ad_safe(LogNormal(θ[1], θ[2]); upper = Inf), x), obs), [0.3, 0.8]),
-        ("LogNormal both edges", θ -> sum(x -> logpdf(truncated_ad_safe(LogNormal(θ[1], θ[2]); lower = 0.0, upper = Inf), x), obs), [0.3, 0.8]),
-        ("Weibull upper = Inf", θ -> sum(x -> logpdf(truncated_ad_safe(Weibull(θ[1], θ[2]); upper = Inf), x), obs), [1.5, 2.0]),
-        ("Exponential lower = 0, interior upper", θ -> sum(x -> logpdf(truncated_ad_safe(Exponential(θ[1]); lower = 0.0, upper = 6.0), x), obs), [2.0]),
-        ("LogNormal interior bounds", θ -> sum(x -> logpdf(truncated_ad_safe(LogNormal(θ[1], θ[2]); lower = 0.4, upper = 6.0), x), obs), [0.3, 0.8]),
+        (
+            "Exponential lower = 0",
+            θ -> loglik(Exponential(θ[1]); lower = 0.0), [2.0],
+        ),
+        (
+            "LogNormal upper = Inf",
+            θ -> loglik(LogNormal(θ[1], θ[2]); upper = Inf), [0.3, 0.8],
+        ),
+        (
+            "LogNormal both edges",
+            θ -> loglik(LogNormal(θ[1], θ[2]); lower = 0.0, upper = Inf),
+            [0.3, 0.8],
+        ),
+        (
+            "Weibull upper = Inf",
+            θ -> loglik(Weibull(θ[1], θ[2]); upper = Inf), [1.5, 2.0],
+        ),
+        (
+            "Exponential lower = 0, interior upper",
+            θ -> loglik(Exponential(θ[1]); lower = 0.0, upper = 6.0), [2.0],
+        ),
+        (
+            "LogNormal interior bounds",
+            θ -> loglik(LogNormal(θ[1], θ[2]); lower = 0.4, upper = 6.0),
+            [0.3, 0.8],
+        ),
     ]
     for (name, f, θ) in cases
         g = ForwardDiff.gradient(f, θ)
@@ -65,6 +89,7 @@ end
     # A bound strictly inside the support is differentiated; one at the edge
     # contributes no derivative.
     fl(l) = logpdf(truncated_ad_safe(Exponential(2.0); lower = l), 1.5)
-    @test ForwardDiff.derivative(fl, 0.5) ≈ (fl(0.5 + 1.0e-6) - fl(0.5 - 1.0e-6)) / 2.0e-6 rtol = 1.0e-5
+    fd_l = (fl(0.5 + 1.0e-6) - fl(0.5 - 1.0e-6)) / 2.0e-6
+    @test ForwardDiff.derivative(fl, 0.5) ≈ fd_l rtol = 1.0e-5
     @test ForwardDiff.derivative(fl, 0.0) == 0.0
 end

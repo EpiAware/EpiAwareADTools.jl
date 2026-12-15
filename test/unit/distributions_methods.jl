@@ -3,10 +3,13 @@
 
     ext = Base.get_extension(EpiAwareADTools, :EpiAwareADToolsForwardDiffExt)
     @test ext isa Module
-    families = (Gamma, Beta, TDist, Erlang, InverseGamma, Chi, Chisq, BetaPrime, FDist)
+    families = (
+        Gamma, Beta, TDist, Erlang, InverseGamma, Chi, Chisq, BetaPrime, FDist,
+    )
     for f in (Distributions.logcdf, Distributions.logccdf)
         added = filter(m -> m.module === ext, collect(methods(f)))
-        # Three signatures per family, as listed in docs/src/extensions/distributions-methods.md.
+        # Three signatures per family, as listed in
+        # docs/src/extensions/distributions-methods.md.
         @test length(added) == 3 * length(families)
     end
 
@@ -28,9 +31,13 @@ end
 @testitem "SurvivalDistributions extension adds exactly one Distributions method" begin
     using EpiAwareADTools, Distributions, SurvivalDistributions, Test
 
-    ext = Base.get_extension(EpiAwareADTools, :EpiAwareADToolsSurvivalDistributionsExt)
+    ext = Base.get_extension(
+        EpiAwareADTools, :EpiAwareADToolsSurvivalDistributionsExt
+    )
     @test ext isa Module
-    added = filter(m -> m.module === ext, collect(methods(Distributions.logcdf)))
+    added = filter(
+        m -> m.module === ext, collect(methods(Distributions.logcdf))
+    )
     @test length(added) == 1
     # `cdf`, `ccdf` and `logccdf` are owned upstream and are not redefined here.
     for f in (Distributions.cdf, Distributions.ccdf, Distributions.logccdf)
