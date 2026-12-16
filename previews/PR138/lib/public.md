@@ -157,6 +157,37 @@ julia> round(cdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
 0.800852
 ```
 
+## `dynamicppl_runtime_activity`
+
+    dynamicppl_runtime_activity(mode)
+
+The Enzyme `mode` with runtime activity set, for differentiating the
+evaluation of a DynamicPPL model.
+
+This is the one named exception to strict Enzyme. DynamicPPL's `_evaluate!!`
+stores the model's constant arguments into the evaluation state, which holds
+the differentiable log-density accumulators. Static activity analysis cannot
+prove that constant store safe, so strict Enzyme raises an
+`EnzymeRuntimeActivityError` in forward and reverse mode. Use this mode for
+scenarios that differentiate a DynamicPPL model and nothing else, and keep
+every other scenario on plain `Enzyme.Forward` and `Enzyme.Reverse`.
+
+The Enzyme extension adds the method, so this package needs no dependency on
+Enzyme. Load Enzyme to use the function.
+
+The upstream report is drafted in the EpiAwareAgentReports repository, in
+`ecosystem-triage-2026-12/upstream/dynamicppl-enzyme-runtime-activity.md`.
+Delete this function once DynamicPPL differentiates under strict Enzyme.
+
+# Examples
+```julia
+using ADTypes: AutoEnzyme
+using Enzyme: Enzyme
+using EpiAwareADTools: dynamicppl_runtime_activity
+
+backend = AutoEnzyme(; mode = dynamicppl_runtime_activity(Enzyme.Reverse))
+```
+
 ## `fixed_draw`
 
 Pin a draw as a fixed, non-differentiated realisation for the
@@ -594,9 +625,12 @@ AD backend that evaluation can return `NaN` partials, for example
 density, CDF or quantile of the truncated distribution inherits them.
 
 `truncated_ad_safe` drops a bound that is at or beyond the support edge, since
-the CDF there is exactly `0` or `1` and carries no derivative, and builds the
-truncation from the remaining bound with the stock `truncated`. A bound strictly
-inside the support goes through the stock constructor unchanged. The result is
+the CDF there is exactly `0` or `1` and carries no derivative. It forms the mass
+of the remaining truncation from [`logcdf_ad_safe`](@ref) and
+[`logccdf_ad_safe`](@ref), so the tail regimes those hooks cover, including the
+log-space `Gamma` and `Beta` rules, apply to the bounds. For a bound in the
+right tail the mass is the difference of two survival probabilities, which keeps
+its precision where the difference of two CDFs near `1` would not. The result is
 a `Distributions.Truncated`, so its `logpdf`, `cdf` and `quantile` are the
 stock methods.
 

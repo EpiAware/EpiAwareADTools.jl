@@ -17,6 +17,7 @@ Documentation for `EpiAwareADTools`'s internal interface.
 - [`EpiAwareADTools._beta_logcdf`](#EpiAwareADTools._beta_logcdf)
 - [`EpiAwareADTools._beta_logcdf_value_and_partials`](#EpiAwareADTools._beta_logcdf_value_and_partials)
 - [`EpiAwareADTools._beta_p_series`](#EpiAwareADTools._beta_p_series)
+- [`EpiAwareADTools._dlogQ_da_maxiter`](#EpiAwareADTools._dlogQ_da_maxiter)
 - [`EpiAwareADTools._dlogQ_da_tail_series`](#EpiAwareADTools._dlogQ_da_tail_series)
 - [`EpiAwareADTools._gamma_cdf`](#EpiAwareADTools._gamma_cdf)
 - [`EpiAwareADTools._gamma_cdf_value_and_partials`](#EpiAwareADTools._gamma_cdf_value_and_partials)
@@ -37,6 +38,7 @@ Documentation for `EpiAwareADTools`'s internal interface.
 - [`EpiAwareADTools._t_logcdf`](#EpiAwareADTools._t_logcdf)
 - [`EpiAwareADTools._t_pdf_at_zero`](#EpiAwareADTools._t_pdf_at_zero)
 - [`EpiAwareADTools._t_tail`](#EpiAwareADTools._t_tail)
+- [`EpiAwareADTools._use_dlogQ_tail`](#EpiAwareADTools._use_dlogQ_tail)
 - [`EpiAwareADTools.matrix_exp_frechet`](#EpiAwareADTools.matrix_exp_frechet)
 - [`EpiAwareADTools.matrix_expm1`](#EpiAwareADTools.matrix_expm1)
 
@@ -160,10 +162,21 @@ _beta_p_series(
 
 The series `S(α, β, x) = Σ_{n ≥ 0} t_n` in `I_x(α, β) = x^α (1 - x)^β / (α B(α, β)) · S`, with `t_n = Π_{j ≤ n} x (α + β + j - 1) / (α + j)`, and its derivatives in `α` and `β`. Every term is positive.
 
+EpiAwareADTools._dlogQ_da_maxiter
+
+```julia
+_dlogQ_da_maxiter(a::Real, z::Real) -> Any
+
+```
+
+Term budget for [`_dlogQ_da_tail_series`](/lib/internals#EpiAwareADTools._dlogQ_da_tail_series), sized to the series rather than fixed.
+
+The terms shrink by `(a - n) / z` per step, so with `δ = z - a` the product falls below `eps` after about `√(2 a log(1 / eps) + δ²) - δ` terms, which grows like `√a`. This budget is `√(72 a + δ²)` plus a margin of `100`, which covers `log(1 / eps) ≤ 36`, with a floor of `2500` and a ceiling of `1_000_000`. Non-finite inputs fall back to the floor.
+
 EpiAwareADTools._dlogQ_da_tail_series
 
 ```julia
-_dlogQ_da_tail_series(a::Real, z::Real) -> Any
+_dlogQ_da_tail_series(a::Real, z::Real; maxiter) -> Any
 
 ```
 
@@ -171,7 +184,7 @@ _dlogQ_da_tail_series(a::Real, z::Real) -> Any
 
 $$\frac{∂ \log Q}{∂a} = \log z - ψ(a) + \frac{S'}{S}$$
 
-`S` and its `a`-derivative `S'` are accumulated by the joint recurrence `tₙ = tₙ₋₁ (a - n) / z`, `sₙ = (sₙ₋₁ (a - n) + tₙ₋₁) / z`, which never divides by `(a - j)` and so is exact when `a` is an integer and the product terminates. The expansion is asymptotic, not convergent: its terms shrink until `n ≈ z - a` and then grow without bound, so the loop stops at that optimal-truncation point, leaving an error of roughly the last included term, `~e^{-(z-a)}`. Both exits watch the combined magnitude `|tₙ| + |sₙ|`, not `tₙ` alone: at integer `a` the value series terminates (`tₙ` hits an exact `0`) while the derivative series `sₙ` keeps contributing, and stopping on `tₙ` there silently truncates `S'`. Used by [`_gamma_logccdf_value_and_partials`](/lib/internals#EpiAwareADTools._gamma_logccdf_value_and_partials) once `Q < √eps(T)` (`~1.5e-8` in Float64): there `z - a ≳ 16` for any shape, so the truncation error is at worst `~1e-7` and falls exponentially with depth, while the exact `∂P/∂a / Q` quotient is _losing_ a digit for every decade `Q` drops (measured against finite differences of the stock `logccdf`, both paths hold `~1e-6` relative error or better at the crossover, the series reaching `~1e-12` once `Q < 1e-10`). The iteration count to the `eps` exit grows like `z - a ~ 5.6√a` in the slow geometric regime (`a` large, `z/a` near `1`), so the cap binds only above shape `~2e5`, where accuracy degrades gradually rather than failing.
+`S` and its `a`-derivative `S'` are accumulated by the joint recurrence `tₙ = tₙ₋₁ (a - n) / z`, `sₙ = (sₙ₋₁ (a - n) + tₙ₋₁) / z`, which never divides by `(a - j)` and so is exact when `a` is an integer and the product terminates. The expansion is asymptotic, not convergent: its terms shrink until `n ≈ z - a` and then grow without bound, so the loop stops at that optimal-truncation point, leaving an error of roughly the last included term, `~e^{-(z-a)}`. Both exits watch the combined magnitude `|tₙ| + |sₙ|`, not `tₙ` alone: at integer `a` the value series terminates (`tₙ` hits an exact `0`) while the derivative series `sₙ` keeps contributing, and stopping on `tₙ` there silently truncates `S'`. Used by [`_gamma_logccdf_value_and_partials`](/lib/internals#EpiAwareADTools._gamma_logccdf_value_and_partials) once `Q < √eps(T)` (`~1.5e-8` in Float64): there `z - a ≳ 16` for any shape, so the truncation error is at worst `~1e-7` and falls exponentially with depth, while the exact `∂P/∂a / Q` quotient is _losing_ a digit for every decade `Q` drops (measured against finite differences of the stock `logccdf`, both paths hold `~1e-6` relative error or better at the crossover, the series reaching `~1e-12` once `Q < 1e-10`). The iteration count to the `eps` exit grows like `√a` in the slow geometric regime (`a` large, `z/a` near `1`), so the budget [`_dlogQ_da_maxiter`](/lib/internals#EpiAwareADTools._dlogQ_da_maxiter) grows with the shape instead of capping the sum at a fixed `2500` terms.
 
 EpiAwareADTools._gamma_cdf
 
@@ -250,7 +263,7 @@ _gamma_logccdf_value_and_partials(
 
 Primal value and analytical partials `(Ω, dk, dθ, dx)` for [`_gamma_logccdf`](/lib/internals#EpiAwareADTools._gamma_logccdf).
 
-The partials of a _log_ survival are relative derivatives, and for a Gamma they converge to finite, non-zero limits in the deep tail — `-dx` is the hazard rate, which tends to `1/θ` — so they must stay accurate past the point where `Q` itself underflows. `dx` and `dθ` both reduce to the ratio `f/Q` and are formed fully in log space as `exp(logpdf - Ω)`, well conditioned to arbitrary tail depth. `dk` divides [`_grad_p_a_series`](/lib/internals#EpiAwareADTools._grad_p_a_series)'s `∂P/∂a` by `gamma_inc`'s own accurately-computed `Q` (returned alongside `Ω` by [`_gamma_logQ`](/lib/internals#EpiAwareADTools._gamma_logQ), never recovered as `exp(Ω)`) while `Q ≥ √eps(T)` — the scaling at which the series' absolute rounding error stays negligible against `∂Q/∂a` — and hands over to [`_dlogQ_da_tail_series`](/lib/internals#EpiAwareADTools._dlogQ_da_tail_series) below that: the naive quotient loses relative accuracy long before `Q` underflows, flipping sign entirely by `Q ≈ 1e-16` in Float64. The type-relative threshold keeps a BigFloat caller on the exact quotient to the depth its precision genuinely supports. At reduced precision (Float32) the two paths cross at a higher error floor, so `dk` carries `~1e-5` relative error in the transition band — a documented limit rather than a tunable. Every backend receives finite, accurate gradients across the whole tail.
+The partials of a _log_ survival are relative derivatives, and for a Gamma they converge to finite, non-zero limits in the deep tail — `-dx` is the hazard rate, which tends to `1/θ` — so they must stay accurate past the point where `Q` itself underflows. `dx` and `dθ` both reduce to the ratio `f/Q` and are formed fully in log space as `exp(logpdf - Ω)`, well conditioned to arbitrary tail depth. `dk` divides [`_grad_p_a_series`](/lib/internals#EpiAwareADTools._grad_p_a_series)'s `∂P/∂a` by `gamma_inc`'s own accurately-computed `Q` (returned alongside `Ω` by [`_gamma_logQ`](/lib/internals#EpiAwareADTools._gamma_logQ), never recovered as `exp(Ω)`) until [`_use_dlogQ_tail`](/lib/internals#EpiAwareADTools._use_dlogQ_tail) says the asymptotic [`_dlogQ_da_tail_series`](/lib/internals#EpiAwareADTools._dlogQ_da_tail_series) is the more accurate: the naive quotient loses relative accuracy as `Q` falls, by about `eps(T) a / Q`, and flips sign entirely by `Q ≈ 1e-16` in Float64, while the series' error depends on `z - a` and not on the shape. A large shape therefore reaches the series at a much larger `Q` than a small one, and `Q < √eps(T)` always does. The type-relative threshold keeps a BigFloat caller on the exact quotient to the depth its precision genuinely supports. At reduced precision (Float32) the two paths cross at a higher error floor, so `dk` carries `~1e-5` relative error in the transition band — a documented limit rather than a tunable. Every backend receives finite, accurate gradients across the whole tail.
 
 The `x <= 0` branch returns the same constant `(0, 0, 0, 0)` [`_gamma_cdf_value_and_partials`](/lib/internals#EpiAwareADTools._gamma_cdf_value_and_partials) uses for its primal-only path, since `log(Q(k, 0)) = log(1) = 0`.
 
@@ -475,6 +488,17 @@ $$P(T_ν \le -|x|) = \tfrac{1}{2} I_{ν/(ν + x^2)}(ν/2, 1/2).$$
 Composed over [`_beta_cdf`](/lib/internals#EpiAwareADTools._beta_cdf) rather than carrying rules of its own, so every backend that covers `_beta_cdf` — the ChainRulesCore `rrule`/`frule`, the ReverseDiff and Mooncake lifts of those, the ForwardDiff `Dual` methods, and the direct Enzyme rule — differentiates straight through this composition.
 
 The identity is even in `x`, so the same expression serves the lower tail at a negative `x` and the survival at a positive one. Reading the small tail directly, rather than reconstructing it as $1 - F$, is what keeps [`_t_logcdf`](/lib/internals#EpiAwareADTools._t_logcdf) accurate deep into the tail: at `ν = 5` and `x = -1e8` the direct value agrees with the incomplete beta's own small-argument asymptote to nine significant figures, where the stock evaluator has already lost all but the first.
+
+EpiAwareADTools._use_dlogQ_tail
+
+```julia
+_use_dlogQ_tail(a::Real, z::Real, Q::Real) -> Any
+
+```
+
+Whether `∂ log Q / ∂a` should come from [`_dlogQ_da_tail_series`](/lib/internals#EpiAwareADTools._dlogQ_da_tail_series) rather than the quotient `-∂P/∂a / Q`.
+
+The quotient's relative error grows like `eps(T) a / Q`: the series for `∂P/∂a` carries an absolute rounding error that `Q` does not dilute. The asymptotic series truncates with relative error about `exp(-(z - a))`, whatever the shape. The series is used once its error is the smaller, so a large shape reaches it at a much larger `Q` than a small one: at `Q = 1e-3` the quotient is better at shape `1` (`z - a = 5.9`) and the series is better from shape `1e3` (`z - a ≈ 98`). Below `Q = √eps(T)` the quotient is never used, because it loses its sign well before `Q` underflows.
 
 EpiAwareADTools.matrix_exp_frechet
 
