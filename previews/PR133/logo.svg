@@ -1,0 +1,40 @@
+<!-- EpiAwareADTools.jl logo, in the EpiAware house style shared with
+     EpiAwarePackageTools.jl, ComposableRecurrences.jl, and the org mark
+     (docs/src/assets/epiaware-logo.svg): a faint slate hexagon, the
+     violet/sky/emerald palette, opacity ramps, and a two-line system-ui
+     wordmark. A smooth CDF curve meets its exact tangent line and slope
+     triangle, illustrating analytical automatic differentiation. Hand-written
+     SVG.
+     favicon.svg redraws the motif for 16 to 48 px and holds the command
+     that renders favicon.ico. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 440" role="img" aria-label="EpiAwareADTools.jl logo">
+  <title>EpiAwareADTools.jl logo</title>
+  <desc>A smooth violet cumulative distribution curve with its exact sky tangent line and emerald rise-over-run slope triangle.</desc>
+  <polygon points="200,30 364.5,125 364.5,315 200,410 35.5,315 35.5,125" fill="none" stroke="#71809a" stroke-width="3" stroke-linejoin="round" opacity="0.7"/>
+
+  <!-- Subtle coordinate axes with generous clearance from hexagon edges -->
+  <path d="M 92,126 V 268 H 308" fill="none" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+
+  <!-- Translucent area under the smooth CDF curve -->
+  <path d="M 96,262 C 150,262 174,234 200,195 C 226,156 250,128 304,128 V 268 H 96 Z" fill="#8b5cf6" fill-opacity="0.11"/>
+
+  <!-- Emerald rise-over-run derivative slope triangle anchored at (200, 195) -->
+  <polygon points="200,195 248,195 248,123" fill="#10b981" fill-opacity="0.20"/>
+  <path d="M 200,195 H 248 V 123" fill="none" stroke="#10b981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Smooth CDF curve -->
+  <path d="M 96,262 C 150,262 174,234 200,195 C 226,156 250,128 304,128" fill="none" stroke="#8b5cf6" stroke-width="5.5" stroke-linecap="round"/>
+
+  <!-- Exact tangent line (slope -3/2 at inflection point (200, 195)) -->
+  <path d="M 152,267 L 258,108" fill="none" stroke="#0ea5e9" stroke-width="4.5" stroke-linecap="round"/>
+
+  <!-- Tangent evaluation node and slope endpoints -->
+  <g>
+    <circle cx="158" cy="258" r="5" fill="#0ea5e9" opacity="0.65"/>
+    <circle cx="248" cy="123" r="6" fill="#10b981"/>
+    <circle cx="200" cy="195" r="8.5" fill="#0ea5e9"/>
+  </g>
+
+  <text x="200" y="335" font-family="system-ui, -apple-system, sans-serif" font-size="24" font-weight="600" fill="#71809a" text-anchor="middle">EpiAware</text>
+  <text x="200" y="360" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="400" fill="#8090a6" text-anchor="middle">ADTools.jl</text>
+</svg>
