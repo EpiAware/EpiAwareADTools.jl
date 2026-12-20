@@ -27,10 +27,9 @@ see [Student-t](@ref t-hooks) on the hooks page.
   recurrence, and ported from the reference C implementation in Caner
   Türkmen's [betaincder](https://github.com/canerturkmen/betaincder).
 - `_beta_cdf_value_and_partials` returns the primal and the `(dα, dβ, dx)`
-  partials from one helper, applying the reflection symmetry
-  `I_x(α,β) = 1 - I_{1-x}(β,α)` when `x > α/(α+β)` (the continued fraction is
-  only valid on the other side), so the ChainRules rule, the ForwardDiff
-  `Dual` methods, and the Enzyme rule share the same formulas.
+  partials from one helper.
+  It applies the reflection symmetry `I_x(α,β) = 1 - I_{1-x}(β,α)` when `x > α/(α+β)`, because the continued fraction is only valid on the other side.
+  The ChainRules rule, the ForwardDiff `Dual` methods, and the Enzyme rule share the same formulas.
 - `EpiAwareADToolsChainRulesCoreExt` defines the reverse-mode `rrule` and
   forward-mode `frule`; `EpiAwareADToolsReverseDiffExt` and
   `EpiAwareADToolsMooncakeExt` lift these into their backends;
@@ -49,11 +48,9 @@ The guard there returns the constant `1/2` plus a term linear in `x` carrying th
 That guard tests [`primal`](@ref) rather than the argument itself.
 ForwardDiff's `==` and `iszero` compare a `Dual`'s partials as well, so a seeded zero tests unequal to `0`.
 
-`ad_safe.jl`'s `pdf_ad_safe(::Beta)` override is a separate, narrower fix in
-the same family: it routes around a confirmed-wrong Enzyme rule for
-`LogExpFunctions.xlog1py`'s first argument (the stock `pdf(::Beta)` path) by
-computing the density directly from `log`/`log1p`, rather than reaching for
-`_beta_cdf`.
+`ad_safe.jl`'s `pdf_ad_safe(::Beta)` override is a separate, narrower fix in the same family.
+It routes around a confirmed-wrong Enzyme rule for `LogExpFunctions.xlog1py`'s first argument, which is the stock `pdf(::Beta)` path.
+It computes the density directly from `log` and `log1p`, rather than reaching for `_beta_cdf`.
 
 This machinery is internal.
 Consumers reach it through the [AD-safe hooks](@ref ad-safe-hooks); the

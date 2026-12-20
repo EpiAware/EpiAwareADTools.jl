@@ -32,6 +32,7 @@ if @isdefined(JET_REPORT_FILTER)
     println("JET: no reports survived the configured filter")
 else
     JET.test_package(
-        EpiAwareADTools; target_modules = (EpiAwareADTools,)
+        EpiAwareADTools;
+        target_modules = (EpiAwareADTools,)
     )
 end

@@ -25,7 +25,8 @@ A shared `{T, V, N}` parametrisation across slots would pin the tags equal, the 
 
 Peeling only the outermost tag preserves inner `Dual` layers and distinct lower-precedence tags, so nested `Dual`s (such as `ForwardDiff.hessian`) and mixed tags across arguments (such as nested `ForwardDiff.derivative`) differentiate cleanly.
 
-Six `Distributions` methods each (`logcdf` and `logccdf` over parameter `Dual`, point `Dual`, and both-`Dual`) are defined for `Gamma`, `Beta`, `TDist`, `Erlang`, `InverseGamma`, `Chi`, `Chisq`, `BetaPrime`, and `FDist`:
+Six `Distributions` methods each are defined for `Gamma`, `Beta`, `TDist`, `Erlang`, `InverseGamma`, `Chi`, `Chisq`, `BetaPrime`, and `FDist`.
+They are `logcdf` and `logccdf` over parameter `Dual`, point `Dual`, and both-`Dual`:
 
 ```julia
 Distributions.logcdf(d::Gamma{<:Dual}, x::Real) = logcdf_ad_safe(d, x)

@@ -1,4 +1,4 @@
-# EpiAwareADTools <img src="docs/src/assets/logo.svg" width="150" alt="EpiAwareADTools logo" align="right">
+# EpiAwareADTools <picture><source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/logo-dark.svg"><img src="docs/src/assets/logo.svg" width="150" alt="EpiAwareADTools logo" align="right"></picture>
 
 <!-- badges:start -->
 | **Documentation** | **Build Status** | **Code Quality** | **License & DOI** | **Downloads** |
@@ -28,9 +28,9 @@ Automatic-differentiation safety machinery for the EpiAware modelling stack.
   every backend.
 - The AD-safe evaluation hooks (`cdf_ad_safe`, `logcdf_ad_safe`,
   `ccdf_ad_safe`, `logccdf_ad_safe`, `pdf_ad_safe`, and `logpdf_ad_safe`) let a
-  wrapper package overload CDF evaluation for its own component types, backed by
-  analytic `Gamma` and `Beta` CDF derivatives that `SpecialFunctions` leaves
-  unimplemented.
+  wrapper package overload CDF evaluation for its own component types.
+  They are backed by analytic `Gamma` and `Beta` CDF derivatives that
+  `SpecialFunctions` leaves unimplemented.
 - `quantile_ad_safe` differentiates a quantile in both the distribution
   parameters and the probability by two Newton implicit-function steps from a
   non-differentiable primal quantile, standing in for the missing parameter
