@@ -41,7 +41,8 @@ import DifferentiationInterfaceTest as DIT
 import ForwardDiff, ReverseDiff, Mooncake, Enzyme
 
 export scenarios, backends, broken_scenario_names,
-    backend_broken_scenarios, backend_skip_scenarios
+    backend_broken_scenarios, backend_skip_scenarios,
+    uninferred_scenarios, known_uninferred_scenarios, infers_concretely
 
 # Five-point central finite-difference gradient. It uses no AD backend, so a
 # scenario pinned to it checks every backend against an independent reference
@@ -148,6 +149,53 @@ end
 
 "Per-backend scenario names too unstable to run at all."
 backend_skip_scenarios() = Dict{String, Set{String}}()
+
+@doc raw"""
+    uninferred_scenarios()
+
+The names of the scenarios whose objective does not infer a concrete return
+type, from the types of the input and the contexts.
+
+Enzyme forward can return a wrong gradient without an error for an objective
+that infers `Any`, so a scenario in this list has no trustworthy Enzyme forward
+result, and a new objective that joins it is a bug to fix rather than accept.
+"""
+function uninferred_scenarios()
+    bad = filter(s -> !infers_concretely(s.f, s.x, s.contexts), scenarios())
+    return [s.name for s in bad]
+end
+
+@doc raw"""
+    infers_concretely(f, x, contexts)
+
+Whether `f(x, unwrapped contexts...)` infers one concrete return type.
+"""
+function infers_concretely(f, x, contexts)
+    unwrap = DifferentiationInterface.unwrap
+    args = Tuple{typeof(x), map(c -> typeof(unwrap(c)), contexts)...}
+    types = Base.return_types(f, args)
+    return length(types) == 1 && isconcretetype(only(types))
+end
+
+@doc raw"""
+    known_uninferred_scenarios()
+
+The scenarios whose objective is allowed to infer `Any`, each with the reason.
+These build a `MixtureModel` of a `Gamma` and a `Beta`, whose component vector
+has an abstract element type, and `primal_distribution` of a mixture and
+`partype` of a mixture do not infer either. Fixing those removes the entries.
+"""
+function known_uninferred_scenarios()
+    reason = "heterogeneous MixtureModel does not infer"
+    return Dict{String, String}(
+        "cdf_ad_safe MixtureModel Gamma+Beta" => reason,
+        "logcdf_ad_safe MixtureModel Gamma+Beta" => reason,
+        "ccdf_ad_safe MixtureModel Gamma+Beta" => reason,
+        "logccdf_ad_safe MixtureModel Gamma+Beta" => reason,
+        "pdf_ad_safe MixtureModel Gamma+Beta" => reason,
+        "quantile_ad_safe MixtureModel" => reason,
+    )
+end
 
 # A log value clamped to `-1e6`, so a `-Inf` output below a support edge becomes
 # a constant and the scenario stays finite-difference checkable. A `NaN`
