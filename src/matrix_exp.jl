@@ -45,7 +45,7 @@ the scaling loop.
 
 # Examples
 ```jldoctest
-julia> using EpiAwareADTools
+julia> using EpiAwareADTools: matrix_exp
 
 julia> matrix_exp([0.0 1.0; 0.0 0.0])
 2×2 Matrix{Float64}:
