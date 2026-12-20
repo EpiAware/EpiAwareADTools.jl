@@ -175,12 +175,12 @@ function EnzymeRules.forward(
             },
         },
         x::Union{
-            Enzyme.Const{<:AbstractVector{<:Real}},
-            Enzyme.Duplicated{<:AbstractVector{<:Real}},
+            Enzyme.Const{<:AbstractArray{<:Real}},
+            Enzyme.Duplicated{<:AbstractArray{<:Real}},
         },
         y::Union{
-            Enzyme.Const{<:AbstractVector{<:Real}},
-            Enzyme.Duplicated{<:AbstractVector{<:Real}},
+            Enzyme.Const{<:AbstractArray{<:Real}},
+            Enzyme.Duplicated{<:AbstractArray{<:Real}},
         }
     )
     dres = zero(promote_type(eltype(x.val), eltype(y.val)))
@@ -198,18 +198,17 @@ function EnzymeRules.forward(
 end
 
 # Batched: DifferentiationInterface seeds every direction in one pass.
+const _DotBatchArg = Union{
+    Enzyme.Const{<:AbstractArray{<:Real}},
+    Enzyme.BatchDuplicated{<:AbstractArray{<:Real}},
+}
+
 function EnzymeRules.forward(
         config::EnzymeRules.FwdConfig,
         func::Enzyme.Const{typeof(dot)},
         RT::Type{<:Union{Enzyme.BatchDuplicatedNoNeed, Enzyme.BatchDuplicated}},
-        x::Union{
-            Enzyme.Const{<:AbstractVector{<:Real}},
-            Enzyme.BatchDuplicated{<:AbstractVector{<:Real}},
-        },
-        y::Union{
-            Enzyme.Const{<:AbstractVector{<:Real}},
-            Enzyme.BatchDuplicated{<:AbstractVector{<:Real}},
-        }
+        x::_DotBatchArg,
+        y::_DotBatchArg
     )
     N = EnzymeRules.width(config)
     T = promote_type(eltype(x.val), eltype(y.val))
@@ -228,6 +227,28 @@ function EnzymeRules.forward(
     else
         return nothing
     end
+end
+
+# Batched arguments with a discarded result: the return type is `Const`. At
+# least one argument is `BatchDuplicated`, so these do not overlap the
+# un-batched rule, which takes the all-`Const` case.
+function EnzymeRules.forward(
+        config::EnzymeRules.FwdConfig,
+        func::Enzyme.Const{typeof(dot)},
+        ::Type{<:Enzyme.Const},
+        x::Enzyme.BatchDuplicated{<:AbstractArray{<:Real}},
+        y::_DotBatchArg
+    )
+    return EnzymeRules.needs_primal(config) ? func.val(x.val, y.val) : nothing
+end
+function EnzymeRules.forward(
+        config::EnzymeRules.FwdConfig,
+        func::Enzyme.Const{typeof(dot)},
+        ::Type{<:Enzyme.Const},
+        x::Enzyme.Const{<:AbstractArray{<:Real}},
+        y::Enzyme.BatchDuplicated{<:AbstractArray{<:Real}}
+    )
+    return EnzymeRules.needs_primal(config) ? func.val(x.val, y.val) : nothing
 end
 
 # Matrix exponential rules, so Enzyme calls the Frechet derivative and does not
