@@ -1003,6 +1003,17 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ),
         [3.0, 1.0], (Constant(obs_right),)
     )
+    _push_fd!(
+        "truncated_ad_safe Exponential edge lower and kept upper",
+        (θ, o) -> sum(
+            x -> logpdf(
+                truncated_ad_safe(Exponential(θ[1]); lower = 0.0, upper = 6.0),
+                x
+            ),
+            o
+        ),
+        [2.0], (Constant(obs_trunc),)
+    )
 
     return out
 end

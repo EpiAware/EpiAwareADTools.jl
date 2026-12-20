@@ -117,13 +117,13 @@ julia> round.(ForwardDiff.gradient(f, [2.0]); digits = 6)
  -0.25
 ```
 
-[`truncated_ad_safe`](@ref) drops a bound that is at or beyond the support edge, where the CDF is exactly `0` or `1`.
+[`truncated_ad_safe`](@ref) stores every bound but adds no mass for one at or beyond the support edge, where the CDF is exactly `0` or `1`.
 It forms the mass of the remaining truncation from [`logcdf_ad_safe`](@ref) and [`logccdf_ad_safe`](@ref), so the log-space `Gamma` and `Beta` tail rules apply to a bound deep in a tail.
 Two bounds in the right tail take the mass as a difference of survival probabilities, which keeps its precision.
 Here the lower bound `0` is the edge of the `Exponential` support, so the result is the `Exponential` itself and the gradient is that of its log-density, `-1/θ + x/θ²`.
 The stock `truncated(Exponential(θ); lower = 0.0)` returns `NaN` for the same gradient under ForwardDiff.
 
-The result type follows the data: both bounds dropped gives the distribution itself, one dropped gives a one-sided `Truncated`, and two bounds give the two-sided `Truncated`, so its `logpdf`, `cdf` and `quantile` are the stock methods.
+The result type depends only on whether each bound is `nothing`, so the call infers: no bounds give the distribution itself, and any bound gives a `Truncated`, so its `logpdf`, `cdf` and `quantile` are the stock methods.
 A bound exactly at the edge is treated as absent, so its derivative is `0`; differentiate in a bound strictly inside the support if you need its derivative.
 
 ## Extending the hooks
