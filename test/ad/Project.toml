@@ -23,7 +23,7 @@ TestItems = "1c621080-faea-4a02-84b6-bbd5e436b8fe"
 [sources]
 ADFixtures = {path = "../ADFixtures"}
 EpiAwareADTools = {path = "../.."}
-EpiAwarePackageTools = {rev = "8239f3dac187e81d4af5e2372b773ef996be437d", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
+EpiAwarePackageTools = {rev = "dc27c86c9470a6a49b8cfa4d81008a01dc9db425", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
 
 [compat]
 ADTypes = "1.23.0"
