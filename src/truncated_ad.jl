@@ -74,7 +74,22 @@ end
 # primal value, so an AD wrapper does not affect it.
 _truncate_by_hooks(dist, ::Nothing, ::Nothing) = dist
 
-function _truncate_by_hooks(
+function _truncate_by_hooks(dist, lower::Real, upper::Real)
+    mass = _mass_fields(dist, lower, upper)
+    return _truncated(dist, lower, upper, mass...)
+end
+function _truncate_by_hooks(dist, ::Nothing, upper::Real)
+    mass = _mass_fields(dist, nothing, upper)
+    return _truncated(dist, nothing, upper, mass...)
+end
+function _truncate_by_hooks(dist, lower::Real, ::Nothing)
+    mass = _mass_fields(dist, lower, nothing)
+    return _truncated(dist, lower, nothing, mass...)
+end
+
+# The mass fields of `Truncated` for the given bounds, in the order the
+# constructor takes them: `loglcdf`, `lcdf`, `ucdf`, `tp` and `logtp`.
+function _mass_fields(
         dist, lower::Union{Real, Nothing}, upper::Union{Real, Nothing}
     )
     T = float(
@@ -94,10 +109,7 @@ function _truncate_by_hooks(
     else
         _logsubexp(logucdf, loglcdf)
     end
-    return _truncated(
-        dist, lower, upper, loglcdf, exp(loglcdf), exp(logucdf), exp(logtp),
-        logtp
-    )
+    return loglcdf, exp(loglcdf), exp(logucdf), exp(logtp), logtp
 end
 
 # `Truncated` takes one element type for the bounds and the mass fields. Some
