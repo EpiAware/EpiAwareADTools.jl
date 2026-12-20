@@ -1,0 +1,73 @@
+# EpiAwareADTools.jl
+
+> Automatic-differentiation safety machinery for the EpiAware modelling stack.
+
+Base URL: https://epiawareadtools.epiaware.org/dev/
+
+Repository: https://github.com/EpiAware/EpiAwareADTools.jl. Load only the individual `.md` pages needed for your task, or query live installed docstrings with `@doc EpiAwareADTools.<symbol>`.
+
+### Public API
+
+Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc EpiAwareADTools.<symbol>`.
+
+- `ad_eltype`: Resolve the element type a parameter-dependent accumulator should be seeded at, so a derivative threaded through it is not silently severed.
+- `ccdf_ad_safe`: AD-safe `ccdf(dist, u)`: the survival ``1 - F(u)``.
+- `cdf_ad_safe`: AD-safe `cdf(dist, u)` companion to `logcdf_ad_safe`.
+- `fixed_draw`: Pin a draw as a fixed, non-differentiated realisation for the reparameterisation trick.
+- `logccdf_ad_safe`: AD-safe `logccdf(dist, u)`: the log survival ``\log(1 - F(u))``.
+- `logcdf_ad_safe`: AD-safe `logcdf(dist, u)` for use inside differentiable integrands.
+- `logsumexp_stream`: A differentiable streaming log-sum-exp accumulator over an unbounded discrete support.
+- `nondifferentiable`: Hold a function out of differentiation: a deliberate, user-facing opt-out.
+- `pdf_ad_safe`: AD-safe `pdf(dist, t)` for a component density inside a differentiable quadrature.
+- `primal`: Strip any AD wrapper (ForwardDiff `Dual`, ReverseDiff `TrackedReal`, Enzyme/Mooncake duals) from a scalar, returning its underlying primal value.
+- `primal_distribution`: Rebuild a distribution with its parameters stripped to their primal values via the type's positional constructor.
+
+## Overview
+
+- [Home](index.md): Automatic-differentiation safety machinery for the EpiAware modelling stack.
+- [Release notes](release-notes.md): Every release of this package is published as a GitHub release.
+
+## Tutorials
+
+- [Overview](tutorials/index.md): `EpiAwareADTools` hosts the EpiAware org's AD-safety machinery in one place.
+- [Installation](tutorials/getting-started/installation.md): `EpiAwareADTools` is registered in the Julia General Registry:
+
+## How-to guides
+
+- [FAQ](how-to/faq.md): This page answers common questions about EpiAwareADTools.jl.
+
+## Reference
+
+- [Public API](lib/public.md): Full public API reference for EpiAwareADTools.jl.
+- [Internal API](lib/internals.md): Internal implementation documentation for EpiAwareADTools.jl.
+- [ChainRulesCore](extensions/chain-rules-core.md): `EpiAwareADToolsChainRulesCoreExt` loads when `ChainRulesCore` is loaded alongside `EpiAwareADTools`.
+- [ChainRulesCore + Mooncake](extensions/mooncake.md): `EpiAwareADToolsMooncakeExt` loads when `ChainRulesCore` and `Mooncake` are both loaded alongside `EpiAwareADTools`.
+- [Enzyme + LinearAlgebra](extensions/enzyme.md): `EpiAwareADToolsEnzymeExt` loads when `Enzyme` and `LinearAlgebra` are loaded alongside `EpiAwareADTools`.
+- [ForwardDiff](extensions/forward-diff.md): `EpiAwareADToolsForwardDiffExt` loads when `ForwardDiff` is loaded alongside `EpiAwareADTools`.
+- [ReverseDiff](extensions/reverse-diff.md): `EpiAwareADToolsReverseDiffExt` loads when `ReverseDiff` is loaded alongside `EpiAwareADTools`.
+- [SurvivalDistributions](extensions/survival-distributions.md): `EpiAwareADToolsSurvivalDistributionsExt` loads when `SurvivalDistributions` is loaded alongside `EpiAwareADTools`.
+
+## Benchmarks
+
+- [Performance over time](benchmarks/over-time.md): How `EpiAwareADTools`'s benchmark suites have moved across recent revisions: an overall summary across the package first, then one section per suite.
+- [AD comparison](benchmarks/ad-comparison.md): What each AD backend costs on EpiAwareADTools.jl's shared AD scenario set.
+
+## Tools
+
+- [Charter and status](tools/index.md): EpiAwareADTools is the EpiAware org's shared home for AD-safety machinery and AD workarounds.
+- [Tape-strip: primal](tools/tape-strip.md): A numeric routine sometimes needs a value that is a function of the model parameters but must not carry a gradient.
+- [User-facing opt-out: nondifferentiable](tools/nondifferentiable.md): Part of a computation is sometimes structural rather than estimated — a grid of integration nodes, a clamp location, any fixed hyperparameter that is _where_ to compute rather than _what_ to estimate.
+- [AD-safe evaluation hooks](tools/ad-safe-hooks.md): The stock `Distributions.jl` evaluators for a `Gamma` or a `Beta` are not differentiable in the distribution's shape (and, for `Gamma`, scale).
+- [Gamma-CDF derivative](tools/gamma-cdf.md): The regularised lower incomplete gamma `P(a, z)` is the Gamma CDF, and `SpecialFunctions.gamma_inc` computes it accurately across every regime.
+- [Beta-CDF derivative](tools/beta-cdf.md): The regularised incomplete beta `I_x(α, β)` is the Beta CDF, and `SpecialFunctions.beta_inc` computes it accurately across every regime.
+- [Streaming log-sum-exp: logsumexp_stream](tools/logsumexp-stream.md): The package's other shared primitives (the tape-strip pair and the AD-safe evaluation hooks) all target continuous quadrature over a distribution's CDF/PDF.
+- [Reparameterisation trick: fixed_draw/ad_eltype](tools/reparameterisation.md): Taking a gradient of a quantity computed from random draws only makes sense if the draws are held fixed and only the parameters vary; otherwise the derivative is meaningless rather than merely noisy — the reparameterisation-trick, or common-random-numbers, discipline.
+
+## Development
+
+- [Overview](developer/index.md): Welcome to the EpiAwareADTools.jl developer documentation.
+- [Contributing](developer/contributing.md): This page is for anyone opening an issue or pull request on `EpiAwareADTools`.
+- [Adding a workaround](developer/adding-a-tool.md): EpiAwareADTools hosts AD-safety fixes while the underlying problem is pursued upstream.
+- [Release process](developer/release-process.md): This page is for maintainers releasing a new version of `EpiAwareADTools`.
+- [Developer FAQ](developer/faq.md): This page answers common questions for developers and contributors to EpiAwareADTools.jl.
+

@@ -1,0 +1,13 @@
+<!-- EpiAwareADTools.jl favicon: smooth violet S-curve with sky tangent line
+     and emerald slope triangle, drawn for 16 to 48 px.
+     Regenerate favicon.ico after editing:
+       for s in 16 32 48; do rsvg-convert -w $s favicon.svg -o $s.png; done
+       convert 16.png 32.png 48.png favicon.ico && rm 16.png 32.png 48.png -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="EpiAwareADTools.jl favicon">
+  <title>EpiAwareADTools.jl favicon</title>
+  <polygon points="16,16 25,16 25,5" fill="#10b981" fill-opacity="0.28"/>
+  <path d="M 16,16 H 25 V 5" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 3,26 C 10,26 12,21 16,16 C 20,11 22,6 29,6" fill="none" stroke="#8b5cf6" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 8,26 L 26,4" fill="none" stroke="#0ea5e9" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="16" cy="16" r="3" fill="#0ea5e9"/>
+</svg>
