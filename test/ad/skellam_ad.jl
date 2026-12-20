@@ -209,4 +209,25 @@ end
     f_batched(v, x, y) = [dot(v[1:3], y), dot(x, v[4:6]), dot(v[1:3], v[4:6])]
     @test jacobian(f_batched, b_fwd, vcat(x0, y0), Constant(x0), Constant(y0)) ≈
         jacobian(f_batched, fd, vcat(x0, y0), Constant(x0), Constant(y0))
+
+    # A discarded `dot` result gives a `Const` return with batched arguments.
+    function discarded(p)
+        dot(p[1:3], p[4:6])
+        return [p[1], 2 * p[5]]
+    end
+    @test jacobian(discarded, b_fwd, vcat(x0, y0)) ≈
+        jacobian(discarded, fd, vcat(x0, y0))
+
+    # Width greater than the vector length, a Rayleigh quotient with both
+    # arguments active, and array (matrix) arguments.
+    A0 = [2.0 0.3 0.1; 0.2 1.5 0.4; 0.1 0.2 1.0]
+    function rayleigh(p)
+        x = p[1:3]
+        return dot(x, reshape(p[4:12], 3, 3) * x) / dot(x, x)
+    end
+    p0 = vcat(x0, vec(A0))
+    @test gradient(rayleigh, b_fwd, p0) ≈ gradient(rayleigh, fd, p0)
+    frobenius(p) = dot(reshape(p[1:9], 3, 3), reshape(p[10:18], 3, 3))
+    q0 = vcat(vec(A0), vec(A0'))
+    @test gradient(frobenius, b_fwd, q0) ≈ gradient(frobenius, fd, q0)
 end
