@@ -112,3 +112,45 @@ function ad_eltype(a::AbstractArray)
     isempty(a) && return eltype(a)
     return mapreduce(ad_eltype, promote_type, a)
 end
+
+@doc """
+    safe_partype(d)
+
+The element type that the parameters of `d` carry, so a buffer or accumulator
+built from `d` can hold a ForwardDiff dual or a ReverseDiff tracked value.
+
+A `Distribution` gives `Distributions.partype(d)`, a `Real` its own type and
+an array its element type.
+Any other value gives the promoted type of its fields that are one of those
+three, or `Float64` when it has none.
+A package that wraps distributions adds a method for its own type.
+
+# Examples
+```jldoctest
+julia> using EpiAwareADTools: safe_partype
+
+julia> using Distributions: Gamma
+
+julia> safe_partype(Gamma(2.0f0, 1.0f0))
+Float32
+
+julia> safe_partype(2.5)
+Float64
+```
+"""
+safe_partype(d::Distributions.Distribution) = partype(d)
+safe_partype(d::Real) = typeof(d)
+safe_partype(d::AbstractArray{T}) where {T <: Real} = T
+@inline safe_partype(d) = _fold_field_partypes(d, Val(fieldcount(typeof(d))))
+
+_fold_field_partypes(::Any, ::Val{0}) = Float64
+@inline function _fold_field_partypes(d, ::Val{N}) where {N}
+    ts = ntuple(i -> _field_partype(getfield(d, i)), Val(N))
+    T = foldl(promote_type, ts; init = Union{})
+    return T === Union{} ? Float64 : T
+end
+
+_field_partype(x::Real) = typeof(x)
+_field_partype(x::AbstractArray{T}) where {T <: Real} = T
+_field_partype(x::Distributions.Distribution) = partype(x)
+_field_partype(::Any) = Union{}

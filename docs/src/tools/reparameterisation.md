@@ -38,6 +38,8 @@ total = sum(fixed_draw.([0.1, 0.4, 0.9]); init = zero(T))
 
 Enzyme and Mooncake trace plain `Float64` code by source transformation rather than threading a wrapper type through the primal computation, so `ad_eltype` is a harmless no-op — always `Float64` — on those two backends.
 It does the real work on ForwardDiff and ReverseDiff, where the differentiated parameter genuinely carries a different runtime type.
+`safe_partype(d)` gives the element type that the parameters of a distribution carry, so a buffer built from it can hold a dual or tracked value.
+A package that wraps distributions adds a method for its own type.
 The full docstrings, including the buffer-seeding worked example, live on the [Public API](@ref public-api) page.
 
 ## Upstream target

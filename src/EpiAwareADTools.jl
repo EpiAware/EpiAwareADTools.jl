@@ -82,10 +82,11 @@ export cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe, pdf_ad_safe,
     logpdf_ad_safe, quantile_ad_safe
 export truncated_ad_safe
 export logsumexp_stream
-export matrix_exp
 # Public, not exported: generic names a caller imports by name, so they do not
 # collide on `using`.
 public primal, primal_distribution, nondifferentiable, fixed_draw, ad_eltype
+public safe_partype
+public matrix_exp, matrix_expm1, matrix_exp_frechet, matrix_exp_scaled
 public dynamicppl_runtime_activity
 
 # Tape-strip helpers: reduce an AD-wrapped scalar/distribution to its primal.

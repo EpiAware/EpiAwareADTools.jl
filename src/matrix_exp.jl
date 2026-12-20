@@ -70,6 +70,47 @@ function matrix_exp(A::AbstractMatrix{<:Real})
 end
 
 @doc """
+    matrix_exp_scaled(A)
+
+`exp(A)` as a pair `(E, logscale)` with `exp(A) = E * exp(logscale)`.
+
+The squarings of [`matrix_exp`](@ref) run on `E` with each result divided by
+its largest entry, and the logarithm of that entry is added to `logscale`.
+A large time then does not underflow before the caller takes a logarithm.
+When `A` has an infinity norm of at most one there is no squaring, `logscale`
+is zero and `E` is `matrix_exp(A)`.
+It is built from `matrix_exp`, `*` and `log`, so it takes its derivatives from
+the rules of `matrix_exp` on every backend.
+
+# Examples
+```jldoctest
+julia> using EpiAwareADTools: matrix_exp_scaled
+
+julia> E, logscale = matrix_exp_scaled([-200.0 0.0; 0.0 -100.0]);
+
+julia> round(logscale; digits = 1)
+-100.0
+
+julia> E
+2×2 Matrix{Float64}:
+ 3.72008e-44  0.0
+ 0.0          1.0
+```
+"""
+function matrix_exp_scaled(A::AbstractMatrix{<:Real})
+    B, s = _scale_for_series(A)
+    E = matrix_exp(B)
+    logscale = zero(eltype(E))
+    for _ in 1:s
+        E = E * E
+        c = maximum(abs, E)
+        E = E ./ c
+        logscale = 2 * logscale + log(c)
+    end
+    return E, logscale
+end
+
+@doc """
     matrix_expm1(A)
 
 `exp(A) - I` without the cancellation of subtracting the identity.

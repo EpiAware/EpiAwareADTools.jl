@@ -19,7 +19,8 @@ Rules exist for ChainRulesCore, Enzyme reverse, Mooncake and ReverseDiff, and Fo
 Enzyme forward differentiates the series directly for `matrix_exp`, which is faster than the Fréchet derivative, and has a rule for `matrix_expm1` only.
 
 ```@example matrix-exp
-using EpiAwareADTools, ForwardDiff
+using EpiAwareADTools: matrix_exp
+using ForwardDiff
 
 A = [-1.2 0.7; 0.3 -0.9]
 ForwardDiff.gradient(v -> sum(matrix_exp(reshape(v, 2, 2))), vec(A))
@@ -27,13 +28,17 @@ ForwardDiff.gradient(v -> sum(matrix_exp(reshape(v, 2, 2))), vec(A))
 
 `matrix_expm1(A)` is `exp(A) - I` without the cancellation of subtracting the identity, which keeps the left tail of a phase-type CDF accurate.
 It has the same derivative as `matrix_exp`.
-Only `matrix_exp` is exported.
-`matrix_expm1` and `matrix_exp_frechet` are called as `EpiAwareADTools.matrix_expm1` and `EpiAwareADTools.matrix_exp_frechet`.
+`matrix_exp_scaled(A)` returns `exp(A)` as `(E, logscale)` with `exp(A) = E * exp(logscale)`.
+Each squaring is followed by a division by the largest entry, so a large time does not underflow before the caller takes a logarithm.
+It is built from `matrix_exp`, so it takes its derivatives from the same rules.
+None of these names is exported.
+They are `public`, so a caller imports them by name, for example `using EpiAwareADTools: matrix_exp`.
 
 ```@docs
-matrix_exp
+EpiAwareADTools.matrix_exp
 EpiAwareADTools.matrix_expm1
 EpiAwareADTools.matrix_exp_frechet
+EpiAwareADTools.matrix_exp_scaled
 ```
 
 ## Upstream target
