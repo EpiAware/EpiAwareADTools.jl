@@ -1,6 +1,6 @@
 # [Developer documentation](@id developer)
 
-Welcome to the EpiAwareADTools.jl developer documentation.
+This is the EpiAwareADTools.jl developer documentation.
 This section contains guides and resources for contributors and maintainers.
 
 ## Contributing to EpiAwareADTools.jl

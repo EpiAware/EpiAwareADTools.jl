@@ -9,7 +9,9 @@ This page documents the contract a new entry follows and the conventions the exi
 Before adding anything, check it belongs here.
 An entry qualifies when all of the following hold:
 
-- **It is a workaround, not a feature.** It stands in for a fix that ideally lives upstream (in `Distributions.jl`, `SpecialFunctions.jl`, an AD backend, or a shared primitive), not new modelling behaviour. The Gauss-Legendre quadrature layer, for example, is a feature and stays in ConvolvedDistributions.jl; see [Charter and status](@ref charter).
+- **It is a workaround, not a feature.**
+  It stands in for a fix that ideally lives upstream (in `Distributions.jl`, `SpecialFunctions.jl`, an AD backend, or a shared primitive), not new modelling behaviour.
+  The Gauss-Legendre quadrature layer, for example, is a feature and stays in ConvolvedDistributions.jl; see [Charter and status](@ref charter).
 - **It has a named upstream target.** Link the package or issue where the fix ideally belongs.
 - **It has a deletion condition.** State the observable condition under which the entry is removed (an upstream release, a merged `ChainRule`).
 - **More than one package needs it, or will.** The point of a shared home is to stop the same fix being duplicated across ConvolvedDistributions.jl, CensoredDistributions.jl, and others.
@@ -40,7 +42,7 @@ _push!("my_new_hook Gamma",
     [2.0, 1.0], (Constant(obs),))
 ```
 
-The AD harness in `test/ad/` then sweeps it across ForwardDiff, ReverseDiff, Enzyme (reverse and forward), and Mooncake (reverse and forward), each checked against a ForwardDiff reference gradient.
+The AD test suite in `test/ad/` then sweeps it across ForwardDiff, ReverseDiff, Enzyme (reverse and forward), and Mooncake (reverse and forward), each checked against a ForwardDiff reference gradient.
 Add a unit test under `test/unit/` for the primal (non-AD) behaviour, and a benchmark row under `benchmark/src/` if the entry has a hot path worth tracking.
 
 ## Checklist

@@ -25,7 +25,7 @@ For any other distribution the hook falls straight through to the stock `Distrib
 
 ## Which backends are supported?
 
-ForwardDiff, ReverseDiff, Enzyme (forward and reverse), and Mooncake (forward and reverse), plus ChainRulesCore for rule-consuming frameworks.
+ForwardDiff, ReverseDiff, Enzyme (forward and reverse), and Mooncake (forward and reverse), plus ChainRulesCore for packages that consume its rules.
 Each backend's derivative rule ships as a package extension loaded when the backend is present.
 The per-backend badges in the [README](https://github.com/EpiAware/EpiAwareADTools.jl#readme) track their status on every CI run.
 

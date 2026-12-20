@@ -4,7 +4,9 @@
 
 The package's other shared primitives (the tape-strip pair and the AD-safe evaluation hooks) all target continuous quadrature over a distribution's CDF/PDF.
 There is no shared primitive for the other recurring shape: an infinite sum in log space over an unbounded discrete support.
-Every consumer that needs one currently writes its own stopping rule, and the easy mistake is stopping at the first negligible term — which silently truncates a heavy tail that dips low for a term or two and then recovers, biasing the result with no visible signal.
+Every consumer that needs one currently writes its own stopping rule.
+The easy mistake is stopping at the first negligible term.
+That silently truncates a heavy tail that dips low for a term or two and then recovers, biasing the result with no visible signal.
 
 ## The fix
 

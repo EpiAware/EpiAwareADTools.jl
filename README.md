@@ -58,8 +58,7 @@ present.
 
 ## Getting started
 
-See the [documentation](https://epiawareadtools.epiaware.org/stable/) for a
-full walkthrough.
+See the [documentation](https://epiawareadtools.epiaware.org/stable/) for worked examples.
 
 ```julia
 using EpiAwareADTools, Distributions
@@ -79,10 +78,10 @@ primal(3.0)
 
 ## Where to learn more
 
-- Want to get started running code? Check out the [Tutorials documentation](https://epiawareadtools.epiaware.org/stable/tutorials/).
-- Want to understand the API? Check out our [API reference](https://epiawareadtools.epiaware.org/stable/lib/public).
-- Want to contribute to `EpiAwareADTools`? Check the [open issues](https://github.com/EpiAware/EpiAwareADTools.jl/issues) and the Contributing section below.
-- Want to see our code? Check out our [GitHub Repository](https://github.com/EpiAware/EpiAwareADTools.jl).
+- The [tutorials](https://epiawareadtools.epiaware.org/stable/tutorials/) show the package in use.
+- The [API reference](https://epiawareadtools.epiaware.org/stable/lib/public) lists every public name.
+- The [open issues](https://github.com/EpiAware/EpiAwareADTools.jl/issues) and the Contributing section below cover how to contribute.
+- The code is in the [GitHub repository](https://github.com/EpiAware/EpiAwareADTools.jl).
 
 ## Getting help
 
@@ -99,17 +98,22 @@ for bug reports and feature requests only.
 
 ## Part of the EpiAware ecosystem
 
-EpiAwareADTools is part of [EpiAware](https://epiaware.org), a set of composable tools for infectious disease modelling. See the [other packages](https://github.com/EpiAware) in the ecosystem.
+EpiAwareADTools is part of [EpiAware](https://epiaware.org), a set of composable tools for infectious disease modelling.
+See the [other packages](https://github.com/EpiAware) in the ecosystem.
 
 ## Contributing
 
-We welcome contributions and new contributors! Please open an issue or pull request on [GitHub](https://github.com/EpiAware/EpiAwareADTools.jl). This package follows [ColPrac](https://github.com/SciML/ColPrac) and is formatted with [Runic](https://github.com/fredrikekre/Runic.jl).
+We welcome contributions and new contributors!
+Please open an issue or pull request on [GitHub](https://github.com/EpiAware/EpiAwareADTools.jl).
+This package follows [ColPrac](https://github.com/SciML/ColPrac) and is formatted with [Runic](https://github.com/fredrikekre/Runic.jl).
 
 ## How to cite
 
-If you use EpiAwareADTools in your work, please cite it. Citation metadata lives in [`CITATION.cff`](https://github.com/EpiAware/EpiAwareADTools.jl/blob/main/CITATION.cff), which GitHub renders as a "Cite this repository" button on the repository page.
+If you use EpiAwareADTools in your work, please cite it.
+Citation metadata lives in `CITATION.cff` in the repository root, which GitHub renders as a "Cite this repository" button on the [repository page](https://github.com/EpiAware/EpiAwareADTools.jl).
 
 ## Code of conduct
 
-Please note that the EpiAwareADTools project is released with a [Contributor Code of Conduct](https://github.com/EpiAware/.github/blob/main/CODE_OF_CONDUCT.md). By contributing, you agree to abide by its terms.
+Please note that the EpiAwareADTools project is released with a [Contributor Code of Conduct](https://github.com/EpiAware/.github/blob/main/CODE_OF_CONDUCT.md).
+By contributing, you agree to abide by its terms.
 <!-- standard-sections:end -->

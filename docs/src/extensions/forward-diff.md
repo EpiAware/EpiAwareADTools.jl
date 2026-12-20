@@ -15,8 +15,11 @@ It recurses, so a nested `Dual` from a higher-order tag chain still reduces to t
 [`fixed_draw`](@ref) delegates to [`primal`](@ref), so it becomes a genuine stop-gradient on this backend through the same method.
 
 Seven methods each for `_gamma_cdf`, `_gamma_logccdf` and `_beta_cdf`, covering every combination of the three arguments in which at least one is a `Dual`.
-All of them route to a shared `_dual_eval` helper that selects the outermost tag and partial width via `promote_type`, peels only `Dual` arguments carrying that outer tag, calls the matching `_value_and_partials` helper, and rebuilds a `Dual` from the analytic partials and the incoming ones.
-`Dual <: Real`, so the seven methods overlap, and the three double-`Dual` methods and the all-`Dual` method are the resolvers for those overlaps.
+All of them route to a shared `_dual_eval` helper.
+The helper selects the outermost tag and partial width via `promote_type` and peels only the `Dual` arguments carrying that outer tag.
+It then calls the matching `_value_and_partials` helper and rebuilds a `Dual` from the analytic partials and the incoming ones.
+`Dual <: Real`, so the seven methods overlap.
+The three double-`Dual` methods and the all-`Dual` method resolve those overlaps.
 The `Dual` slots are deliberately left unparametrised.
 A shared `{T, V, N}` parametrisation across slots would pin the tags equal, the resolvers would then not dominate the mixed-tag intersections, and `detect_ambiguities` would flag every partial pair.
 

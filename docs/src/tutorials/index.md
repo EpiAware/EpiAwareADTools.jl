@@ -1,11 +1,9 @@
 # [Getting started](@id getting-started)
 
-`EpiAwareADTools` hosts the EpiAware org's AD-safety machinery in one place.
-Two families make up the surface: the tape-strip pair
-[`primal`](@ref)/[`primal_distribution`](@ref), and the AD-safe evaluation hooks
-[`cdf_ad_safe`](@ref) and companions.
-The [Charter and status](@ref charter) page explains why each entry is here and
-when it gets deleted; this page is the quickstart.
+`EpiAwareADTools` hosts the EpiAware org's AD-safety machinery.
+Two families make up the surface: the tape-strip pair [`primal`](@ref)/[`primal_distribution`](@ref), and the AD-safe evaluation hooks [`cdf_ad_safe`](@ref) and companions.
+The [Charter and status](@ref charter) page explains why each entry is here and when it gets deleted.
+This page is the quickstart.
 
 See [Installation](@ref installation) to add the package, then load it:
 
