@@ -94,7 +94,7 @@ end
 # One continued-fraction pass computing I_x(p,q) and (∂I/∂p, ∂I/∂q)
 # simultaneously (sharing the a_n/b_n primal terms across both partials).
 # Only valid for `x <= p/(p+q)`; the caller applies the reflection symmetry
-# for the complementary regime. `maxiter` caps the term count needed for
+# for the complementary regime. `maxiters` caps the term count needed for
 # the hardest cases this package's tests validate against `beta_inc` at
 # widely disparate `p`/`q` near the `x` boundary; 100 terms leave ~1e-5
 # relative error in the primal there. The loop exits as soon as the ratios
@@ -119,7 +119,7 @@ end
 # evaluators use to stay within floating-point range.
 function _rib_value_and_partials(
         x::Real, p::Real, q::Real;
-        rtol::Real = 1.0e-13, atol::Real = 1.0e-13, maxiter::Int = 1000
+        rtol::Real = 1.0e-13, atol::Real = 1.0e-13, maxiters::Int = 1000
     )
     T = float(promote_type(typeof(x), typeof(p), typeof(q)))
     rescale_threshold = sqrt(floatmax(T))
@@ -127,7 +127,7 @@ function _rib_value_and_partials(
     # through unchanged (100·eps ≈ 2.2e-14 < 1e-13), while a
     # reduced-precision T, whose iterates never stabilise to a Float64
     # tolerance, still gets a reachable exit instead of always running to
-    # `maxiter`.
+    # `maxiters`.
     rtolT = max(T(rtol), 100 * eps(T))
     atolT = max(T(atol), 100 * eps(T))
     Am2, Am1 = one(T), one(T)
@@ -147,7 +147,7 @@ function _rib_value_and_partials(
     # iterations even in the well-behaved cases below (a redundant degree
     # of freedom in how the recurrence splits between the two), but that
     # drift cancels in `G_p`/`G_q`, which converge in a handful of terms,
-    # whereas the raw ratios would not trigger the exit before `maxiter`.
+    # whereas the raw ratios would not trigger the exit before `maxiters`.
     # `r_A` (and thus `G_p`/`G_q`) survives the rescaling below unaffected,
     # since numerator and denominator share the same factor `s`.
     r_A = A / B
@@ -155,7 +155,7 @@ function _rib_value_and_partials(
     G_q = dA_q / B - r_A * dB_q / B
 
     converged = false
-    for n in 1:maxiter
+    for n in 1:maxiters
         a_n = _rib_a(x, p, q, n)
         b_n = _rib_b(x, p, q, n)
         da_p = _rib_da_dp(x, p, q, n)
@@ -207,8 +207,8 @@ function _rib_value_and_partials(
     # An under-converged return is otherwise silent, so leave a trace; the
     # disparate-shape tests assert a wide margin against this ceiling.
     converged || @debug(
-        "_rib_value_and_partials hit maxiter without converging",
-        x, p, q, maxiter
+        "_rib_value_and_partials hit maxiters without converging",
+        x, p, q, maxiters
     )
 
     logK = p * log(x) + (q - 1) * log1p(-x) - log(p) - logbeta(p, q)

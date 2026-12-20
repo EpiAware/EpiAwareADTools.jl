@@ -302,14 +302,14 @@ end
 
     # Ground truth: the same series at 512 bits, where the cancellation that
     # costs Float64 several of its 16 digits costs a few of 154. `rtol` and
-    # `maxiter` are set explicitly so the reference is a no-expense-spared
+    # `maxiters` are set explicitly so the reference is a no-expense-spared
     # evaluation independent of whatever defaults the Float64 path carries.
     # `_grad_p_a_series BigFloat reference is independent` pins it against a
     # construction sharing none of the differentiated algebra.
     ref_grad_p_a(a::Real, z::Real) = setprecision(BigFloat, 512) do
         _grad_p_a_series(
             BigFloat(a), BigFloat(z);
-            rtol = BigFloat(1.0e-50), maxiter = 2_000_000
+            rtol = BigFloat(1.0e-50), maxiters = 2_000_000
         )
     end
 
@@ -352,7 +352,7 @@ end
             h = A * BigFloat(2)^-60
             fd = (tricomi_P(A + h, Z) - tricomi_P(A - h, Z)) / (2h)
             series = _grad_p_a_series(
-                A, Z; rtol = BigFloat(1.0e-50), maxiter = 2_000_000
+                A, Z; rtol = BigFloat(1.0e-50), maxiters = 2_000_000
             )
             (series, fd)
         end
@@ -433,18 +433,18 @@ end
 @testitem "_dlogQ_da_tail_series budget grows with the shape" tags = [
     :ad, :forwarddiff,
 ] begin
-    using EpiAwareADTools: _dlogQ_da_tail_series, _dlogQ_da_maxiter
+    using EpiAwareADTools: _dlogQ_da_tail_series, _dlogQ_da_maxiters
 
-    @test _dlogQ_da_maxiter(10.0, 30.0) == 2500
-    @test _dlogQ_da_maxiter(1.0e6, 1.0e6 + 5000.0) > 2500
-    @test _dlogQ_da_maxiter(NaN, 1.0) == 2500
+    @test _dlogQ_da_maxiters(10.0, 30.0) == 2500
+    @test _dlogQ_da_maxiters(1.0e6, 1.0e6 + 5000.0) > 2500
+    @test _dlogQ_da_maxiters(NaN, 1.0) == 2500
 
     # Above shape `~2e5` a fixed `2500` terms truncated the sum. The sized
     # budget agrees with a budget far larger than needed.
     a = 1.0e6
     z = a + 4 * sqrt(a)
     sized = _dlogQ_da_tail_series(a, z)
-    ample = _dlogQ_da_tail_series(a, z; maxiter = 1_000_000)
+    ample = _dlogQ_da_tail_series(a, z; maxiters = 1_000_000)
     @test sized ≈ ample rtol = 1.0e-13
 end
 
@@ -521,7 +521,7 @@ end
     # Non-positive x guard returns exact zero Hessian under nested Duals.
     @test ForwardDiff.hessian(f, [2.5, 2.4, -1.0]) == zeros(3, 3)
 
-    # Shape >= 1e6 pushes `_grad_p_a_maxiter` above its 10_000 floor and
+    # Shape >= 1e6 pushes `_grad_p_a_maxiters` above its 10_000 floor and
     # exercises `ceil(Int, n)` with `Dual` inputs stripped to primals.
     H_huge = ForwardDiff.hessian(
         v -> _gamma_cdf(v[1], v[2], 1.0e6), [1.0e6, 1.0]

@@ -69,12 +69,12 @@ end
     end
 end
 
-@testitem "_rib_value_and_partials converges well under maxiter" tags = [
+@testitem "_rib_value_and_partials converges well under maxiters" tags = [
     :ad, :forwarddiff,
 ] begin
-    # Hitting `maxiter` returns the last iterate with only a `@debug`
+    # Hitting `maxiters` returns the last iterate with only a `@debug`
     # trace, so pin that the default ceiling has a wide margin: raising
-    # `maxiter` well past it must not change the answer, even one step
+    # `maxiters` well past it must not change the answer, even one step
     # more disparate than the harshest grid point.
     using EpiAwareADTools: _rib_value_and_partials
 
@@ -84,14 +84,14 @@ end
     ]
     for (p, q, x) in cases
         res = _rib_value_and_partials(x, p, q)
-        res_deep = _rib_value_and_partials(x, p, q; maxiter = 4000)
+        res_deep = _rib_value_and_partials(x, p, q; maxiters = 4000)
         @test all(isfinite, res)
         @test all(isapprox.(res, res_deep; rtol = 1.0e-11, atol = 1.0e-13))
         # Convergence within half the default ceiling pins an actual
         # factor-of-two margin, not merely that the ceiling was not hit:
         # this line is the erosion signal if a future change slows the
         # fraction down.
-        res_half = _rib_value_and_partials(x, p, q; maxiter = 500)
+        res_half = _rib_value_and_partials(x, p, q; maxiters = 500)
         @test all(isapprox.(res_half, res_deep; rtol = 1.0e-11, atol = 1.0e-13))
     end
 end

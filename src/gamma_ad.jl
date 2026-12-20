@@ -22,7 +22,7 @@ shape `~4e8`. Non-finite inputs fall back to the floor rather than
 throwing on the `Int` conversion; the series' own `z <= 0` guard and the
 underflow of `term` handle the degenerate arguments themselves.
 """
-function _grad_p_a_maxiter(a::Real, z::Real, rtol::Real)
+function _grad_p_a_maxiters(a::Real, z::Real, rtol::Real)
     ap = primal(a)
     zp = primal(z)
     rp = primal(rtol)
@@ -86,7 +86,7 @@ it is not a uniform (Temme) expansion but
 magnitude better than the quotient wherever `z - a` is large, well
 before the `√eps` switchover hands over to it.
 
-`maxiter` defaults to [`_grad_p_a_maxiter`](@ref) rather than a fixed
+`maxiters` defaults to [`_grad_p_a_maxiters`](@ref) rather than a fixed
 count so the series always runs to its own convergence: the term count
 grows like `√a`, so any fixed count silently truncates at large shape.
 
@@ -101,7 +101,7 @@ shape derivative of the regularised lower incomplete gamma.
 """
 function _grad_p_a_series(
         a::Real, z::Real; rtol::Real = 1.0e-14,
-        maxiter::Int = _grad_p_a_maxiter(a, z, rtol)
+        maxiters::Int = _grad_p_a_maxiters(a, z, rtol)
     )
     z <= 0 && return zero(a) * zero(z)
     log_term0 = a * log(z) - z - loggamma(a + 1)
@@ -109,7 +109,7 @@ function _grad_p_a_series(
     psi = digamma(a + 1)
     P = term
     S = term * psi
-    for n in 1:maxiter
+    for n in 1:maxiters
         term *= z / (a + n)
         psi += 1 / (a + n)
         P += term
@@ -329,7 +329,7 @@ like `√a`. This budget is `√(72 a + δ²)` plus a margin of `100`, which cov
 `log(1 / eps) ≤ 36`, with a floor of `2500` and a ceiling of `1_000_000`.
 Non-finite inputs fall back to the floor.
 """
-function _dlogQ_da_maxiter(a::Real, z::Real)
+function _dlogQ_da_maxiters(a::Real, z::Real)
     ap = primal(a)
     zp = primal(z)
     n = sqrt(72 * ap + (zp - ap)^2) + 100
@@ -364,18 +364,18 @@ digit for every decade `Q` drops (measured against finite differences of
 the stock `logccdf`, both paths hold `~1e-6` relative error or better at
 the crossover, the series reaching `~1e-12` once `Q < 1e-10`). The
 iteration count to the `eps` exit grows like `√a` in the slow geometric
-regime (`a` large, `z/a` near `1`), so the budget [`_dlogQ_da_maxiter`](@ref)
+regime (`a` large, `z/a` near `1`), so the budget [`_dlogQ_da_maxiters`](@ref)
 grows with the shape instead of capping the sum at a fixed `2500` terms.
 """
 function _dlogQ_da_tail_series(
-        a::T, z::T; maxiter::Int = _dlogQ_da_maxiter(a, z)
+        a::T, z::T; maxiters::Int = _dlogQ_da_maxiters(a, z)
     ) where {T <: Real}
     t = one(T)
     s = zero(T)
     S = one(T)
     Sp = zero(T)
     prev = one(T)
-    for n in 1:maxiter
+    for n in 1:maxiters
         snew = (s * (a - n) + t) / z
         tnew = t * (a - n) / z
         mag = abs(tnew) + abs(snew)

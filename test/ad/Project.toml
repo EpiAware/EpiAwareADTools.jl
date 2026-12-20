@@ -1,7 +1,3 @@
-# PACKAGE-OWNED — scaffold writes this once and never overwrites it.
-# The isolated AD environment (Enzyme, Mooncake, etc. are not main-test deps).
-# Add/trim AD backends to match the package's `ADFixtures` registry and the
-# backends its `test/ad/scenarios.jl` exercises.
 [deps]
 ADFixtures = "88035cd3-dce1-471d-b78e-eb10797b6387"
 ADTypes = "47edcb42-4c32-4615-8424-f2b9edc5f35b"
@@ -10,6 +6,7 @@ DifferentiationInterface = "a0c0ee7d-e4b9-4e03-894e-1c5f64a51d63"
 DifferentiationInterfaceTest = "a82114a7-5aa3-49a8-9643-716bb13727a3"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
+EpiAwareADTools = "908e2895-a690-4874-a954-ca006cb9734d"
 EpiAwarePackageTools = "7aaea248-0d11-4a0d-a7dc-86da30abb951"
 FiniteDifferences = "26cc04aa-876d-5657-8c51-4c34ba976000"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
@@ -22,12 +19,11 @@ SurvivalDistributions = "7121986e-ae89-4673-ae4e-1cb822919a18"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 TestItemRunner = "f8b46487-2199-4994-9208-9a1283c18c0a"
 TestItems = "1c621080-faea-4a02-84b6-bbd5e436b8fe"
-EpiAwareADTools = "908e2895-a690-4874-a954-ca006cb9734d"
 
 [sources]
 ADFixtures = {path = "../ADFixtures"}
 EpiAwareADTools = {path = "../.."}
-EpiAwarePackageTools = {url = "https://github.com/EpiAware/EpiAwarePackageTools.jl", rev = "0e0334d8b1d2b62a8965273b120086b5850590ed"}
+EpiAwarePackageTools = {rev = "8239f3dac187e81d4af5e2372b773ef996be437d", url = "https://github.com/EpiAware/EpiAwarePackageTools.jl"}
 
 [compat]
 ADTypes = "1.23.0"
@@ -40,8 +36,8 @@ EpiAwarePackageTools = "0.6"
 FiniteDifferences = "0.12.34"
 ForwardDiff = "1.4.5"
 LogExpFunctions = "1.0.1"
-Random = "< 0.0.1, 1"
 Mooncake = "0.5.58"
+Random = "< 0.0.1, 1"
 ReverseDiff = "1.17.0"
 SpecialFunctions = "2.8.3"
 SurvivalDistributions = "0.1.1"

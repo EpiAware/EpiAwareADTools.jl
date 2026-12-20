@@ -2,13 +2,11 @@
 
 ## The problem
 
-The stock `Distributions.jl` evaluators for a `Gamma` or a `Beta` are not
-differentiable in the distribution's shape (and, for `Gamma`, scale).
-`cdf(::Gamma)` routes through `SpecialFunctions.gamma_inc` and `cdf(::Beta)`
-through `SpecialFunctions.beta_inc`; both leave their shape partials
-unimplemented in their `ChainRule`s, and the corresponding `logcdf`/`logccdf`
-paths (`StatsFuns._gammalogcdf`/`_gammalogccdf` and the `beta_inc`-routed
-`Beta` equivalents) have no `Dual` shape method either.
+The stock `Distributions.jl` evaluators for a `Gamma` or a `Beta` are not differentiable in the distribution's shape (and, for `Gamma`, scale).
+`cdf(::Gamma)` routes through `SpecialFunctions.gamma_inc` and `cdf(::Beta)` through `SpecialFunctions.beta_inc`.
+Both leave their shape partials unimplemented in their `ChainRule`s.
+The corresponding `logcdf` and `logccdf` paths have no `Dual` shape method either.
+These are `StatsFuns._gammalogcdf` and `_gammalogccdf`, and the `beta_inc`-routed `Beta` equivalents.
 A downstream numeric kernel that evaluates a Gamma or Beta component's CDF,
 survival, or density inside a differentiated integrand therefore breaks under
 every supported AD backend.
@@ -46,16 +44,13 @@ cdf_ad_safe(db, 0.3), logccdf_ad_safe(db, 0.3)
 
 ## [Student-t](@id t-hooks)
 
-A Student-t CDF is the regularised incomplete beta at `ν / (ν + x^2)`, so
-`logcdf(::TDist)` reaches `beta_inc` through `StatsFuns.tdistlogcdf` and
-inherits the `Beta` problem above.
-It bites earlier than the `Gamma` and `Beta` cases, because `truncated`
-normalises eagerly: `truncated(TDist(ν), l, u)` calls `logcdf` at construction,
-before any density is evaluated, so a truncated t could not be built at all
-under AD.
-`tdistlogcdf` is typed `(ν::T, x::T)`, so it promotes an untouched degrees of
-freedom to the AD type and the break lands even when only a location and scale
-are being differentiated.
+A Student-t CDF is the regularised incomplete beta at `ν / (ν + x^2)`.
+So `logcdf(::TDist)` reaches `beta_inc` through `StatsFuns.tdistlogcdf` and inherits the `Beta` problem above.
+It bites earlier than the `Gamma` and `Beta` cases, because `truncated` normalises eagerly.
+`truncated(TDist(ν), l, u)` calls `logcdf` at construction, before any density is evaluated.
+A truncated t could not be built at all under AD.
+`tdistlogcdf` is typed `(ν::T, x::T)`, so it promotes an untouched degrees of freedom to the AD type.
+The break lands even when only a location and scale are being differentiated.
 
 The `TDist` methods route through the internal `_t_cdf` family, which composes
 over the [beta-CDF derivative](@ref beta-cdf) rather than carrying rules of its
@@ -84,13 +79,20 @@ they reach the same machinery through the hooks instead.
 
 ## Derived families, affine transforms, and mixtures
 
-`Erlang`, `InverseGamma`, `Chi`, `Chisq`, `BetaPrime`, and `FDist` all route their CDF, survival, and density evaluations through `Gamma` or `Beta` internally, so their hooks transform to the underlying `Gamma` or `Beta` distribution cleanly.
-`Distributions.ContinuousAffineDistribution` and `Distributions.DiscreteAffineDistribution` (`μ + σ * d`, for both positive and negative `σ`) delegate to the inner component's hooks, and `UnivariateMixture` evaluates finite mixture sums in linear or log space using the non-differentiable component-sum primitives.
+`Erlang`, `InverseGamma`, `Chi`, `Chisq`, `BetaPrime`, and `FDist` all route their CDF, survival, and density evaluations through `Gamma` or `Beta` internally.
+Their hooks therefore transform to the underlying `Gamma` or `Beta` distribution cleanly.
+`Distributions.ContinuousAffineDistribution` and `Distributions.DiscreteAffineDistribution` (`μ + σ * d`, for both positive and negative `σ`) delegate to the inner component's hooks.
+`UnivariateMixture` evaluates finite mixture sums in linear or log space using the non-differentiable component-sum primitives.
 
 ## [AD-safe quantiles](@id quantile-hooks)
 
-`Distributions.quantile` for `Gamma`, `Beta`, `TDist`, their derived families, and `UnivariateMixture` solves a nonlinear root-finding problem over non-differentiable special-function inverses (`gamma_inc_inv`, `beta_inc_inv`, or `Roots.find_zero`), which breaks AD backends or produces zero parameter partials.
-[`quantile_ad_safe`](@ref) computes the initial primal quantile under [`nondifferentiable`](@ref) and runs two Newton implicit-function iterations (`x <- x - (F(x) - p) / f(x)` in the bulk, or log-space `(log F - log p) / exp(log f - log F)` and `(log S - log(1 - p)) / (-exp(log f - log S))` in the tails) using the AD-safe CDF, log-CDF, log-CCDF, and density hooks.
+`Distributions.quantile` for `Gamma`, `Beta`, `TDist`, their derived families, and `UnivariateMixture` solves a nonlinear root-finding problem.
+It works over non-differentiable special-function inverses (`gamma_inc_inv`, `beta_inc_inv`, or `Roots.find_zero`).
+That breaks AD backends or produces zero parameter partials.
+[`quantile_ad_safe`](@ref) computes the initial primal quantile under [`nondifferentiable`](@ref).
+It then runs two Newton implicit-function iterations using the AD-safe CDF, log-CDF, log-CCDF, and density hooks.
+In the bulk the step is `x <- x - (F(x) - p) / f(x)`.
+In the tails it is the log-space `(log F - log p) / exp(log f - log F)` and `(log S - log(1 - p)) / (-exp(log f - log S))`.
 Because the primal root solves `F(x) = p`, each Newton step starts with zero primal residual and recovers exact first- and second-order derivatives (`ForwardDiff.hessian`) across every supported backend.
 
 ```jldoctest
@@ -161,13 +163,12 @@ cdf_ad_safe(dg, 3.0), logccdf_ad_safe(dg, 3.0)
 ```
 
 The extension also claims `Distributions.logcdf(::GeneralizedGamma, ::Real)`.
-`SurvivalDistributions` defines `logccdf` but no `logcdf`, so a bare `logcdf`
-call otherwise falls through to the generic
-`logcdf(d, x) = log(cdf(d, x))`, and from there to
-`SurvivalDistributions`' own `cdf(GG, t) = 1 - exp(logccdf(d.G, t^γ))` — so it
-lands back on the non-differentiable `_gammalogccdf` too.
-`cdf`, `ccdf`, and `logccdf` are owned by `SurvivalDistributions` and are left
-alone; redefining them would be method-overwriting piracy.
+`SurvivalDistributions` defines `logccdf` but no `logcdf`.
+A bare `logcdf` call therefore falls through to the generic `logcdf(d, x) = log(cdf(d, x))`.
+From there it reaches the `SurvivalDistributions` method `cdf(GG, t) = 1 - exp(logccdf(d.G, t^γ))`.
+That lands back on the non-differentiable `_gammalogccdf`.
+`cdf`, `ccdf`, and `logccdf` are owned by `SurvivalDistributions` and are left alone.
+Redefining them would be method-overwriting piracy.
 
 `SurvivalDistributions.LogLogistic` needs no methods: its evaluators are built
 from elementary operations and differentiate through the generic fallback.
@@ -205,7 +206,7 @@ Past that point the value comes from a convergent positive series, and the parti
 Where the stock evaluator is accurate (the probability above `sqrt(floatmin)`) the two agree exactly, and the value is always the primal that the non-AD path returns.
 The `Beta` log-survival past the mean is read from the reflected log-CDF `log I_{1-x}(β, α)`, with the partials swapped.
 
-Each backend reaches these functions through one primitive per quantity (`_gamma_logcdf`, `_beta_logcdf`, `_beta_logccdf`) with one-pass value-and-partials evaluation, so the log-survival costs about the same as the log-CDF on every backend.
+Each backend reaches these functions through a single primitive per quantity (`_gamma_logcdf`, `_beta_logcdf`, `_beta_logccdf`) with one-pass value-and-partials evaluation, so the log-survival costs about the same as the log-CDF on every backend.
 Other families need no rule: the `Weibull` and `LogNormal` log-survival are finite and differentiable on all seven backends at the depths tested.
 
 ## Upstream target
