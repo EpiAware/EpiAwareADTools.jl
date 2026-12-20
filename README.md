@@ -47,6 +47,10 @@ Automatic-differentiation safety machinery for the EpiAware modelling stack.
 - `matrix_exp` is a matrix exponential that runs on ForwardDiff duals and
   ReverseDiff tracked values, with Fréchet-derivative rules for the other
   backends.
+  `matrix_exp_scaled` returns it as `(E, logscale)` so a large time does not
+  underflow.
+- `safe_partype` gives the element type the parameters of a distribution carry,
+  so a buffer built from it can hold a dual or tracked value.
 
 Per-backend behaviour for ForwardDiff, ReverseDiff, Enzyme, Mooncake, and
 ChainRulesCore is supplied by package extensions loaded when each backend is

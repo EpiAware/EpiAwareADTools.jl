@@ -25,6 +25,7 @@ __precompile__(false)
 
 using EpiAwareADTools
 using EpiAwareADTools: primal_distribution, nondifferentiable, fixed_draw
+using EpiAwareADTools: matrix_exp, matrix_exp_scaled
 using EpiAwareADTools: _gamma_cdf, _beta_cdf, _t_cdf
 using Distributions: Distributions, Gamma, Beta, LogNormal, Weibull,
     Exponential, Normal, TDist, Skellam, Binomial, Erlang, InverseGamma, Chi,
@@ -156,6 +157,10 @@ _clamp_log(v) = clamp(v, -1.0e6, 0.0)
 # Scalar losses of a 3×3 matrix held as a vector, for the matrix exponential
 # scenarios. Top-level functions keep the closures the AD backends see simple.
 _matrix_exp_loss(θ) = sum(abs2, matrix_exp(reshape(θ, 3, 3)))
+function _matrix_exp_scaled_loss(θ)
+    E, logscale = matrix_exp_scaled(reshape(θ, 3, 3))
+    return sum(abs2, E) + logscale
+end
 function _matrix_expm1_loss(θ)
     return sum(abs2, EpiAwareADTools.matrix_expm1(reshape(θ, 3, 3)))
 end
@@ -798,6 +803,10 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     A₀ = [-1.2, 0.3, 0.0, 0.7, -0.9, 0.5, 0.1, 0.2, -0.4]
     _push_fd!("matrix_exp", _matrix_exp_loss, A₀, ())
     _push_fd!("matrix_exp large norm", _matrix_exp_loss, 3 .* A₀, ())
+    _push_fd!("matrix_exp_scaled", _matrix_exp_scaled_loss, A₀, ())
+    _push_fd!(
+        "matrix_exp_scaled large norm", _matrix_exp_scaled_loss, 6 .* A₀, ()
+    )
     _push_fd!("matrix_expm1", _matrix_expm1_loss, A₀, ())
     _push_fd!("matrix_expm1 small", _matrix_expm1_loss, 1.0e-3 .* A₀, ())
 
