@@ -1,20 +1,29 @@
-@testitem "truncated_ad_safe drops a bound at or beyond the support edge" begin
+@testitem "truncated_ad_safe keeps a bound at the support edge but adds no mass" begin
     using EpiAwareADTools, Distributions, Test
 
     e = Exponential(2.0)
-    @test truncated_ad_safe(e; lower = 0.0) === e
-    @test truncated_ad_safe(e; lower = -1.0) === e
-    @test truncated_ad_safe(e; upper = Inf) === e
-    @test truncated_ad_safe(e; lower = 0.0, upper = Inf) === e
     @test truncated_ad_safe(e, nothing, nothing) === e
+    @test truncated_ad_safe(e; upper = Inf).upper == Inf
 
+    # A bound at or beyond the edge leaves the mass of the other bound alone.
+    edges = (
+        truncated_ad_safe(e; lower = 0.0), truncated_ad_safe(e; lower = -1.0),
+    )
+    for edge in edges
+        @test edge isa Distributions.Truncated
+        @test edge.tp == 1
+        @test edge.lcdf == 0
+        @test logpdf(edge, 1.5) ≈ logpdf(e, 1.5) rtol = 1.0e-14
+    end
     d = truncated_ad_safe(e; lower = 0.0, upper = 5.0)
     @test d isa Distributions.Truncated
-    @test d.lower === nothing
+    @test d.lower == 0.0
     @test d.upper == 5.0
+    @test d.tp ≈ cdf(e, 5.0) rtol = 1.0e-14
 
     n = Normal(0.0, 1.0)
-    @test truncated_ad_safe(n; lower = -Inf, upper = 1.0).lower === nothing
+    @test truncated_ad_safe(n; lower = -Inf, upper = 1.0).lower == -Inf
+    @test truncated_ad_safe(n; lower = -Inf, upper = 1.0).tp ≈ cdf(n, 1.0)
 
     # Interior bounds give the stock constructor's result.
     stock = truncated(e, 0.5, 4.0)
@@ -30,7 +39,9 @@
     @test logpdf(kw, 1.5) ≈ logpdf(safe, 1.5) rtol = 1.0e-14
 
     # Discrete distributions use the same rule.
-    @test truncated_ad_safe(Poisson(3.0); lower = 0) === Poisson(3.0)
+    p0 = truncated_ad_safe(Poisson(3.0); lower = 0)
+    @test p0.tp == 1
+    @test logpdf(p0, 2) ≈ logpdf(Poisson(3.0), 2) rtol = 1.0e-14
 
     @test_throws ArgumentError truncated_ad_safe(e; lower = 3.0, upper = 1.0)
 end
@@ -157,4 +168,20 @@ end
     exact = log(q(big(30.0)) - q(big(40.0)))
     d = truncated_ad_safe(Gamma(3.0, 1.0); lower = 30.0, upper = 40.0)
     @test d.logtp ≈ Float64(exact) rtol = 1.0e-12
+end
+
+@testitem "truncated_ad_safe return type does not depend on the bound values" begin
+    using EpiAwareADTools, Distributions, Test
+
+    e = Exponential(2.0)
+    @inferred truncated_ad_safe(e; lower = 0.0, upper = 6.0)
+    @inferred truncated_ad_safe(e; lower = 0.5, upper = 6.0)
+    @inferred truncated_ad_safe(e; lower = 0.0)
+    @inferred truncated_ad_safe(e; upper = Inf)
+    @inferred truncated_ad_safe(e; lower = 0.5)
+    @inferred truncated_ad_safe(Poisson(3.0); lower = 0, upper = 9)
+    @test typeof(truncated_ad_safe(e; lower = 0.0, upper = 6.0)) ===
+        typeof(truncated_ad_safe(e; lower = 0.5, upper = 6.0))
+    @test typeof(truncated_ad_safe(e; lower = 0.0)) ===
+        typeof(truncated_ad_safe(e; lower = 0.5))
 end
