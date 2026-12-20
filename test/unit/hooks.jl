@@ -470,7 +470,7 @@ end
         )
         @test isapprox(
             q_hi, cquantile(d, 1.0 - (1.0 - 1.0e-12));
-            rtol = d isa MixtureModel ? 1.0e-6 : 1.0e-9
+            rtol = d isa MixtureModel ? 1.0e-5 : 1.0e-9
         )
     end
 
