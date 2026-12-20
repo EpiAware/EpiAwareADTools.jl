@@ -1003,6 +1003,24 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ),
         [3.0, 1.0], (Constant(obs_right),)
     )
+    # Tracked parameters with a single bound: the mass fields come from the
+    # parameters and the bound is a plain number.
+    _push_fd!(
+        "truncated_ad_safe Gamma parameters with an upper bound only",
+        (θ, o) -> sum(
+            x -> logpdf(truncated_ad_safe(Gamma(θ[1], θ[2]), nothing, 10.0), x),
+            o
+        ),
+        [2.0, 1.5], (Constant(obs_trunc),)
+    )
+    _push_fd!(
+        "truncated_ad_safe Gamma parameters with a lower bound only",
+        (θ, o) -> sum(
+            x -> logpdf(truncated_ad_safe(Gamma(θ[1], θ[2]), 0.5, nothing), x),
+            o
+        ),
+        [2.0, 1.5], (Constant(obs_trunc),)
+    )
     _push_fd!(
         "truncated_ad_safe Exponential edge lower and kept upper",
         (θ, o) -> sum(

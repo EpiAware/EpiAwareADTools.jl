@@ -94,17 +94,28 @@ function _truncate_by_hooks(
     else
         _logsubexp(logucdf, loglcdf)
     end
-    return Truncated(
-        dist, _stored(T, lower), _stored(T, upper),
-        loglcdf, exp(loglcdf), exp(logucdf), exp(logtp), logtp
+    return _truncated(
+        dist, lower, upper, loglcdf, exp(loglcdf), exp(logucdf), exp(logtp),
+        logtp
     )
+end
+
+# `Truncated` takes one element type for the bounds and the mass fields. Some
+# AD number types, such as a ReverseDiff `TrackedReal`, differ in a type
+# parameter between a parameter and a computed value, so `promote` joins them.
+function _truncated(dist, lower::Real, upper::Real, rest...)
+    return Truncated(dist, promote(lower, upper, rest...)...)
+end
+function _truncated(dist, ::Nothing, upper::Real, rest...)
+    return Truncated(dist, nothing, promote(upper, rest...)...)
+end
+function _truncated(dist, lower::Real, ::Nothing, rest...)
+    vals = promote(lower, rest...)
+    return Truncated(dist, first(vals), nothing, Base.tail(vals)...)
 end
 
 _bound_type(::Nothing) = Union{}
 _bound_type(::T) where {T <: Real} = T
-
-_stored(::Type, ::Nothing) = nothing
-_stored(::Type{T}, bound::Real) where {T} = _as_type(T, bound)
 
 _below_edge(dist, lower::Real) = primal(lower) <= minimum(dist)
 _above_edge(dist, upper::Real) = primal(upper) >= maximum(dist)
