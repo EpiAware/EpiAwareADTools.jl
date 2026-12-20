@@ -22,10 +22,6 @@
     @test ADFixtures.infers_concretely(stable, [1.0], (Constant([2.0]),))
     @test !ADFixtures.infers_concretely(unstable, [1.0], (Constant([2.0]),))
 
-    uninferred = Set(ADFixtures.uninferred_scenarios())
-    known = ADFixtures.known_uninferred_scenarios()
     # A new objective that infers `Any` fails here.
-    @test isempty(setdiff(uninferred, keys(known)))
-    # An entry that now infers is stale, so remove it from the list.
-    @test isempty(setdiff(keys(known), uninferred))
+    @test isempty(ADFixtures.uninferred_scenarios())
 end

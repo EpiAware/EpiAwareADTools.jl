@@ -41,7 +41,7 @@
 # uniform across branches.
 
 @inline function _boundary_type(dist, u::Real)
-    return promote_type(partype(dist), typeof(float(u)))
+    return promote_type(safe_partype(dist), typeof(float(u)))
 end
 
 # `convert(T, x)` that is a compile-time no-op when `x` already has type `T`
@@ -761,7 +761,7 @@ function _quantile_ad_safe_ift(dist, p::Real)
     p0 = primal(p)
     (0 <= p0 <= 1) ||
         throw(DomainError(p, "quantile probability `p` must lie in [0, 1]"))
-    T = promote_type(float(partype(dist)), typeof(float(p)))
+    T = promote_type(float(safe_partype(dist)), typeof(float(p)))
     p0 == 0 && return _as_type(T, minimum(dist))
     p0 == 1 && return _as_type(T, maximum(dist))
     if dist isa Erlang && dist.α == 0
