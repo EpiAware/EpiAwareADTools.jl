@@ -88,6 +88,7 @@ public primal, primal_distribution, nondifferentiable, fixed_draw, ad_eltype
 public safe_partype
 public matrix_exp, matrix_expm1, matrix_exp_frechet, matrix_exp_scaled
 public dynamicppl_runtime_activity
+public has_own_method
 
 # Tape-strip helpers: reduce an AD-wrapped scalar/distribution to its primal.
 include("primal.jl")
@@ -124,5 +125,6 @@ include("reparameterise.jl")
 include("matrix_exp.jl")
 # The named Enzyme runtime-activity exception for DynamicPPL model evaluation.
 include("dynamicppl_activity.jl")
+include("methods.jl")
 
 end # module EpiAwareADTools
