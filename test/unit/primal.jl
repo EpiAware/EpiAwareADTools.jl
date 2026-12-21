@@ -169,3 +169,26 @@ end
     @test components(pm) == [Gamma(2.0, 1.5), Beta(2.0, 3.0)]
     @test probs(pm) ≈ [0.4, 0.6]
 end
+
+@testitem "primal_distribution of a mixture infers a concrete type" begin
+    using EpiAwareADTools: primal_distribution, safe_partype
+    using Distributions
+    using ForwardDiff: ForwardDiff
+
+    mixture(g, b) = MixtureModel(Union{typeof(g), typeof(b)}[g, b], [0.4, 0.6])
+    plain = mixture(Gamma(2.0, 1.2), Beta(2.5, 2.0))
+    dual = mixture(Gamma(ForwardDiff.Dual(2.0, 1.0), 1.2), Beta(2.5, 2.0))
+
+    for m in (plain, dual)
+        rebuilt = @inferred primal_distribution(m)
+        @test isconcretetype(typeof(rebuilt))
+        @test components(rebuilt) == [Gamma(2.0, 1.2), Beta(2.5, 2.0)]
+        @test probs(rebuilt) == [0.4, 0.6]
+    end
+    @test safe_partype(plain) === Float64
+    @test safe_partype(dual) <: ForwardDiff.Dual
+    @inferred safe_partype(plain)
+    @inferred quantile_ad_safe(plain, 0.5)
+    @inferred cdf_ad_safe(plain, 0.5)
+    @test quantile_ad_safe(plain, 0.5) ≈ quantile(plain, 0.5) rtol = 1.0e-12
+end

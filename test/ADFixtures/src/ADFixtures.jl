@@ -41,7 +41,8 @@ import DifferentiationInterfaceTest as DIT
 import ForwardDiff, ReverseDiff, Mooncake, Enzyme
 
 export scenarios, backends, broken_scenario_names,
-    backend_broken_scenarios, backend_skip_scenarios
+    backend_broken_scenarios, backend_skip_scenarios,
+    uninferred_scenarios, infers_concretely
 
 # Five-point central finite-difference gradient. It uses no AD backend, so a
 # scenario pinned to it checks every backend against an independent reference
@@ -148,6 +149,42 @@ end
 
 "Per-backend scenario names too unstable to run at all."
 backend_skip_scenarios() = Dict{String, Set{String}}()
+
+@doc raw"""
+    uninferred_scenarios()
+
+The names of the scenarios whose objective does not infer a concrete return
+type, from the types of the input and the contexts.
+
+Enzyme forward can return a wrong gradient without an error for an objective
+that infers `Any`, so a scenario in this list has no trustworthy Enzyme forward
+result. The list is empty, and a new objective that joins it is a bug to fix.
+"""
+function uninferred_scenarios()
+    bad = filter(s -> !infers_concretely(s.f, s.x, s.contexts), scenarios())
+    return [s.name for s in bad]
+end
+
+@doc raw"""
+    infers_concretely(f, x, contexts)
+
+Whether `f(x, unwrapped contexts...)` infers one concrete return type.
+"""
+function infers_concretely(f, x, contexts)
+    unwrap = DifferentiationInterface.unwrap
+    args = Tuple{typeof(x), map(c -> typeof(unwrap(c)), contexts)...}
+    types = Base.return_types(f, args)
+    return length(types) == 1 && isconcretetype(only(types))
+end
+
+# A Gamma and a Beta mixture whose component vector has the concrete element
+# type `Union{Gamma, Beta}`. A literal `[Gamma(...), Beta(...)]` joins the two
+# to an abstract type, so the objective would not infer.
+function _gamma_beta_mixture(θ)
+    g = Gamma(θ[1], θ[2])
+    b = Beta(θ[3], 2.0)
+    return MixtureModel(Union{typeof(g), typeof(b)}[g, b], [θ[4], 1 - θ[4]])
+end
 
 # A log value clamped to `-1e6`, so a `-Inf` output below a support edge becomes
 # a constant and the scenario stays finite-difference checkable. A `NaN`
@@ -753,9 +790,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             ),
             (
                 "MixtureModel Gamma+Beta",
-                θ -> MixtureModel(
-                    [Gamma(θ[1], θ[2]), Beta(θ[3], 2.0)], [θ[4], 1 - θ[4]]
-                ),
+                _gamma_beta_mixture,
                 [2.0, 1.2, 2.5, 0.4],
             ),
         )
@@ -877,12 +912,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     )
     _push_fd!(
         "quantile_ad_safe MixtureModel",
-        (θ, _o) -> quantile_ad_safe(
-            MixtureModel(
-                [Gamma(θ[1], θ[2]), Beta(θ[3], 2.0)], [θ[4], 1 - θ[4]]
-            ),
-            θ[5],
-        ),
+        (θ, _o) -> quantile_ad_safe(_gamma_beta_mixture(θ), θ[5]),
         [2.0, 1.2, 2.5, 0.4, 0.55], (Constant(obs),)
     )
 

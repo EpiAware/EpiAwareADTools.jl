@@ -129,10 +129,18 @@ end
 # `params(::MixtureModel)` returns component parameter tuples alongside weight
 # probabilities rather than `(components, prior)`.
 function primal_distribution(d::MixtureModel)
-    return MixtureModel(
-        collect(map(primal_distribution, components(d))),
-        Categorical(primal(probs(d)))
+    cs = components(d)
+    # Preallocating at the promoted return type keeps the component vector
+    # concretely typed, which `collect(map(...))` does not for a `Union` of
+    # component types.
+    T = Base.promote_op(primal_distribution, eltype(cs))
+    out = Vector{T <: Distributions.Distribution ? T : eltype(cs)}(
+        undef, length(cs)
     )
+    for i in eachindex(cs)
+        out[i] = primal_distribution(cs[i])
+    end
+    return MixtureModel(out, Categorical(primal(probs(d))))
 end
 
 # Out of line so the rebuild path stays a plain dispatch.

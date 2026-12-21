@@ -41,7 +41,7 @@
 # uniform across branches.
 
 @inline function _boundary_type(dist, u::Real)
-    return promote_type(partype(dist), typeof(float(u)))
+    return promote_type(safe_partype(dist), typeof(float(u)))
 end
 
 # `convert(T, x)` that is a compile-time no-op when `x` already has type `T`
@@ -757,18 +757,30 @@ const _IFT_QUANTILE_FAMILIES = Union{
 # (exact first derivatives on all backends); iteration 2 squares the error to
 # `O(Δθ^4)`, giving exact second-order `ForwardDiff.hessian` derivatives in
 # both bulk and deep log-space tails.
+# The quantile of the primal distribution, held out of differentiation, as a
+# value of type `T`. The inference barrier avoids an Enzyme bug. When the call
+# is inferred, Enzyme compiles the root finding inside `quantile`, and under
+# `--code-coverage` its LLVM verifier fails on an inlined `nextfloat` whatever
+# rule marks the call. The conversion restores the concrete type. Remove the
+# barrier once Enzyme is fixed. The derivative comes from the Newton steps in
+# `_quantile_ad_safe_ift`, not from differentiating this solve.
+function _primal_quantile(dist, p0::Real, ::Type{T}) where {T}
+    solve = nondifferentiable(() -> quantile(primal_distribution(dist), p0))
+    return convert(T, Base.inferencebarrier(solve)())::T
+end
+
 function _quantile_ad_safe_ift(dist, p::Real)
     p0 = primal(p)
     (0 <= p0 <= 1) ||
         throw(DomainError(p, "quantile probability `p` must lie in [0, 1]"))
-    T = promote_type(float(partype(dist)), typeof(float(p)))
+    T = promote_type(float(safe_partype(dist)), typeof(float(p)))
     p0 == 0 && return _as_type(T, minimum(dist))
     p0 == 1 && return _as_type(T, maximum(dist))
     if dist isa Erlang && dist.α == 0
         return zero(T)
     end
-    x0 = nondifferentiable(() -> quantile(primal_distribution(dist), p0))()
-    x = _as_type(T, x0)
+    x = _primal_quantile(dist, p0, T)
+    x0 = primal(x)
     # When the plain quantile rounds to the edge of the support, the density
     # and CDF steps below divide by zero (or log a zero density) and return
     # `NaN` for both value and gradient. The quantile is then the support

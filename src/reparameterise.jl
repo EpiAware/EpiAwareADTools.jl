@@ -139,6 +139,14 @@ Float64
 ```
 """
 safe_partype(d::Distributions.Distribution) = partype(d)
+# `partype` of a mixture does not infer, so promote over the components and the
+# weights, which does for a concrete or a `Union` component type.
+function safe_partype(d::Distributions.UnivariateMixture)
+    return promote_type(
+        mapreduce(safe_partype, promote_type, Distributions.components(d)),
+        eltype(Distributions.probs(d))
+    )
+end
 safe_partype(d::Real) = typeof(d)
 safe_partype(d::AbstractArray{T}) where {T <: Real} = T
 @inline safe_partype(d) = _fold_field_partypes(d, Val(fieldcount(typeof(d))))
