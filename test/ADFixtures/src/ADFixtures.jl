@@ -25,7 +25,7 @@ __precompile__(false)
 
 using EpiAwareADTools
 using EpiAwareADTools: primal_distribution, nondifferentiable, fixed_draw
-using EpiAwareADTools: matrix_exp, matrix_exp_scaled
+using EpiAwareADTools: matrix_exp, matrix_exp_scaled, psd_sqrt
 using EpiAwareADTools: _gamma_cdf, _beta_cdf, _t_cdf
 using Distributions: Distributions, Gamma, Beta, LogNormal, Weibull,
     Exponential, Normal, TDist, Skellam, Binomial, Erlang, InverseGamma, Chi,
@@ -251,6 +251,22 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     function _push_fd!(name, f, θ₀, contexts)
         ref = with_reference ? _fd_gradient(f, θ₀, contexts) : nothing
         return _push!(name, f, θ₀, contexts; reference = ref)
+    end
+
+    # `psd_sqrt` of `B B'`, for a full-rank `B` and a rank-deficient one, so
+    # the pivoted Cholesky rules run with every pivot and with a singular
+    # covariance. The weights make every entry of the factor count.
+    for (name, n, r) in (("full rank", 3, 3), ("rank deficient", 4, 2))
+        weights = [0.3 * i - 0.2 * j for i in 1:n, j in 1:n]
+        _push_fd!(
+            "psd_sqrt $name",
+            (θ, w) -> begin
+                B = reshape(θ, n, r)
+                sum(w .* psd_sqrt(B * permutedims(B)))
+            end,
+            [0.1 * (i + 1) * (-1)^i + 0.5 * (i % 3) for i in 1:(n * r)],
+            (Constant(weights),)
+        )
     end
 
     # Each hook, differentiated through a Gamma's shape/scale. The `Gamma`

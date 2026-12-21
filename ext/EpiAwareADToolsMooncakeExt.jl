@@ -3,7 +3,7 @@ module EpiAwareADToolsMooncakeExt
 using Distributions: Skellam, cdf, pdf
 using EpiAwareADTools: primal, _gamma_cdf, _gamma_logccdf, _beta_cdf,
     _skellam_cdf, _NonDifferentiable, _gamma_logcdf, _beta_logcdf,
-    _beta_logccdf, matrix_exp, matrix_expm1
+    _beta_logccdf, matrix_exp, matrix_expm1, psd_sqrt
 using Mooncake: Mooncake
 
 # Lifts the `ChainRulesCore.rrule` and `ChainRulesCore.frule` defined in
@@ -116,6 +116,12 @@ Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
 }
 Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
     typeof(matrix_expm1), Matrix{Float64},
+}
+
+# Same lift for `psd_sqrt(Σ)`, the pivoted Cholesky square root, whose LAPACK
+# `pstrf` call Mooncake has no rule for.
+Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
+    typeof(psd_sqrt), Matrix{<:Base.IEEEFloat},
 }
 
 end

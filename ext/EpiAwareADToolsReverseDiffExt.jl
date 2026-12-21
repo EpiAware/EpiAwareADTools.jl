@@ -2,7 +2,7 @@ module EpiAwareADToolsReverseDiffExt
 
 import EpiAwareADTools: primal, _gamma_cdf, _gamma_logccdf, _beta_cdf,
     _skellam_cdf, _gamma_logcdf, _beta_logcdf, _beta_logccdf,
-    matrix_exp, matrix_expm1
+    matrix_exp, matrix_expm1, psd_sqrt
 using ReverseDiff: ReverseDiff, @grad_from_chainrules, TrackedReal
 
 # Strip a ReverseDiff `TrackedReal` to its primal value. Reading `.value` off
@@ -82,5 +82,9 @@ end
 # value-dependent scaling-and-squaring loop.
 @grad_from_chainrules matrix_exp(A::ReverseDiff.TrackedArray)
 @grad_from_chainrules matrix_expm1(A::ReverseDiff.TrackedArray)
+
+# Same lift for `psd_sqrt(Σ)`, the pivoted Cholesky square root, defined in
+# `EpiAwareADToolsChainRulesCoreExt`.
+@grad_from_chainrules psd_sqrt(Σ::ReverseDiff.TrackedArray)
 
 end

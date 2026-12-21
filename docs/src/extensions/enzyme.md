@@ -1,7 +1,7 @@
 # [Enzyme extension](@id ext-enzyme)
 
-`EpiAwareADToolsEnzymeExt` loads when `Enzyme` and `LinearAlgebra` are loaded alongside `EpiAwareADTools`.
-It is the only extension that writes its rules directly against a backend's own rule interface rather than lifting ChainRules, because Enzyme does not read ChainRules rules.
+`EpiAwareADToolsEnzymeExt` loads when `Enzyme` is loaded alongside `EpiAwareADTools`.
+It writes its rules directly against Enzyme's own rule interface rather than lifting ChainRules, because Enzyme does not read ChainRules rules; the [ChainRulesCore + Enzyme extension](@ref ext-enzyme-chain-rules-core) imports the one matrix rule instead.
 
 ## What it registers
 
