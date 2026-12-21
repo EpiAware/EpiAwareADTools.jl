@@ -22,6 +22,7 @@ Twenty-one `@grad_from_chainrules` registrations: seven each for `_gamma_cdf`, `
 ```
 
 The full seven per primitive are needed because `@grad_from_chainrules` is signature-specific rather than abstract, so a mixed call that no registration matches falls through.
+One more lifts the rule for [`psd_sqrt`](@ref) on a tracked matrix, `@grad_from_chainrules psd_sqrt(Σ::TrackedArray)`.
 
 ## What fails without it
 

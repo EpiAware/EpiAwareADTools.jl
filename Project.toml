@@ -1,25 +1,26 @@
 name = "EpiAwareADTools"
 uuid = "908e2895-a690-4874-a954-ca006cb9734d"
 authors = ["Sam Abbott", "EpiAware contributors"]
-version = "0.2.5"
+version = "0.2.6"
 
 [deps]
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 DocStringExtensions = "ffbed154-4ef7-542d-bbb7-c09d3a79fcae"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 SpecialFunctions = "276daf66-3868-5448-9aa4-cd146d93841b"
 
 [weakdeps]
 ChainRulesCore = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
 Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
-LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
 ReverseDiff = "37e2e3b7-166d-5795-8a7a-e32c996b4267"
 SurvivalDistributions = "7121986e-ae89-4673-ae4e-1cb822919a18"
 
 [extensions]
 EpiAwareADToolsChainRulesCoreExt = "ChainRulesCore"
-EpiAwareADToolsEnzymeExt = ["Enzyme", "LinearAlgebra"]
+EpiAwareADToolsEnzymeChainRulesCoreExt = ["ChainRulesCore", "Enzyme"]
+EpiAwareADToolsEnzymeExt = "Enzyme"
 EpiAwareADToolsForwardDiffExt = "ForwardDiff"
 EpiAwareADToolsMooncakeExt = ["ChainRulesCore", "Mooncake"]
 EpiAwareADToolsReverseDiffExt = "ReverseDiff"

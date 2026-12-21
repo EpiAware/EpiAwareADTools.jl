@@ -134,6 +134,22 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         )
     end
 
+    # `psd_sqrt` of `B B'`, for a full-rank `B` and a rank-deficient one, so
+    # the pivoted Cholesky rules run with every pivot and with a singular
+    # covariance. The weights make every entry of the factor count.
+    for (name, n, r) in (("full rank", 3, 3), ("rank deficient", 4, 2))
+        weights = [0.3 * i - 0.2 * j for i in 1:n, j in 1:n]
+        _push!(
+            "psd_sqrt $name",
+            (θ, w) -> begin
+                B = reshape(θ, n, r)
+                sum(w .* psd_sqrt(B * permutedims(B)))
+            end,
+            [0.1 * (i + 1) * (-1)^i + 0.5 * (i % 3) for i in 1:(n * r)],
+            (Constant(weights),)
+        )
+    end
+
     # Each hook, differentiated through a Gamma's shape/scale. The `Gamma`
     # methods route through `_gamma_cdf`, so these exercise the reverse-mode
     # rrule (ReverseDiff, Mooncake reverse, Enzyme reverse), the forward frule

@@ -14,7 +14,7 @@ Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
 }
 ```
 
-and the same for `_gamma_logccdf`, `_beta_cdf`, and `_skellam_cdf(μ1, μ2, k::Integer)`.
+and the same for `_gamma_logccdf`, `_beta_cdf`, `_skellam_cdf(μ1, μ2, k::Integer)` and [`psd_sqrt`](@ref) on a `Matrix`.
 The default mode generates both an `rrule!!` and an `frule!!`, so forward and reverse Mooncake are covered by one registration.
 In addition, `Mooncake.@is_primitive` registers `rrule!!` and `frule!!` directly on `Distributions.cdf(::Skellam{<:Base.IEEEFloat}, ::Integer)` using the same Poisson telescoping partials so direct `cdf`, `logcdf`, `ccdf`, and `logccdf` calls on `Skellam` work under Mooncake forward and reverse modes.
 The signatures are abstract `Real` triples rather than concrete floats, so a call that mixes types, such as `_gamma_cdf(k + 1, θ, t)` with a `Float32` parameter or a `BigFloat` used for a higher-precision check, still hits the explicit rule instead of falling back to Mooncake tracing the function body.

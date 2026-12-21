@@ -2,7 +2,7 @@ module EpiAwareADToolsMooncakeExt
 
 using Distributions: Skellam, cdf, pdf
 using EpiAwareADTools: primal, _gamma_cdf, _gamma_logccdf, _beta_cdf,
-    _skellam_cdf, NonDifferentiable
+    _skellam_cdf, NonDifferentiable, psd_sqrt
 using Mooncake: Mooncake
 
 # Lifts the `ChainRulesCore.rrule` and `ChainRulesCore.frule` defined in
@@ -99,5 +99,11 @@ Mooncake.@zero_derivative Mooncake.DefaultCtx Tuple{typeof(primal), Real}
 # value: the captured contribution is silently zeroed too, the same as
 # every other supported backend (see `nondifferentiable`'s docstring).
 Mooncake.@zero_derivative Mooncake.DefaultCtx Tuple{NonDifferentiable, Vararg}
+
+# Same lift for `psd_sqrt(Σ)`, the pivoted Cholesky square root, whose LAPACK
+# `pstrf` call Mooncake has no rule for.
+Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
+    typeof(psd_sqrt), Matrix{<:Base.IEEEFloat},
+}
 
 end

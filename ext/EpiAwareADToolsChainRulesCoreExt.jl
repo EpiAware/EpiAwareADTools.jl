@@ -4,8 +4,8 @@ using EpiAwareADTools: primal, _gamma_cdf, _gamma_cdf_value_and_partials,
     _gamma_logccdf, _gamma_logccdf_value_and_partials,
     _beta_cdf, _beta_cdf_value_and_partials,
     _skellam_cdf, _skellam_cdf_value_and_partials,
-    NonDifferentiable
-using ChainRulesCore: ChainRulesCore, NoTangent
+    NonDifferentiable, psd_sqrt, _psd_sqrt_pushforward, _psd_sqrt_pullback
+using ChainRulesCore: ChainRulesCore, NoTangent, unthunk
 
 # `primal` is a tape-strip returning a non-differentiable primal value (a
 # quadrature-window endpoint, a clamp location — just *where* to do something,
@@ -110,6 +110,23 @@ function ChainRulesCore.frule(
     )
     Ω, dμ1, dμ2 = _skellam_cdf_value_and_partials(μ1, μ2, k)
     return Ω, dμ1 * Δμ1 + dμ2 * Δμ2
+end
+
+# Rules for `psd_sqrt(Σ)`, the pivoted Cholesky square root, with the pivot
+# order and rank of the primal held fixed; the formulas live in
+# `src/psd_sqrt.jl`.
+function ChainRulesCore.rrule(::typeof(psd_sqrt), Σ::AbstractMatrix)
+    S = psd_sqrt(Σ)
+    function _psd_sqrt_pb(S̄)
+        return (NoTangent(), _psd_sqrt_pullback(Σ, unthunk(S̄)))
+    end
+    return S, _psd_sqrt_pb
+end
+
+function ChainRulesCore.frule(
+        (_, ΔΣ), ::typeof(psd_sqrt), Σ::AbstractMatrix
+    )
+    return psd_sqrt(Σ), _psd_sqrt_pushforward(Σ, unthunk(ΔΣ))
 end
 
 end

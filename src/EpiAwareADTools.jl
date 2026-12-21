@@ -59,6 +59,7 @@ using Distributions: Distributions, Gamma, Beta,
     censored
 
 using SpecialFunctions: gamma_inc, loggamma, digamma, beta_inc, logbeta
+using LinearAlgebra: LinearAlgebra, RowMaximum, Symmetric, cholesky, tril
 
 # DocStringExtensions symbols for the @template conventions registered by
 # src/docstrings.jl.
@@ -77,6 +78,7 @@ export cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe, pdf_ad_safe
 export nondifferentiable
 export logsumexp_stream
 export fixed_draw, ad_eltype
+export psd_sqrt
 
 # Tape-strip helpers: reduce an AD-wrapped scalar/distribution to its primal.
 include("primal.jl")
@@ -103,5 +105,6 @@ include("nondifferentiable.jl")
 include("logsumexp_stream.jl")
 # The reparameterisation-trick pair: fixed_draw/ad_eltype.
 include("reparameterise.jl")
+include("psd_sqrt.jl")
 
 end # module EpiAwareADTools

@@ -1,8 +1,9 @@
 module EpiAwareADToolsReverseDiffExt
 
 import EpiAwareADTools: primal, _gamma_cdf, _gamma_logccdf, _beta_cdf,
-    _skellam_cdf
-using ReverseDiff: ReverseDiff, @grad_from_chainrules, TrackedReal
+    _skellam_cdf, psd_sqrt
+using ReverseDiff: ReverseDiff, @grad_from_chainrules, TrackedReal,
+    TrackedArray
 
 # Strip a ReverseDiff `TrackedReal` to its primal value. Reading `.value` off
 # the tape entry does not record an operation, so a value stripped this way
@@ -61,5 +62,9 @@ primal(x::TrackedReal) = primal(ReverseDiff.value(x))
 )
 @grad_from_chainrules _skellam_cdf(μ1::TrackedReal, μ2::Real, k::Integer)
 @grad_from_chainrules _skellam_cdf(μ1::Real, μ2::TrackedReal, k::Integer)
+
+# Same lift for `psd_sqrt(Σ)`, the pivoted Cholesky square root, defined in
+# `EpiAwareADToolsChainRulesCoreExt`.
+@grad_from_chainrules psd_sqrt(Σ::TrackedArray)
 
 end
