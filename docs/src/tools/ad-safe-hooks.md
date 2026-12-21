@@ -66,10 +66,9 @@ Loading `ForwardDiff` additionally claims `Distributions.logcdf`/`logccdf` on
 `Dual` arguments for `TDist`, the same way the extension already does for
 `Gamma` and `Beta`, so `truncated` builds and a gradient flows straight through
 the stock call.
-The wrapper needs no methods of its own there: the stock affine `logcdf`
-standardises the evaluation point and delegates to the inner t, so a `Dual`
-location or scale arrives as a `Dual` point and a `Dual` degrees of freedom as
-a `TDist{<:Dual}`.
+The wrapper needs no methods of its own there.
+The stock affine `logcdf` standardises the evaluation point and delegates to the inner t.
+So a `Dual` location or scale arrives as a `Dual` point, and a `Dual` degrees of freedom as a `TDist{<:Dual}`.
 The other backends never surface a wrapper type to the primal computation, so
 they reach the same machinery through the hooks instead.
 

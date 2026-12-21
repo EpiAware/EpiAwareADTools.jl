@@ -10,7 +10,8 @@ What is missing is a deliberate, user-facing entry point that applies the same d
 
 ## The fix
 
-`nondifferentiable(f)` returns a callable that strips every argument to its primal via [`primal`](@ref), calls `f` on the stripped arguments, and strips the RESULT the same way, so the call contributes exactly zero derivative on every supported backend regardless of what `f` computes internally:
+`nondifferentiable(f)` returns a callable that strips every argument to its primal via [`primal`](@ref), calls `f` on the stripped arguments, and strips the RESULT the same way.
+The call then contributes exactly zero derivative on every supported backend, whatever `f` computes internally:
 
 ```@example nondifferentiable
 using EpiAwareADTools
