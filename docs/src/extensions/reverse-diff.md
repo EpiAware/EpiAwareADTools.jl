@@ -35,5 +35,5 @@ The value stays on the tape, and a quantity the caller intended as a constant ke
 
 ## Upstream target
 
-`SpecialFunctions.jl` carrying complete `ChainRule`s for `gamma_inc` ([issue #531](https://github.com/JuliaMath/SpecialFunctions.jl/issues/531)) and `beta_inc`, at which point the primitives and their lifts are all deleted.
+`SpecialFunctions.jl` carrying complete `ChainRule`s for `gamma_inc` and `beta_inc`, at which point the primitives and their lifts are all deleted.
 The `primal(::TrackedReal)` method goes with the rest of the tape-strip once a shared cross-backend stop-gradient primitive exists.

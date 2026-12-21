@@ -1,0 +1,171 @@
+@doc """
+AD-safe `truncated(dist, lower, upper)`.
+
+The `Distributions` constructor stores the boundary CDFs of the truncation
+eagerly, so a bound at the edge of the support evaluates the CDF there. Under an
+AD backend that evaluation can return `NaN` partials, for example
+`Exponential` at `lower = 0` or `LogNormal` at `upper = Inf`, and every later
+density, CDF or quantile of the truncated distribution inherits them.
+
+`truncated_ad_safe` stores every bound it is given, but a bound that is at or
+beyond the support edge adds nothing to the mass, since the CDF there is exactly
+`0` or `1` and carries no derivative. It forms the mass of the other bound
+from [`logcdf_ad_safe`](@ref) and
+[`logccdf_ad_safe`](@ref), so the tail regimes those hooks cover, including the
+log-space `Gamma` and `Beta` rules, apply to the bounds. For a bound in the
+right tail the mass is the difference of two survival probabilities, which keeps
+its precision where the difference of two CDFs near `1` would not. The result is
+a `Distributions.Truncated`, so its `logpdf`, `cdf` and `quantile` are the
+stock methods.
+
+The result type depends only on whether each bound is `nothing`, never on its
+value, so the call infers: with no bounds the result is `dist` itself, and with
+any bound it is a `Truncated`. A bound exactly at the support edge is
+treated as adding no mass, so its derivative is `0`. That is the derivative
+from outside
+the support. For a density that is positive at the edge, such as a `Uniform`,
+the derivative from inside is not `0`; differentiate in a bound strictly inside
+the support if you need it.
+
+# Arguments
+- `dist`: the distribution to truncate.
+- `lower`: the lower bound, or `nothing` for none.
+- `upper`: the upper bound, or `nothing` for none.
+
+# Examples
+```jldoctest
+julia> using EpiAwareADTools, Distributions
+
+julia> d = truncated_ad_safe(Exponential(2.0); lower = 0.0, upper = 5.0);
+
+julia> d.lower, d.upper
+(0.0, 5.0)
+
+julia> truncated_ad_safe(Exponential(2.0); lower = 0.0).tp
+1.0
+```
+"""
+function truncated_ad_safe(
+        dist::UnivariateDistribution, lower::Union{Real, Nothing},
+        upper::Union{Real, Nothing}
+    )
+    if !isnothing(lower) && !isnothing(upper) &&
+            !(primal(lower) <= primal(upper))
+        throw(
+            ArgumentError(
+                "the lower bound must be less or equal than the upper bound"
+            )
+        )
+    end
+    return _truncate_by_hooks(dist, lower, upper)
+end
+
+function truncated_ad_safe(
+        dist::UnivariateDistribution; lower::Union{Real, Nothing} = nothing,
+        upper::Union{Real, Nothing} = nothing
+    )
+    return truncated_ad_safe(dist, lower, upper)
+end
+
+# The result type depends on whether each bound is given, never on its value, so
+# the call infers. A bound at or beyond the support edge is stored but adds
+# nothing to the mass: its CDF there is exactly `0` or `1`, which the helpers
+# below return without evaluating a hook at the edge. The edge test uses the
+# primal value, so an AD wrapper does not affect it.
+_truncate_by_hooks(dist, ::Nothing, ::Nothing) = dist
+
+function _truncate_by_hooks(dist, lower::Real, upper::Real)
+    mass = _mass_fields(dist, lower, upper)
+    return _truncated(dist, lower, upper, mass...)
+end
+function _truncate_by_hooks(dist, ::Nothing, upper::Real)
+    mass = _mass_fields(dist, nothing, upper)
+    return _truncated(dist, nothing, upper, mass...)
+end
+function _truncate_by_hooks(dist, lower::Real, ::Nothing)
+    mass = _mass_fields(dist, lower, nothing)
+    return _truncated(dist, lower, nothing, mass...)
+end
+
+# The mass fields of `Truncated` for the given bounds, in the order the
+# constructor takes them: `loglcdf`, `lcdf`, `ucdf`, `tp` and `logtp`.
+function _mass_fields(
+        dist, lower::Union{Real, Nothing}, upper::Union{Real, Nothing}
+    )
+    T = float(
+        promote_type(
+            safe_partype(dist), _bound_type(lower),
+            _bound_type(upper)
+        )
+    )
+    loglcdf = _logcdf_lower(dist, lower, T)
+    logucdf = _logcdf_upper(dist, upper, T)
+    # Past the median the survival difference keeps precision the CDF
+    # difference loses, so the mass is taken from the survival side.
+    logtp = if primal(loglcdf) > -log(2)
+        _logsubexp(
+            _logccdf_lower(dist, lower, T), _logccdf_upper(dist, upper, T)
+        )
+    else
+        _logsubexp(logucdf, loglcdf)
+    end
+    return loglcdf, exp(loglcdf), exp(logucdf), exp(logtp), logtp
+end
+
+# `Truncated` takes one element type for the bounds and the mass fields. Some
+# AD number types, such as a ReverseDiff `TrackedReal`, differ in a type
+# parameter between a parameter and a computed value, so `promote` joins them.
+function _truncated(dist, lower::Real, upper::Real, rest...)
+    return Truncated(dist, promote(lower, upper, rest...)...)
+end
+function _truncated(dist, ::Nothing, upper::Real, rest...)
+    return Truncated(dist, nothing, promote(upper, rest...)...)
+end
+function _truncated(dist, lower::Real, ::Nothing, rest...)
+    vals = promote(lower, rest...)
+    return Truncated(dist, first(vals), nothing, Base.tail(vals)...)
+end
+
+_bound_type(::Nothing) = Union{}
+_bound_type(::T) where {T <: Real} = T
+
+_below_edge(dist, lower::Real) = primal(lower) <= minimum(dist)
+_above_edge(dist, upper::Real) = primal(upper) >= maximum(dist)
+
+# `log P(X < lower)`, `log P(X ≤ upper)`, `log P(X ≥ lower)` and
+# `log P(X > upper)`, each `0` or `-Inf` for an absent or edge bound.
+_logcdf_lower(dist, ::Nothing, ::Type{T}) where {T} = _as_type(T, -Inf)
+function _logcdf_lower(dist, lower::Real, ::Type{T}) where {T}
+    _below_edge(dist, lower) && return _as_type(T, -Inf)
+    return _as_type(T, _logcdf_below(dist, lower))
+end
+
+_logcdf_upper(dist, ::Nothing, ::Type{T}) where {T} = zero(T)
+function _logcdf_upper(dist, upper::Real, ::Type{T}) where {T}
+    _above_edge(dist, upper) && return zero(T)
+    return _as_type(T, logcdf_ad_safe(dist, upper))
+end
+
+_logccdf_lower(dist, ::Nothing, ::Type{T}) where {T} = zero(T)
+function _logccdf_lower(dist, lower::Real, ::Type{T}) where {T}
+    _below_edge(dist, lower) && return zero(T)
+    return _as_type(T, _logccdf_from(dist, lower))
+end
+
+_logccdf_upper(dist, ::Nothing, ::Type{T}) where {T} = _as_type(T, -Inf)
+function _logccdf_upper(dist, upper::Real, ::Type{T}) where {T}
+    _above_edge(dist, upper) && return _as_type(T, -Inf)
+    return _as_type(T, logccdf_ad_safe(dist, upper))
+end
+
+# `log P(X < x)` and `log P(X ≥ x)`: the CDF and survival at `x`, shifted by the
+# point mass at `x` for a discrete distribution.
+_logcdf_below(dist, x) = logcdf_ad_safe(dist, x)
+function _logcdf_below(dist::DiscreteUnivariateDistribution, x)
+    return _logsubexp(logcdf_ad_safe(dist, x), logpdf_ad_safe(dist, x))
+end
+
+_logccdf_from(dist, x) = logccdf_ad_safe(dist, x)
+function _logccdf_from(dist::DiscreteUnivariateDistribution, x)
+    return _logaddexp(logccdf_ad_safe(dist, x), logpdf_ad_safe(dist, x))
+end

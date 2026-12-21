@@ -1,11 +1,12 @@
 # [Developer documentation](@id developer)
 
-Welcome to the EpiAwareADTools.jl developer documentation.
+This is the EpiAwareADTools.jl developer documentation.
 This section contains guides and resources for contributors and maintainers.
 
 ## Contributing to EpiAwareADTools.jl
 
-New to contributing? Start here:
+New to contributing?
+Start here:
 
 - **[Contributing guide](@ref developer-contributing)**: How to contribute code, documentation, and issues, plus the Taskfile workflow and quality gates
 - **[Adding a workaround](@ref adding-a-tool)**: The charter contract every entry follows, as a template for hosting a new AD workaround

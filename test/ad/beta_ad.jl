@@ -39,16 +39,15 @@
     end
 end
 
-@testitem "_rib_value_and_partials disparate-shape regression (#42)" tags = [
+@testitem "_rib_value_and_partials disparate-shape regression" tags = [
     :ad, :forwarddiff,
 ] begin
     # Boundary-adjacent, wildly disparate p/q regime a plausible
-    # Student-t/LogLogistic/Beta `crps` call site can land in (see issue
-    # #42): before the continued fraction's A_n/B_n accumulators were
-    # rescaled, these overflowed to Inf around n~100, and the final
-    # `A * dB_p / B^2` combination produced NaN for both shape partials.
-    # Values from a direct check against `SpecialFunctions.beta_inc` and a
-    # manual finite-difference ground truth (issue #42's own repro table).
+    # Student-t/LogLogistic/Beta `crps` call site can land in. Without
+    # rescaling, the continued fraction's A_n/B_n accumulators overflow to
+    # Inf around n~100 and the final `A * dB_p / B^2` combination produces
+    # NaN for both shape partials. Values from a direct check against
+    # `SpecialFunctions.beta_inc` and a manual finite-difference ground truth.
     using SpecialFunctions: beta_inc
     using EpiAwareADTools: _rib_value_and_partials
 
@@ -70,13 +69,13 @@ end
     end
 end
 
-@testitem "_rib_value_and_partials converges well under maxiter" tags = [
+@testitem "_rib_value_and_partials converges well under maxiters" tags = [
     :ad, :forwarddiff,
 ] begin
-    # Hitting `maxiter` returns the last iterate with only a `@debug`
+    # Hitting `maxiters` returns the last iterate with only a `@debug`
     # trace, so pin that the default ceiling has a wide margin: raising
-    # `maxiter` well past it must not change the answer, even one step
-    # more disparate than the harshest #42 grid point.
+    # `maxiters` well past it must not change the answer, even one step
+    # more disparate than the harshest grid point.
     using EpiAwareADTools: _rib_value_and_partials
 
     cases = [
@@ -85,14 +84,14 @@ end
     ]
     for (p, q, x) in cases
         res = _rib_value_and_partials(x, p, q)
-        res_deep = _rib_value_and_partials(x, p, q; maxiter = 4000)
+        res_deep = _rib_value_and_partials(x, p, q; maxiters = 4000)
         @test all(isfinite, res)
         @test all(isapprox.(res, res_deep; rtol = 1.0e-11, atol = 1.0e-13))
         # Convergence within half the default ceiling pins an actual
         # factor-of-two margin, not merely that the ceiling was not hit:
         # this line is the erosion signal if a future change slows the
         # fraction down.
-        res_half = _rib_value_and_partials(x, p, q; maxiter = 500)
+        res_half = _rib_value_and_partials(x, p, q; maxiters = 500)
         @test all(isapprox.(res_half, res_deep; rtol = 1.0e-11, atol = 1.0e-13))
     end
 end
@@ -102,7 +101,7 @@ end
 ] begin
     # The rescale threshold is `sqrt(floatmax(T))`, not a Float64
     # literal: Float32 accumulators overflow at ~3.4e38, which a fixed
-    # 1e100 trigger could never see, reproducing #42's NaN untouched.
+    # 1e100 trigger could never see.
     using EpiAwareADTools: _rib_value_and_partials
 
     p, q, x = 1.0f5, 0.01f0, 0.999999f0
@@ -115,7 +114,7 @@ end
 @testitem "_beta_cdf_value_and_partials vs Distributions.jl (disparate)" tags = [
     :ad, :forwarddiff,
 ] begin
-    # Property check (issue #42): the AD-traced primal comes from
+    # Property check: the AD-traced primal comes from
     # `_beta_cdf_value_and_partials`'s continued fraction, not directly
     # from `SpecialFunctions.beta_inc` (see `_beta_cdf` vs. the ChainRules
     # extension's `rrule`/`frule`), so it must independently agree with
@@ -221,7 +220,9 @@ end
     end
 end
 
-@testitem "Enzyme pdf_ad_safe Beta rule" tags = [:ad, :enzyme, :enzyme_reverse] begin
+@testitem "Enzyme pdf_ad_safe Beta rule" tags = [
+    :ad, :enzyme, :enzyme_reverse,
+] begin
     # Pins the `pdf_ad_safe(::Beta)` override in `ad_safe.jl`. Enzyme's own
     # derivative of `LogExpFunctions.xlog1py`'s first argument is wrong
     # (confirmed directly against ForwardDiff/a plain-log formulation: the
@@ -255,7 +256,9 @@ end
     end
 end
 
-@testitem "_beta_cdf rrule zero/one-input guards" tags = [:ad, :forwarddiff] begin
+@testitem "_beta_cdf rrule zero/one-input guards" tags = [
+    :ad, :forwarddiff,
+] begin
     # Exercise the x <= 0 and x >= 1 early-return branches that the scenario
     # suite never hits (all gradient grids use strictly interior x).
     using ChainRulesCore: rrule, NoTangent
@@ -303,7 +306,8 @@ end
     end
 
     f(v) = _beta_cdf(v[1], v[2], v[3])
-    # Covers direct branch (x <= α/(α+β)) and reflected branch (x > α/(α+β)).
+    # Covers the direct branch (x <= α/(α+β)) and the reflected branch
+    # (x > α/(α+β)).
     for x0 in ([2.3, 1.7, 0.3], [2.3, 1.7, 0.8])
         H_ad = ForwardDiff.hessian(f, x0)
         H_fd = fd_hessian(f, x0)

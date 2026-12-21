@@ -34,7 +34,7 @@ it stays hosted here until those packages depend on it directly.
 
 # Examples
 ```jldoctest
-julia> using EpiAwareADTools
+julia> using EpiAwareADTools: primal
 
 julia> primal(3.0), primal(((1.0, 2.0), 3.0)), primal([1.0, 2.0])
 (3.0, ((1.0, 2.0), 3.0), [1.0, 2.0])
@@ -81,7 +81,9 @@ round-trips through its own constructor. One that defines no
 
 # Examples
 ```jldoctest
-julia> using EpiAwareADTools, Distributions
+julia> using EpiAwareADTools: primal_distribution
+
+julia> using Distributions
 
 julia> primal_distribution(Gamma(2.0, 1.0)) == Gamma(2.0, 1.0)
 true
@@ -99,7 +101,7 @@ function primal_distribution(d)
     return D(p...)
 end
 
-# `params(::Truncated)` has no matching constructor (#57, #58); rebuild
+# `params(::Truncated)` has no matching constructor; rebuild
 # through the public `truncated` instead.
 function primal_distribution(d::Truncated)
     return truncated(
@@ -116,6 +118,31 @@ function primal_distribution(d::Distributions.Censored)
     )
 end
 
+# `params(::AffineDistribution)` contains the inner distribution `d.ρ`, which
+# `primal` does not strip on its own.
+function primal_distribution(d::Distributions.AffineDistribution)
+    return Distributions.AffineDistribution(
+        primal(d.μ), primal(d.σ), primal_distribution(d.ρ)
+    )
+end
+
+# `params(::MixtureModel)` returns component parameter tuples alongside weight
+# probabilities rather than `(components, prior)`.
+function primal_distribution(d::MixtureModel)
+    cs = components(d)
+    # Preallocating at the promoted return type keeps the component vector
+    # concretely typed, which `collect(map(...))` does not for a `Union` of
+    # component types.
+    T = Base.promote_op(primal_distribution, eltype(cs))
+    out = Vector{T <: Distributions.Distribution ? T : eltype(cs)}(
+        undef, length(cs)
+    )
+    for i in eachindex(cs)
+        out[i] = primal_distribution(cs[i])
+    end
+    return MixtureModel(out, Categorical(primal(probs(d))))
+end
+
 # Out of line so the rebuild path stays a plain dispatch.
 @noinline function _no_params(d)
     throw(
@@ -130,9 +157,9 @@ end
 @noinline function _unreconstructable(d, D)
     throw(
         ArgumentError(
-            "primal_distribution cannot rebuild a $(typeof(d)): its `params` " *
-                "do not match a `$(D)` constructor. Define a `primal_distribution` " *
-                "method for this type."
+            "primal_distribution cannot rebuild a $(typeof(d)): its " *
+                "`params` do not match a `$(D)` constructor. Define a " *
+                "`primal_distribution` method for this type."
         )
     )
 end

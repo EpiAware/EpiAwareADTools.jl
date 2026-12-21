@@ -1,25 +1,13 @@
-# A shared, differentiable streaming log-sum-exp accumulator over an
-# unbounded discrete support (EpiAwareADTools#39, part of the AD/numerics
-# epic #35). Every consumer summing a series in log space over k = 0, 1, 2,
-# ... currently writes its own stopping rule; a first-negligible-term rule
-# silently truncates a heavy tail that dips low for a term or two and then
-# recovers. This accumulates with the classic running-max/rescale
-# log-sum-exp identity, updated incrementally per term (so the full
-# sequence is never materialised), and stops only after a configurable RUN
-# of consecutive terms has left the running total unchanged within
-# tolerance.
+# A differentiable streaming log-sum-exp accumulator over an unbounded
+# discrete support. It stops only after a run of consecutive terms has left
+# the running total unchanged, rather than at the first negligible term.
 #
-# Plain generic Julia control flow (comparisons, `exp`, `log`, `+`, `*`) —
-# no non-differentiable primitive is called anywhere, so every supported AD
-# backend (ForwardDiff, ReverseDiff, Enzyme, Mooncake, ChainRulesCore)
-# differentiates straight through it with no bespoke per-backend rule
-# needed, the same way a plain `sum(logpdf.(...))` loop does. No `@warn`/
-# `@info` anywhere in the body: those macros lower to try/catch, which
-# breaks Mooncake's whole-function IR transform even on an unreached branch
-# (see the org's AD pitfalls notes) — non-convergence is signalled by
-# `error` (a plain `throw`, safe on every backend) or, opted into via
-# `strict = false`, by a `converged = false` field the caller inspects
-# after the call returns.
+# The body is plain generic Julia control flow, so every supported AD backend
+# differentiates straight through it with no per-backend rule. It holds no
+# `@warn`/`@info`: those macros lower to try/catch, which breaks Mooncake's
+# whole-function IR transform even on an unreached branch. Non-convergence is
+# signalled by `error` (a plain `throw`, safe on every backend) or, with
+# `strict = false`, by the returned `converged = false` field.
 
 # The three-way branch below (`t == m`, `t > m`, else) exists to sidestep
 # one numerical trap: when the running max `m` and the incoming term `t`

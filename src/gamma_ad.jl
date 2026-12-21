@@ -12,19 +12,17 @@ relative `rtol` therefore takes about
 ```
 
 terms, which grows like `√a` along `z ≈ a`. Half again the decay
-estimate is carried as margin. The fixed 10,000 this replaces was
-exhausted above shape `~4e5` and truncated the sum silently, costing 5%
-relative accuracy at shape `1e6` and all of it by `1e7`
-(EpiAwareADTools#67).
+estimate is carried as margin. A fixed budget of 10,000 is exhausted
+above shape `~4e5` and truncates the sum silently, costing 5% relative
+accuracy at shape `1e6` and all of it by `1e7`.
 
-The floor keeps every shape below `~4e5` on exactly the iteration
-sequence it had before, so nothing in the reachable range moves. The
+The floor of 10,000 terms applies to every shape below `~4e5`. The
 ceiling bounds the worst case at a few milliseconds and binds only above
 shape `~4e8`. Non-finite inputs fall back to the floor rather than
 throwing on the `Int` conversion; the series' own `z <= 0` guard and the
 underflow of `term` handle the degenerate arguments themselves.
 """
-function _grad_p_a_maxiter(a::Real, z::Real, rtol::Real)
+function _grad_p_a_maxiters(a::Real, z::Real, rtol::Real)
     ap = primal(a)
     zp = primal(z)
     rp = primal(rtol)
@@ -57,9 +55,9 @@ reverse-mode rule in `EpiAwareADToolsChainRulesCoreExt` and by the
 forward-mode `Dual` methods in `EpiAwareADToolsForwardDiffExt`.
 
 This is the analytic α-partial the upstream `gamma_inc` `ChainRule`
-should eventually supply: SpecialFunctions.jl issue #531 (implement the
-shape-parameter partial for `gamma_inc` as a convergent series) tracks
-it. The helper is deleted once that rule lands.
+should eventually supply: `SpecialFunctions.jl` has an open request to
+implement the shape-parameter partial for `gamma_inc` as a convergent series.
+The helper is deleted once that rule lands.
 
 # Accuracy
 
@@ -80,7 +78,7 @@ Absolute accuracy holds throughout — `∂P/∂a` itself is `O(1e-8)` in the
 worst column — so a `_gamma_cdf` gradient is unaffected. The relative
 error matters only to [`_gamma_logccdf_value_and_partials`](@ref), which
 divides by `Q`, and only in the band above its `√eps` switchover — a
-shape whose coefficient of variation is under 3% (EpiAwareADTools#67).
+shape whose coefficient of variation is under 3%.
 What is left is a property of this series rather than of the
 implementation, and a tighter loop cannot reach it. The cheap route to
 it is not a uniform (Temme) expansion but
@@ -88,10 +86,9 @@ it is not a uniform (Temme) expansion but
 magnitude better than the quotient wherever `z - a` is large, well
 before the `√eps` switchover hands over to it.
 
-`maxiter` defaults to [`_grad_p_a_maxiter`](@ref) rather than a fixed
-count so the series always runs to its own convergence. A fixed 10,000
-silently truncated above shape `~4e5` — 5% relative error at shape `1e6`
-and complete loss by `1e7`, since the term count grows like `√a`.
+`maxiters` defaults to [`_grad_p_a_maxiters`](@ref) rather than a fixed
+count so the series always runs to its own convergence: the term count
+grows like `√a`, so any fixed count silently truncates at large shape.
 
 # References
 
@@ -104,7 +101,7 @@ shape derivative of the regularised lower incomplete gamma.
 """
 function _grad_p_a_series(
         a::Real, z::Real; rtol::Real = 1.0e-14,
-        maxiter::Int = _grad_p_a_maxiter(a, z, rtol)
+        maxiters::Int = _grad_p_a_maxiters(a, z, rtol)
     )
     z <= 0 && return zero(a) * zero(z)
     log_term0 = a * log(z) - z - loggamma(a + 1)
@@ -112,7 +109,7 @@ function _grad_p_a_series(
     psi = digamma(a + 1)
     P = term
     S = term * psi
-    for n in 1:maxiter
+    for n in 1:maxiters
         term *= z / (a + n)
         psi += 1 / (a + n)
         P += term
@@ -144,7 +141,7 @@ The α-partial that `gamma_inc`'s `ChainRule` leaves as
 the series form Moore (1982) introduced as Algorithm AS 187 and that
 Stan (`grad_reg_inc_gamma`) and JAX (`igamma_grad_a`) both use. This
 whole machinery stands in for a differentiable `gamma_inc` upstream
-(SpecialFunctions.jl issue #531) and is deleted once that exists.
+and is deleted once that exists.
 """
 function _gamma_cdf(k::Real, θ::Real, x::Real)
     x <= 0 && return zero(k) * zero(θ) * zero(x)
@@ -222,11 +219,11 @@ Unlike the naive `log1p(-_gamma_cdf(k, θ, x))`, this never forms the CDF as a
 literal float and subtracts it from `1`: [`_gamma_logQ`](@ref) reads the
 survival from `SpecialFunctions.gamma_inc`'s own second output, computed
 independently of the CDF, so precision survives far into the right tail
-where the CDF itself has already rounded to exactly `1`
-(EpiAwareADTools#47). AD coverage follows the same per-backend pattern as
-`_gamma_cdf`: [`_gamma_logccdf_value_and_partials`](@ref) supplies the
-shared primal and partials the ChainRules rule, the ForwardDiff `Dual`
-methods, and the Enzyme rule all consume.
+where the CDF itself has already rounded to exactly `1`. AD coverage
+follows the same per-backend pattern as `_gamma_cdf`:
+[`_gamma_logccdf_value_and_partials`](@ref) supplies the shared primal and
+partials the ChainRules rule, the ForwardDiff `Dual` methods, and the Enzyme
+rule all consume.
 """
 function _gamma_logccdf(k::Real, θ::Real, x::Real)
     x <= 0 && return zero(k) * zero(θ) * zero(x)
@@ -265,17 +262,17 @@ point where `Q` itself underflows. `dx` and `dθ` both reduce to the ratio
 conditioned to arbitrary tail depth. `dk` divides
 [`_grad_p_a_series`](@ref)'s `∂P/∂a` by `gamma_inc`'s own
 accurately-computed `Q` (returned alongside `Ω` by [`_gamma_logQ`](@ref),
-never recovered as `exp(Ω)`) while `Q ≥ √eps(T)` — the scaling at which
-the series' absolute rounding error stays negligible against `∂Q/∂a` —
-and hands over to [`_dlogQ_da_tail_series`](@ref) below that: the naive
-quotient loses relative accuracy long before `Q` underflows, flipping
-sign entirely by `Q ≈ 1e-16` in Float64. The type-relative threshold
+never recovered as `exp(Ω)`) until [`_use_dlogQ_tail`](@ref) says the
+asymptotic [`_dlogQ_da_tail_series`](@ref) is the more accurate: the naive
+quotient loses relative accuracy as `Q` falls, by about `eps(T) a / Q`, and
+flips sign entirely by `Q ≈ 1e-16` in Float64, while the series' error
+depends on `z - a` and not on the shape. A large shape therefore reaches the
+series at a much larger `Q` than a small one, and `Q < √eps(T)` always does. The type-relative threshold
 keeps a BigFloat caller on the exact quotient to the depth its precision
 genuinely supports. At reduced precision (Float32) the two paths cross at
 a higher error floor, so `dk` carries `~1e-5` relative error in the
 transition band — a documented limit rather than a tunable. Every backend
-receives finite, accurate gradients across the whole tail
-(EpiAwareADTools#47).
+receives finite, accurate gradients across the whole tail.
 
 The `x <= 0` branch returns the same constant `(0, 0, 0, 0)`
 [`_gamma_cdf_value_and_partials`](@ref) uses for its primal-only path, since
@@ -292,12 +289,52 @@ function _gamma_logccdf_value_and_partials(k::Real, θ::Real, x::Real)
     r = exp(logpdf(Gamma(k, θ), x) - Ω)
     dx = -r
     dθ = (x / θ) * r
-    if Q >= sqrt(eps(typeof(Q)))
-        dk = -_grad_p_a_series(k, z) / Q
-    else
+    if _use_dlogQ_tail(k, z, Q)
         dk = _dlogQ_da_tail_series(promote(k, z)...)
+    else
+        dk = -_grad_p_a_series(k, z) / Q
     end
     return (Ω, dk, dθ, dx)
+end
+
+@doc raw"""
+Whether `∂ log Q / ∂a` should come from [`_dlogQ_da_tail_series`](@ref) rather
+than the quotient `-∂P/∂a / Q`.
+
+The quotient's relative error grows like `eps(T) a / Q`: the series for `∂P/∂a`
+carries an absolute rounding error that `Q` does not dilute. The asymptotic
+series truncates with relative error about `exp(-(z - a))`, whatever the shape.
+The series is used once its error is the smaller, so a large shape reaches it
+at a much larger `Q` than a small one: at `Q = 1e-3` the quotient is better at
+shape `1` (`z - a = 5.9`) and the series is better from shape `1e3`
+(`z - a ≈ 98`). Below `Q = √eps(T)` the quotient is never used, because it
+loses its sign well before `Q` underflows.
+"""
+function _use_dlogQ_tail(a::Real, z::Real, Q::Real)
+    ap = primal(a)
+    zp = primal(z)
+    Qp = primal(Q)
+    ε = eps(typeof(Qp))
+    Qp < sqrt(ε) && return true
+    return zp - ap > log(Qp / (ε * max(ap, one(ap))))
+end
+
+@doc raw"""
+Term budget for [`_dlogQ_da_tail_series`](@ref), sized to the series rather
+than fixed.
+
+The terms shrink by `(a - n) / z` per step, so with `δ = z - a` the product
+falls below `eps` after about `√(2 a log(1 / eps) + δ²) - δ` terms, which grows
+like `√a`. This budget is `√(72 a + δ²)` plus a margin of `100`, which covers
+`log(1 / eps) ≤ 36`, with a floor of `2500` and a ceiling of `1_000_000`.
+Non-finite inputs fall back to the floor.
+"""
+function _dlogQ_da_maxiters(a::Real, z::Real)
+    ap = primal(a)
+    zp = primal(z)
+    n = sqrt(72 * ap + (zp - ap)^2) + 100
+    isfinite(n) || return 2500
+    return clamp(ceil(Int, n), 2500, 1_000_000)
 end
 
 @doc raw"""
@@ -322,21 +359,23 @@ contributing, and stopping on `tₙ` there silently truncates `S'`. Used by
 [`_gamma_logccdf_value_and_partials`](@ref) once
 `Q < √eps(T)` (`~1.5e-8` in Float64): there `z - a ≳ 16` for any shape,
 so the truncation error is at worst `~1e-7` and falls exponentially with
-depth, while the exact `∂P/∂a / Q` quotient it replaces is *losing* a
+depth, while the exact `∂P/∂a / Q` quotient is *losing* a
 digit for every decade `Q` drops (measured against finite differences of
 the stock `logccdf`, both paths hold `~1e-6` relative error or better at
 the crossover, the series reaching `~1e-12` once `Q < 1e-10`). The
-iteration count to the `eps` exit grows like `z - a ~ 5.6√a` in the slow
-geometric regime (`a` large, `z/a` near `1`), so the cap binds only above
-shape `~2e5`, where accuracy degrades gradually rather than failing.
+iteration count to the `eps` exit grows like `√a` in the slow geometric
+regime (`a` large, `z/a` near `1`), so the budget [`_dlogQ_da_maxiters`](@ref)
+grows with the shape instead of capping the sum at a fixed `2500` terms.
 """
-function _dlogQ_da_tail_series(a::T, z::T) where {T <: Real}
+function _dlogQ_da_tail_series(
+        a::T, z::T; maxiters::Int = _dlogQ_da_maxiters(a, z)
+    ) where {T <: Real}
     t = one(T)
     s = zero(T)
     S = one(T)
     Sp = zero(T)
     prev = one(T)
-    for n in 1:2500
+    for n in 1:maxiters
         snew = (s * (a - n) + t) / z
         tnew = t * (a - n) / z
         mag = abs(tnew) + abs(snew)

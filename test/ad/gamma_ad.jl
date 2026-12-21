@@ -78,10 +78,10 @@ end
     :ad, :enzyme, :enzyme_reverse,
 ] begin
     # Pins the `EnzymeRules.@easy_rule` for `_gamma_cdf` in
-    # EpiAwareADToolsEnzymeExt (the original `Enzyme.@import_rrule` lift returned
-    # the wrong ∂P/∂k, ~8% off). The direct rule should match the ForwardDiff
-    # reference on both modes at implementation tolerance — scenario grids only
-    # agree to ~1e-6, where a wrong shape partial can slip through.
+    # EpiAwareADToolsEnzymeExt (an `Enzyme.@import_rrule` lift returns the
+    # wrong ∂P/∂k, ~8% off). The direct rule should match the ForwardDiff
+    # reference on both modes at implementation tolerance — scenario grids
+    # only agree to ~1e-6, where a wrong shape partial can slip through.
     using ADTypes: AutoEnzyme, AutoForwardDiff
     using DifferentiationInterface: gradient
     using Enzyme: Enzyme
@@ -107,10 +107,11 @@ end
 @testitem "Enzyme gamma rule" tags = [:ad, :enzyme, :enzyme_reverse] begin
     # Pins the `SpecialFunctions.gamma` rule in EpiAwareADToolsEnzymeExt. With
     # only EnzymeSpecialFunctionsExt loaded, Enzyme mis-lowers `gamma` to the
-    # `loggamma` known-op and returns `ψ(x)` instead of `Γ(x) ψ(x)` — silently
-    # wrong by a factor of `Γ(x)` in both modes. `_gamma_cdf_value_and_partials`
-    # calls `pdf(Gamma(...))`, which uses `gamma` outside the `_gamma_cdf` rule,
-    # so this gap would corrupt the shape partial of the whole pipeline.
+    # `loggamma` known-op and returns `ψ(x)` instead of `Γ(x) ψ(x)` —
+    # silently wrong by a factor of `Γ(x)` in both modes.
+    # `_gamma_cdf_value_and_partials` calls `pdf(Gamma(...))`, which uses
+    # `gamma` outside the `_gamma_cdf` rule, so this gap would corrupt the
+    # shape partial of the whole pipeline.
     using ADTypes: AutoEnzyme, AutoForwardDiff
     using DifferentiationInterface: gradient
     using Enzyme: Enzyme
@@ -144,18 +145,17 @@ end
 end
 
 # AD coverage for `_gamma_logccdf`, the log-space survival companion to
-# `_gamma_cdf` (EpiAwareADTools#47). Mirrors the `_gamma_cdf` items above at
+# `_gamma_cdf`. Mirrors the `_gamma_cdf` items above at
 # implementation tolerance, plus a tail-specific regression pinning the
 # partials' underflow floor that `_gamma_cdf` has no analogue of.
 
 @testitem "_gamma_logccdf matches FiniteDifferences away from the tail" tags = [
     :ad, :forwarddiff,
 ] begin
-    # `_gamma_logccdf_value_and_partials` reuses `_gamma_cdf`'s shape/scale
-    # partials, so this pins that the log-space survival's OWN gradient (not
-    # just its value) is correct where the naive `log1p(-F)` formula it
-    # replaces used to hold up, following the same finite-difference
-    # discipline as `_grad_p_a_series matches FiniteDifferences`.
+    # Pins that the log-space survival's OWN gradient (not just its value)
+    # is correct where the naive `log1p(-F)` formula holds up, following the
+    # same finite-difference discipline as
+    # `_grad_p_a_series matches FiniteDifferences`.
     using FiniteDifferences: central_fdm
     using DifferentiationInterface: AutoFiniteDifferences, gradient
     using ForwardDiff: ForwardDiff
@@ -230,7 +230,7 @@ end
 @testitem "_gamma_logccdf_value_and_partials deep-tail gradients" tags = [
     :ad, :forwarddiff,
 ] begin
-    # EpiAwareADTools#47 (PR #61 review): the partials of a *log* survival
+    # The partials of a *log* survival
     # converge to finite, non-zero limits in the deep tail — `-dx` is the
     # hazard rate, which tends to `1/θ` — so they must stay accurate past
     # the point where `Q` itself underflows, not floor to `0`. For
@@ -291,7 +291,7 @@ end
     @test pb_neg(1.0) == (NoTangent(), 0.0, 0.0, 0.0)
 end
 
-# Accuracy of `_grad_p_a_series` at large shape (EpiAwareADTools#67). The
+# Accuracy of `_grad_p_a_series` at large shape. The
 # items above bound the series against finite differences of `gamma_inc`,
 # which is itself only good to ~1e-10, and stop at shape 50. These pin the
 # whole shape range against a BigFloat evaluation instead, so the accuracy
@@ -302,14 +302,14 @@ end
 
     # Ground truth: the same series at 512 bits, where the cancellation that
     # costs Float64 several of its 16 digits costs a few of 154. `rtol` and
-    # `maxiter` are set explicitly so the reference is a no-expense-spared
+    # `maxiters` are set explicitly so the reference is a no-expense-spared
     # evaluation independent of whatever defaults the Float64 path carries.
     # `_grad_p_a_series BigFloat reference is independent` pins it against a
     # construction sharing none of the differentiated algebra.
     ref_grad_p_a(a::Real, z::Real) = setprecision(BigFloat, 512) do
         _grad_p_a_series(
             BigFloat(a), BigFloat(z);
-            rtol = BigFloat(1.0e-50), maxiter = 2_000_000
+            rtol = BigFloat(1.0e-50), maxiters = 2_000_000
         )
     end
 
@@ -352,7 +352,7 @@ end
             h = A * BigFloat(2)^-60
             fd = (tricomi_P(A + h, Z) - tricomi_P(A - h, Z)) / (2h)
             series = _grad_p_a_series(
-                A, Z; rtol = BigFloat(1.0e-50), maxiter = 2_000_000
+                A, Z; rtol = BigFloat(1.0e-50), maxiters = 2_000_000
             )
             (series, fd)
         end
@@ -395,32 +395,57 @@ end
 @testitem "_gamma_logccdf shape partial at large shape" tags = [
     :ad, :forwarddiff,
 ] setup = [GammaSeriesReference] begin
-    # Where the series' shape-parameter error actually reaches a caller:
-    # `∂ log Q / ∂a` above the `√eps` switchover is `-∂P/∂a / Q`, so a
-    # relative error in the series lands undiluted in `dk`. Below the
-    # switchover `_dlogQ_da_tail_series` takes over and the error vanishes.
-    # The tail-series column is measured here too, because at these shapes
-    # it is the more accurate of the two well before the switchover fires —
-    # the evidence for widening that boundary (EpiAwareADTools#67).
+    # The quotient `-∂P/∂a / Q` carries an absolute rounding error from the
+    # series that `Q` does not dilute, so at large shape it is the less
+    # accurate path well above the `√eps` switchover. `dk` is chosen between
+    # the quotient and `_dlogQ_da_tail_series` by which is more accurate, so
+    # it holds `1e-11` at these points, measured against a 512-bit reference.
     using SpecialFunctions: gamma_inc
-    using EpiAwareADTools: _gamma_logccdf_value_and_partials,
-        _dlogQ_da_tail_series
+    using EpiAwareADTools: _gamma_logccdf_value_and_partials
 
-    for (k, t, quotient_bound) in [
-            (1.0e3, 5.0, 1.0e-6), (1.0e5, 3.0, 1.0e-8), (1.0e5, 5.0, 1.0e-4),
-        ]
+    for (k, t) in [(1.0e3, 3.0), (1.0e3, 5.0), (1.0e5, 3.0), (1.0e5, 5.0)]
         z = k + t * sqrt(k)
         truth = setprecision(BigFloat, 512) do
             -ref_grad_p_a(k, z) / last(gamma_inc(BigFloat(k), BigFloat(z)))
         end
         _, dk, _, _ = _gamma_logccdf_value_and_partials(k, 1.0, z)
         @test isfinite(dk) && dk > 0
-        @test abs(dk - Float64(truth)) <= quotient_bound * abs(truth)
-        # The unused branch, at the same point, is six or more orders of
-        # magnitude better.
-        tail = _dlogQ_da_tail_series(k, z)
-        @test abs(tail - Float64(truth)) <= 1.0e-11 * abs(truth)
+        @test abs(dk - Float64(truth)) <= 1.0e-11 * abs(truth)
     end
+end
+
+@testitem "_use_dlogQ_tail picks the more accurate shape partial" tags = [
+    :ad, :forwarddiff,
+] begin
+    using EpiAwareADTools: _use_dlogQ_tail
+
+    # Small shape at `Q = 1e-3`: `z - a` is only `5.9`, so the quotient wins.
+    @test !_use_dlogQ_tail(1.0, 6.9, 1.0e-3)
+    # Large shape at the same `Q`: `z - a ≈ 98`, so the series wins.
+    @test _use_dlogQ_tail(1.0e3, 1098.0, 1.0e-3)
+    # Below `√eps` the quotient is never used, at any shape.
+    @test _use_dlogQ_tail(1.0, 20.0, 1.0e-9)
+    @test _use_dlogQ_tail(1.0e5, 1.0e5 + 3000.0, 1.0e-12)
+    # `Float32` has its own `√eps`.
+    @test _use_dlogQ_tail(1.0f0, 12.0f0, 1.0f-4)
+end
+
+@testitem "_dlogQ_da_tail_series budget grows with the shape" tags = [
+    :ad, :forwarddiff,
+] begin
+    using EpiAwareADTools: _dlogQ_da_tail_series, _dlogQ_da_maxiters
+
+    @test _dlogQ_da_maxiters(10.0, 30.0) == 2500
+    @test _dlogQ_da_maxiters(1.0e6, 1.0e6 + 5000.0) > 2500
+    @test _dlogQ_da_maxiters(NaN, 1.0) == 2500
+
+    # Above shape `~2e5` a fixed `2500` terms truncated the sum. The sized
+    # budget agrees with a budget far larger than needed.
+    a = 1.0e6
+    z = a + 4 * sqrt(a)
+    sized = _dlogQ_da_tail_series(a, z)
+    ample = _dlogQ_da_tail_series(a, z; maxiters = 1_000_000)
+    @test sized ≈ ample rtol = 1.0e-13
 end
 
 @testitem "_gamma_cdf nested Dual Hessian and mixed-tag derivatives" tags = [
@@ -496,7 +521,7 @@ end
     # Non-positive x guard returns exact zero Hessian under nested Duals.
     @test ForwardDiff.hessian(f, [2.5, 2.4, -1.0]) == zeros(3, 3)
 
-    # Shape >= 1e6 pushes `_grad_p_a_maxiter` above its 10_000 floor and
+    # Shape >= 1e6 pushes `_grad_p_a_maxiters` above its 10_000 floor and
     # exercises `ceil(Int, n)` with `Dual` inputs stripped to primals.
     H_huge = ForwardDiff.hessian(
         v -> _gamma_cdf(v[1], v[2], 1.0e6), [1.0e6, 1.0]

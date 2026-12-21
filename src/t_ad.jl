@@ -93,16 +93,3 @@ AD-safe Student-t log survival ``\log(1 - F_ν(x))``, the reflection of
 [`_t_logcdf`](@ref).
 """
 _t_logccdf(ν::Real, x::Real) = _t_logcdf(ν, -x)
-
-# `μ + σ * TDist(ν)`, the wrapper an affine reparameterisation of a Student-t
-# builds and the type issue #80's own call site reaches. `LocationScale` is
-# Distributions' alias for `AffineDistribution`; pinning the third parameter
-# to a `TDist` keeps these hook methods off every other affine distribution,
-# whose stock evaluators are left alone.
-const TLocationScale = LocationScale{<:Real, Continuous, <:TDist}
-
-# The standardised point `(u - μ)/σ`, mirroring
-# `Distributions.cdf(::ContinuousAffineDistribution, ::Real)`. A negative
-# scale reflects the distribution, swapping CDF for survival, which each hook
-# handles by choosing which of the pair to call on the standardised point.
-_t_standardise(dist::TLocationScale, u::Real) = (u - dist.μ) / dist.σ

@@ -1,11 +1,9 @@
 # [Getting started](@id getting-started)
 
-`EpiAwareADTools` hosts the EpiAware org's AD-safety machinery in one place.
-Two families make up the surface: the tape-strip pair
-[`primal`](@ref)/[`primal_distribution`](@ref), and the AD-safe evaluation hooks
-[`cdf_ad_safe`](@ref) and companions.
-The [Charter and status](@ref charter) page explains why each entry is here and
-when it gets deleted; this page is the quickstart.
+`EpiAwareADTools` hosts the EpiAware org's AD-safety machinery.
+Two families make up the surface: the tape-strip pair [`primal`](@ref)/[`primal_distribution`](@ref), and the AD-safe evaluation hooks [`cdf_ad_safe`](@ref) and companions.
+The [Charter and status](@ref charter) page explains why each entry is here and when it gets deleted.
+This page is the quickstart.
 
 See [Installation](@ref installation) to add the package, then load it:
 
@@ -45,6 +43,8 @@ otherwise error; see [AD-safe evaluation hooks](@ref ad-safe-hooks).
 Use them to keep a non-differentiable hyperparameter off the AD path.
 
 ```@example getting-started
+using EpiAwareADTools: primal, primal_distribution
+
 primal(3.0), primal_distribution(Gamma(2.0, 1.5))
 ```
 
@@ -52,6 +52,7 @@ See [Tape-strip: `primal`](@ref tape-strip) for the backend details.
 
 ## Learning more
 
+- The [Differentiating a Gamma CDF and quantile](@ref gamma-gradients) tutorial runs a Gamma CDF and quantile gradient on every supported backend.
 - The [Charter and status](@ref charter) page lists every entry, its upstream
   target, and its deletion condition.
 - The [Public API](@ref public-api) has the full interface.
