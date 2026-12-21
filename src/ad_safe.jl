@@ -757,6 +757,18 @@ const _IFT_QUANTILE_FAMILIES = Union{
 # (exact first derivatives on all backends); iteration 2 squares the error to
 # `O(Δθ^4)`, giving exact second-order `ForwardDiff.hessian` derivatives in
 # both bulk and deep log-space tails.
+# The quantile of the primal distribution, held out of differentiation, as a
+# value of type `T`. The inference barrier avoids an Enzyme bug. When the call
+# is inferred, Enzyme compiles the root finding inside `quantile`, and under
+# `--code-coverage` its LLVM verifier fails on an inlined `nextfloat` whatever
+# rule marks the call. The conversion restores the concrete type. Remove the
+# barrier once Enzyme is fixed. The derivative comes from the Newton steps in
+# `_quantile_ad_safe_ift`, not from differentiating this solve.
+function _primal_quantile(dist, p0::Real, ::Type{T}) where {T}
+    solve = nondifferentiable(() -> quantile(primal_distribution(dist), p0))
+    return convert(T, Base.inferencebarrier(solve)())::T
+end
+
 function _quantile_ad_safe_ift(dist, p::Real)
     p0 = primal(p)
     (0 <= p0 <= 1) ||
@@ -767,12 +779,7 @@ function _quantile_ad_safe_ift(dist, p::Real)
     if dist isa Erlang && dist.α == 0
         return zero(T)
     end
-    # The inference barrier keeps Enzyme from compiling the root-finding inside
-    # the primal quantile; the conversion restores the concrete type `T`.
-    primal_quantile = nondifferentiable(
-        () -> quantile(primal_distribution(dist), p0)
-    )
-    x = convert(T, Base.inferencebarrier(primal_quantile)())::T
+    x = _primal_quantile(dist, p0, T)
     x0 = primal(x)
     # When the plain quantile rounds to the edge of the support, the density
     # and CDF steps below divide by zero (or log a zero density) and return
