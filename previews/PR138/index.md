@@ -16,7 +16,7 @@ Automatic-differentiation safety machinery for the EpiAware modelling stack.
 ## Features
 - The tape-strip pair `primal` and `primal_distribution` reduce an AD-wrapped scalar or distribution to its underlying primal, keeping a non-differentiable hyperparameter (an integration window, a clamp location) off the AD path on every backend.
 
-- The AD-safe evaluation hooks (`cdf_ad_safe`, `logcdf_ad_safe`, `ccdf_ad_safe`, `logccdf_ad_safe`, `pdf_ad_safe`, and `logpdf_ad_safe`) let a wrapper package overload CDF evaluation for its own component types, backed by analytic `Gamma` and `Beta` CDF derivatives that `SpecialFunctions` leaves unimplemented.
+- The AD-safe evaluation hooks (`cdf_ad_safe`, `logcdf_ad_safe`, `ccdf_ad_safe`, `logccdf_ad_safe`, `pdf_ad_safe`, and `logpdf_ad_safe`) let a wrapper package overload CDF evaluation for its own component types. They are backed by analytic `Gamma` and `Beta` CDF derivatives that `SpecialFunctions` leaves unimplemented.
 
 - `quantile_ad_safe` differentiates a quantile in both the distribution parameters and the probability by two Newton implicit-function steps from a non-differentiable primal quantile, standing in for the missing parameter derivatives of `gamma_inc_inv` and `beta_inc_inv`.
 

@@ -15,6 +15,7 @@ Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc 
 - `cdf_ad_safe`: AD-safe `cdf(dist, u)` companion to `logcdf_ad_safe`.
 - `dynamicppl_runtime_activity`: The Enzyme `mode` with runtime activity set, for differentiating the evaluation of a DynamicPPL model.
 - `fixed_draw`: Pin a draw as a fixed, non-differentiated realisation for the reparameterisation trick.
+- `has_own_method`: Whether `f` has a method for the argument types `types` whose first argument has a declared type.
 - `logccdf_ad_safe`: AD-safe `logccdf(dist, u)`: the log survival ``\log(1 - F(u))``.
 - `logcdf_ad_safe`: AD-safe `logcdf(dist, u)` for use inside differentiable integrands.
 - `logpdf_ad_safe`: AD-safe `logpdf(dist, t)`, the log-density companion to `pdf_ad_safe`.

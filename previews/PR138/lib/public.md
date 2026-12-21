@@ -231,6 +231,49 @@ julia> length(z)
 - [`primal`](@ref): the mirror-image tape-strip this delegates to
 - [`ad_eltype`](@ref): the matching accumulator element-type resolver
 
+## `has_own_method`
+
+    has_own_method(f, types)
+
+Whether `f` has a method for the argument types `types` whose first argument
+has a declared type.
+
+# Arguments
+- `f`: the function.
+- `types`: the argument types, as a tuple type, as for `hasmethod`.
+
+# Returns
+It returns `false` when there is no
+method, and when the method that applies takes an untyped first argument, such
+as `Statistics.quantile(itr, p)` or `Statistics.mean(itr)`. It returns `true`
+when the first argument has a declared type, even a wide one such as
+`AbstractVector`.
+
+The answer is decided in the world age of the calling task, because that is
+the world in which the caller's own call resolves. A method defined after a
+first call is seen on the next call from a later world, and not from an older
+one. The answer is cached for each function type and argument types, and the
+cache is cleared when the world age changes.
+
+Pass a type that inference knows, such as `Tuple{typeof(x)}` built at the call
+site, and not a `DataType` held in a variable. Then the call is specialised and
+a call that hits the cache does not allocate.
+
+# Examples
+```jldoctest
+julia> using EpiAwareADTools: has_own_method
+
+julia> using Distributions: Normal, quantile
+
+julia> has_own_method(quantile, Tuple{Normal{Float64}, Float64})
+true
+
+julia> struct Duck end
+
+julia> has_own_method(quantile, Tuple{Duck, Float64})
+false
+```
+
 ## `logccdf_ad_safe`
 
 AD-safe `logccdf(dist, u)`: the log survival ``\log(1 - F(u))``.
@@ -722,9 +765,10 @@ AD backend that evaluation can return `NaN` partials, for example
 `Exponential` at `lower = 0` or `LogNormal` at `upper = Inf`, and every later
 density, CDF or quantile of the truncated distribution inherits them.
 
-`truncated_ad_safe` drops a bound that is at or beyond the support edge, since
-the CDF there is exactly `0` or `1` and carries no derivative. It forms the mass
-of the remaining truncation from [`logcdf_ad_safe`](@ref) and
+`truncated_ad_safe` stores every bound it is given, but a bound that is at or
+beyond the support edge adds nothing to the mass, since the CDF there is exactly
+`0` or `1` and carries no derivative. It forms the mass of the other bound
+from [`logcdf_ad_safe`](@ref) and
 [`logccdf_ad_safe`](@ref), so the tail regimes those hooks cover, including the
 log-space `Gamma` and `Beta` rules, apply to the bounds. For a bound in the
 right tail the mass is the difference of two survival probabilities, which keeps
@@ -732,10 +776,11 @@ its precision where the difference of two CDFs near `1` would not. The result is
 a `Distributions.Truncated`, so its `logpdf`, `cdf` and `quantile` are the
 stock methods.
 
-The result type follows the data, as it does for `truncated(dist, nothing,
-nothing)`: with both bounds dropped the result is `dist` itself, and with one
-dropped it is a one-sided `Truncated`. A bound exactly at the support edge is
-treated as absent, so its derivative is `0`. That is the derivative from outside
+The result type depends only on whether each bound is `nothing`, never on its
+value, so the call infers: with no bounds the result is `dist` itself, and with
+any bound it is a `Truncated`. A bound exactly at the support edge is
+treated as adding no mass, so its derivative is `0`. That is the derivative
+from outside
 the support. For a density that is positive at the edge, such as a `Uniform`,
 the derivative from inside is not `0`; differentiate in a bound strictly inside
 the support if you need it.
@@ -751,9 +796,9 @@ julia> using EpiAwareADTools, Distributions
 
 julia> d = truncated_ad_safe(Exponential(2.0); lower = 0.0, upper = 5.0);
 
-julia> d.upper, d.lower === nothing
-(5.0, true)
+julia> d.lower, d.upper
+(0.0, 5.0)
 
-julia> truncated_ad_safe(Exponential(2.0); lower = 0.0) === Exponential(2.0)
-true
+julia> truncated_ad_safe(Exponential(2.0); lower = 0.0).tp
+1.0
 ```
