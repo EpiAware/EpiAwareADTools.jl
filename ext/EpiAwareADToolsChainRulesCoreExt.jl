@@ -11,16 +11,14 @@ using EpiAwareADTools: primal, _gamma_cdf, _gamma_cdf_value_and_partials,
 using ChainRulesCore: ChainRulesCore, AbstractZero, NoTangent, ZeroTangent,
     unthunk
 
-# `primal` is a tape-strip returning a non-differentiable primal value (a
-# quadrature-window endpoint, a clamp location — just *where* to do something,
-# carrying no gradient). Marking it `@non_differentiable` keeps reverse-mode AD
-# — and Mooncake, which lifts ChainRules rules — from tracing through it.
+# `primal` returns a value that carries no gradient, such as a quadrature window
+# endpoint. Marking it `@non_differentiable` keeps reverse-mode AD, and
+# Mooncake, which lifts ChainRules rules, from tracing through it.
 ChainRulesCore.@non_differentiable primal(::Any)
 
-# `_NonDifferentiable` applies the same discipline to an arbitrary user
-# function. Its body already strips both its arguments and its result via
-# `primal`, so this marking is defence-in-depth for a ChainRules-consuming
-# context beyond the backends this package tests directly.
+# `_NonDifferentiable` already strips its arguments and its result with
+# `primal`. The mark covers a ChainRules-consuming context beyond the tested
+# backends.
 ChainRulesCore.@non_differentiable (nd::_NonDifferentiable)(args...)
 
 # Reverse- and forward-mode rules for `_gamma_cdf(k, θ, x) = P(k, x/θ)`. The

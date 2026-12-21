@@ -7,35 +7,24 @@ import SurvivalDistributions as SD
 
 # AD-safe CDF family for `SurvivalDistributions.GeneralizedGamma`.
 #
-# GeneralizedGamma carries an inner `Gamma(nu/gamma, sigma^gamma)` and defines
-# `logccdf(d, t) = logccdf(d.G, t^gamma)`. The stock `logccdf(::Gamma)` routes
-# through `StatsFuns._gammalogccdf`, which has no `ForwardDiff.Dual` /
-# `ReverseDiff.TrackedReal` / Mooncake method, so any numeric kernel that
-# queries the `cdf` / `logccdf` of a GeneralizedGamma leaf errors under every
-# AD backend.
+# A `GeneralizedGamma` holds an inner `Gamma(nu/gamma, sigma^gamma)` and defines
+# `logccdf(d, t) = logccdf(d.G, t^gamma)`. The stock `logccdf(::Gamma)` reaches
+# `StatsFuns._gammalogccdf`, which has no `Dual`, `TrackedReal` or Mooncake
+# method, so a numeric kernel that queries the CDF of a `GeneralizedGamma` fails
+# on every backend.
 #
-# The `Gamma` methods of the hooks already differentiate the regularised lower
-# incomplete gamma via `_gamma_cdf`, whose per-backend rules live in this
-# package's AD extensions. Routing the inner Gamma through `cdf_ad_safe` (or,
-# for `logccdf_ad_safe`, through `_gamma_logccdf` via
-# `logccdf_ad_safe(::Gamma)`) at the transformed point `t^gamma` makes the
-# GeneralizedGamma CDF family differentiate everywhere the plain `Gamma` path
-# does, mirroring the `*_ad_safe(::Gamma)` methods and — for `logccdf` — its
-# far-right-tail accuracy too. The `t^gamma` transform and the inner
-# `shape`/`scale` (functions of `nu`, `gamma`, `sigma`) are elementary, so the
-# gradient flows through all three parameters.
-# GeneralizedGamma's constructor promotes its parameters into the inner
-# `Gamma{T}`, so a `Dual` / `Tracked` parameter survives into `d.G` and the
-# `_gamma_cdf` / `_gamma_logccdf` rules do the rest.
+# The methods below send the inner `Gamma` through the hooks at the point
+# `t^gamma`, so the family differentiates wherever the plain `Gamma` does, and
+# `logccdf` keeps its accuracy far into the right tail. The `t^gamma` transform
+# and the inner shape and scale are elementary, so the gradient reaches all
+# three parameters. The constructor promotes its parameters into the inner
+# `Gamma{T}`, so a `Dual` or tracked parameter reaches `d.G`.
 #
-# `SurvivalDistributions.LogLogistic` needs no special AD routing: its
-# `logccdf` is built from elementary operations (`log1p`/`exp`), so it
-# differentiates through the generic elementary fallback under every backend
-# without a `*_ad_safe` method.
+# `SurvivalDistributions.LogLogistic` needs no routing: its `logccdf` is built
+# from `log1p` and `exp`, so it differentiates through the generic fallback.
 #
-# Upstream target: `SurvivalDistributions.jl`, which would carry these once
-# the Gamma CDF is differentiable in its parameters upstream — the same
-# deletion condition as the rest of the hook family.
+# Upstream target: `SurvivalDistributions.jl`, once the `Gamma` CDF is
+# differentiable in its parameters there.
 
 function _gg_cdf(d::SD.GeneralizedGamma, u::Real)
     return cdf_ad_safe(d.G, u^d.gamma)
@@ -58,44 +47,26 @@ end
 
 function logccdf_ad_safe(d::SD.GeneralizedGamma, u::Real)
     u <= 0 && return zero(float(u))
-    # Routes through `logccdf_ad_safe(::Gamma)` rather than
-    # `log1p(-_gg_cdf(d, u))`: the inner Gamma's log survival is
-    # computed directly, so it stays accurate far beyond where the CDF-based
-    # form underflows to `-Inf`. The `t^gamma` transform is elementary, so the
-    # gradient still flows through all three GeneralizedGamma parameters.
+    # This uses `logccdf_ad_safe(::Gamma)` and not `log1p(-_gg_cdf(d, u))`, so
+    # the log survival stays accurate far past where the CDF form underflows to
+    # `-Inf`.
     return logccdf_ad_safe(d.G, u^d.gamma)
 end
 
-# The public `logcdf(::GeneralizedGamma, t)` must be AD-safe too, not just the
-# `*_ad_safe` hook methods above. `SurvivalDistributions` defines
-# `logccdf(GG, t) = logccdf(d.G, t^gamma)` but no `logcdf`, so a direct
-# `logcdf(GeneralizedGamma(θ...), t)` falls through to the generic
-# `Distributions.logcdf(::UnivariateDistribution, ::Real) = log(cdf(d, x))`.
-# That reaches `SurvivalDistributions`' own
-# `cdf(GG, t) = 1 - exp(logccdf(d.G, t^gamma))` and so lands on
-# `StatsFuns._gammalogccdf` — the survival branch, not `_gammalogcdf`, because
-# the whole GeneralizedGamma CDF family is defined from the survival. That has
-# no `ForwardDiff.Dual` / `ReverseDiff.TrackedReal` / Mooncake method, so under
-# any AD backend it strips the `Dual` and throws. Routing `logcdf` through the
-# AD-safe helper makes a bare `logcdf` differentiate everywhere, closing the
-# gap a user hits scoring a GeneralizedGamma leaf directly.
-# `cdf`/`ccdf`/`logccdf` are owned by `SurvivalDistributions` (redefining them
-# here is method-overwriting piracy and breaks precompilation), so they are
-# left to the `cdf_ad_safe` /
-# `ccdf_ad_safe` / `logccdf_ad_safe` hooks. Only `logcdf` is unclaimed and so
-# safely AD-routed at the public method.
+# The public `logcdf(::GeneralizedGamma, t)` must be AD-safe too, not only the
+# hook methods above. `SurvivalDistributions` defines `logccdf` but no `logcdf`,
+# so a direct call falls through to `log(cdf(d, x))` and then to its
+# `cdf(GG, t) = 1 - exp(logccdf(d.G, t^gamma))`, which lands on
+# `StatsFuns._gammalogccdf` and throws under every AD backend. Routing `logcdf`
+# through the AD-safe helper closes that gap. `cdf`, `ccdf` and `logccdf` belong
+# to `SurvivalDistributions`, and redefining them is piracy that breaks
+# precompilation, so the hooks cover them.
 #
-# The method below is therefore additive only while upstream claims no
-# `logcdf(::GeneralizedGamma, ::Real)` of its own. If it ever does — which
-# `SurvivalDistributions = "0.1"` permits and would be non-breaking for them —
-# this becomes an overwrite, and Julia rejects that outright: precompiling this
-# extension fails with "Method overwriting is not permitted during Module
-# precompilation", naming both definitions. No test can add a guard ahead of
-# that. An in-process assertion cannot see the claim (the method table keeps one
-# entry per signature and this definition, loading after upstream, is the one it
-# keeps), and the failure lands while the extension precompiles, before any test
-# body runs. The precompile error is the signal; delete this method when
-# upstream supplies its own.
+# This method is additive only while upstream defines no
+# `logcdf(::GeneralizedGamma, ::Real)` of its own. If it adds one, precompiling
+# this extension fails with "Method overwriting is not permitted during Module
+# precompilation", naming both definitions. No test can guard against that,
+# because the failure comes before any test runs. Delete this method then.
 logcdf(d::SD.GeneralizedGamma, t::Real) = logcdf_ad_safe(d, t)
 
 end # module

@@ -4,14 +4,10 @@
 # differentiable in its shape/scale. A wrapper package adds methods for its own
 # component types whose stock evaluation is not AD-safe.
 #
-# The generic method carries no type bound on `dist`. A leaf that implements
-# the univariate interface by adding methods to the `Distributions` generic
-# functions, without subtyping `UnivariateDistribution`, is evaluated the same
-# way. The bound is dropped rather than replaced by a `hasmethod`/`applicable`
-# gate: the fallback body is exactly the generic call, so a type that does not
-# implement it already fails with a `MethodError` naming the missing method
-# (`cdf(::Foo, ::Float64)`), which is the message a gate would have to
-# reproduce.
+# The generic method carries no type bound on `dist`, so a leaf that adds
+# methods to the `Distributions` generic functions without subtyping
+# `UnivariateDistribution` is evaluated the same way. A type that does not
+# implement the function fails with a `MethodError` naming the missing method.
 #
 # Upstream target: the whole family exists because `Distributions.cdf`/`logcdf`
 # for `Gamma` route through `SpecialFunctions.gamma_inc` (and StatsFuns'
@@ -126,13 +122,8 @@ through [`_gamma_cdf`](@ref) so its `ChainRulesCore.rrule` is picked up by
 reverse-mode AD; without this, the integrand calls `gamma_inc` and breaks under
 every supported AD backend.
 
-An extension point: a downstream package adds methods for component types whose
-stock `logcdf` is not AD-safe, the same pattern as [`pdf_ad_safe`](@ref).
-
 # Arguments
-- `dist`: the distribution whose log CDF is evaluated. The fallback carries
-  no type bound, so a leaf implementing the `Distributions` generic without
-  subtyping `UnivariateDistribution` is accepted.
+- `dist`: the distribution whose log CDF is evaluated.
 - `u`: the evaluation point.
 
 # Examples
@@ -242,13 +233,8 @@ evaluation remains differentiable under reverse-mode AD in its shape/scale. A
 downstream numeric kernel that evaluates components through this hook can add a
 method for a component type with a non-AD-safe `cdf`.
 
-An extension point: a wrapper package adds methods the same way as
-[`pdf_ad_safe`](@ref).
-
 # Arguments
-- `dist`: the distribution whose CDF is evaluated. The fallback carries no
-  type bound, so a leaf implementing the `Distributions` generic without
-  subtyping `UnivariateDistribution` is accepted.
+- `dist`: the distribution whose CDF is evaluated.
 - `u`: the evaluation point.
 
 # Examples
@@ -371,13 +357,8 @@ shape/scale (the stock `logccdf(::Gamma)` calls `_gammalogccdf`, which has no
 `ForwardDiff.Dual` shape method and errors) *and* stays accurate far into the
 right tail, where ``F`` itself has already rounded to `1`.
 
-An extension point: a downstream package adds methods for its own component
-types, the same pattern as [`pdf_ad_safe`](@ref).
-
 # Arguments
-- `dist`: the distribution whose log survival is evaluated. The fallback
-  carries no type bound, so a leaf implementing the `Distributions` generic
-  without subtyping `UnivariateDistribution` is accepted.
+- `dist`: the distribution whose log survival is evaluated.
 - `u`: the evaluation point.
 
 # Examples
@@ -493,13 +474,8 @@ dispatch falls through to `Distributions.ccdf`; the `Gamma` method routes
 through the AD-safe ``F`` so the survival differentiates w.r.t. the Gamma
 shape/scale.
 
-An extension point: a downstream package adds methods for its own component
-types, the same pattern as [`pdf_ad_safe`](@ref).
-
 # Arguments
-- `dist`: the distribution whose survival is evaluated. The fallback carries
-  no type bound, so a leaf implementing the `Distributions` generic without
-  subtyping `UnivariateDistribution` is accepted.
+- `dist`: the distribution whose survival is evaluated.
 - `u`: the evaluation point.
 
 # Examples
@@ -616,9 +592,7 @@ An extension point: a wrapper package hooks it so its modified components stay
 differentiable inside the quadrature, the same pattern as [`ccdf_ad_safe`](@ref).
 
 # Arguments
-- `dist`: the component distribution whose density is evaluated. The fallback
-  carries no type bound, so a leaf implementing the `Distributions` generic
-  without subtyping `UnivariateDistribution` is accepted.
+- `dist`: the component distribution whose density is evaluated.
 - `t`: the evaluation point.
 
 # Examples

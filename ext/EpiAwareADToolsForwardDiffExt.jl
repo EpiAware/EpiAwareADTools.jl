@@ -46,22 +46,18 @@ function _dual_eval(vp::F, a, b, c) where {F}
     return Dual{T}(Ω, new_partials)
 end
 
-# Cover every combination of (k, θ, x) where at least one argument is a `Dual`,
-# routing all of them to `_dual_eval`. `Dual <: Real`, so the slots typed
-# `::Real` already accept a `Dual`; the seven methods below therefore overlap,
-# and (as with any ForwardDiff multi-argument overload set) the overlaps need
-# explicit resolvers — the three double-`Dual` methods resolve the pairwise
-# intersections of the single-`Dual` methods, and the all-`Dual` method
-# resolves the triple intersection.
+# Cover every combination of (k, θ, x) in which at least one argument is a
+# `Dual`, routing all of them to `_dual_eval`. `Dual <: Real`, so the seven
+# methods overlap. The three double-`Dual` methods resolve the pairwise overlaps
+# of the single-`Dual` methods, and the all-`Dual` method resolves the triple
+# overlap.
 #
-# The `Dual` slots are deliberately unparametrised: a shared `{T, V, N}`
-# parametrisation across slots pins the tags equal, so the resolvers do not
-# dominate the mixed-tag intersections and `detect_ambiguities` flags every
-# partial pair. `_dual_eval` selects the outermost tag and partial width via
-# `promote_type` (respecting ForwardDiff's tag-precedence order) and peels
-# only that outer tag, so nested `Dual`s (e.g. `ForwardDiff.hessian`) and mixed
-# tags across arguments (e.g. nested `ForwardDiff.derivative`) both
-# differentiate without tag confusion.
+# The `Dual` slots are unparametrised. A shared `{T, V, N}` across slots would
+# pin the tags equal, the resolvers would not dominate the mixed-tag overlaps,
+# and `detect_ambiguities` would flag every partial pair. `_dual_eval` selects
+# the outermost tag and partial width with `promote_type` and peels only that
+# tag, so nested `Dual`s (`ForwardDiff.hessian`) and mixed tags across
+# arguments differentiate correctly.
 function _gamma_cdf(k::Dual, θ::Dual, x::Dual)
     return _dual_eval(_gamma_cdf_value_and_partials, k, θ, x)
 end
@@ -172,43 +168,37 @@ function _skellam_cdf(μ1::Real, μ2::Dual, k::Integer)
     return _skellam_dual_eval(μ1, μ2, k)
 end
 
-# AD-safe `logcdf`/`logccdf` for a Gamma differentiated through its shape/scale
-# (or evaluation point). The stock `Distributions.logcdf(::Gamma)` routes
-# through `StatsFuns._gammalogcdf`, which has no `Dual` method, so a
-# `truncated(Gamma; lower)` normaliser (built eagerly at construction) breaks
-# under ForwardDiff when the Gamma params carry `Dual`s. Routing through
-# `logcdf_ad_safe` / `logccdf_ad_safe` (which evaluate `_gamma_cdf`, carrying
-# the analytical shape/scale partials) closes that gap. Methods are added only
-# for `Dual` args StatsFuns cannot handle, so the float path is untouched; the
-# `Gamma{<:Dual}` method catches `Dual` params with a constant evaluation point,
-# the `::Dual` evaluation-point method catches a `Dual` bound, and the
-# both-`Dual` method resolves their overlap.
+# AD-safe `logcdf` and `logccdf` for a `Gamma` differentiated through its shape
+# and scale or its evaluation point. The stock `logcdf(::Gamma)` reaches
+# `StatsFuns._gammalogcdf`, which has no `Dual` method, so the normaliser of
+# `truncated(Gamma; lower)`, built at construction, fails under ForwardDiff when
+# the parameters carry `Dual`s. These methods route through `logcdf_ad_safe` and
+# `logccdf_ad_safe`, which use `_gamma_cdf`. They are added only for the `Dual`
+# arguments that StatsFuns cannot handle, so the float path is untouched. The
+# `Gamma{<:Dual}` method takes `Dual` parameters with a constant point, the
+# `::Dual` method takes a `Dual` point, and the both-`Dual` method resolves
+# their overlap.
 #
-# Same gap, `Beta` side: the stock `Distributions.logcdf(::Beta)` routes
-# through `beta_inc`, which has no `Dual` method either, so a
-# `truncated(Beta; lower)` normaliser breaks under ForwardDiff the same way.
+# `Beta` has the same gap: `logcdf(::Beta)` reaches `beta_inc`, which has no
+# `Dual` method.
 #
-# Same gap again for a Student-t, one composition further out:
-# `Distributions.logcdf(::TDist)` reaches `beta_inc` through
-# `StatsFuns.tdistlogcdf`, so `truncated(TDist(ν), l, u)` — which normalises
-# eagerly at construction — cannot be built at all when the degrees of freedom
-# or a bound carries a `Dual`. `tdistlogcdf` is typed `(ν::T, x::T)`, so a
-# `Dual` bound promotes an untouched `ν` and the break lands either way.
+# So does a Student-t, one step further out: `logcdf(::TDist)` reaches
+# `beta_inc` through `StatsFuns.tdistlogcdf`, so `truncated(TDist(ν), l, u)`
+# cannot be built when the degrees of freedom or a bound carries a `Dual`.
+# `tdistlogcdf` is typed `(ν::T, x::T)`, so a `Dual` bound promotes an untouched
+# `ν`.
 #
-# The location-scale wrapper `μ + σ * TDist(ν)` needs no methods of its own.
-# `Distributions.logcdf(::ContinuousAffineDistribution, ::Real)` standardises
-# the evaluation point and delegates to the inner distribution, so a `Dual` in
-# `μ` or `σ` arrives below as a `Dual` evaluation point, and a `Dual` `ν`
-# arrives as a `TDist{<:Dual}`. Adding wrapper methods on top would only
-# reintroduce the ambiguity with `Distributions`' own
-# `logcdf(::TDist, ::Real)`.
-# The wrapper's `logcdf_ad_safe` methods in `src/ad_safe.jl` are what the
-# backends that never surface a wrapper type reach instead.
+# `μ + σ * TDist(ν)` needs no methods of its own. The stock affine `logcdf`
+# standardises the point and delegates to the inner distribution, so a `Dual` in
+# `μ` or `σ` arrives as a `Dual` point, and a `Dual` `ν` as a `TDist{<:Dual}`.
+# Methods on the wrapper would reintroduce the ambiguity with `Distributions`'
+# own `logcdf(::TDist, ::Real)`. Backends that never surface a wrapper type
+# reach the `logcdf_ad_safe` methods in `src/ad_safe.jl` instead.
 #
-# Derived incomplete-Gamma and incomplete-Beta families: `truncated(d, l, u)`
-# normalises eagerly at construction via `logcdf`/`logccdf`, so routing
-# `Dual` arguments through the AD-safe hooks enables ForwardDiff through
-# truncated `Erlang`, `InverseGamma`, `Chi`, `Chisq`, `BetaPrime`, and `FDist`.
+# `truncated(d, l, u)` normalises at construction through `logcdf` and
+# `logccdf`, so routing `Dual` arguments through the hooks lets ForwardDiff
+# differentiate truncated `Erlang`, `InverseGamma`, `Chi`, `Chisq`, `BetaPrime`
+# and `FDist`.
 for D in (
         Gamma, Beta, TDist, Erlang, InverseGamma, Chi, Chisq, BetaPrime, FDist,
     )

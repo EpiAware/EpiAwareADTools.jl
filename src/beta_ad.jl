@@ -91,43 +91,31 @@ end
     return -(p^2 * f) / (q * (p + 2n - 2) * (p + 2n))
 end
 
-# One continued-fraction pass computing I_x(p,q) and (∂I/∂p, ∂I/∂q)
-# simultaneously (sharing the a_n/b_n primal terms across both partials).
-# Only valid for `x <= p/(p+q)`; the caller applies the reflection symmetry
-# for the complementary regime. `maxiters` caps the term count needed for
-# the hardest cases this package's tests validate against `beta_inc` at
-# widely disparate `p`/`q` near the `x` boundary; 100 terms leave ~1e-5
-# relative error in the primal there. The loop exits as soon as the ratios
-# the final formulas depend on stop moving (see `rtol`), so well-behaved,
-# balanced-shape calls converge in far fewer terms and do not pay for the
-# 1000-term ceiling only the disparate regime needs.
+# One continued-fraction pass computing I_x(p,q) and (∂I/∂p, ∂I/∂q) together,
+# sharing the a_n/b_n terms. It is valid only for `x <= p/(p+q)`, so the caller
+# applies the reflection symmetry for the other side. `maxiters` is the ceiling
+# that widely disparate `p` and `q` near the `x` boundary need to match
+# `beta_inc`; 100 terms leave about 1e-5 relative error there. The loop exits
+# once the ratios that the final formulas use stop moving (see `rtol`), so
+# balanced shapes converge in far fewer terms.
 #
-# For widely disparate `p`/`q` near the `x` boundary, the raw A_n/B_n
-# accumulators (and their derivative counterparts) can grow past the float
-# type's ceiling before the fraction converges, turning the final
-# `A * dB_p / B^2` combination into `Inf/Inf` or `Inf - Inf` (NaN). Each
-# iteration rescales the current accumulators (and the previous iterate
-# about to feed the next one) by their shared magnitude once it crosses
-# `sqrt(floatmax(T))`. The threshold is type-dependent, so Float32 is
-# guarded too, with half the exponent range left as headroom against the
-# few orders of per-iteration growth. The two-term recurrence is linear and
-# homogeneous in each of the A- and B-histories, so dividing every tracked
-# quantity — A, B and both derivative pairs — by the same factor leaves
-# every ratio the final formulas use (`A / B`, `dA_p / B`, `A * dB_p / B^2`)
-# exactly unchanged; only the (irrelevant) common scale is discarded. This
-# is the standard renormalisation modified-Lentz-style continued-fraction
-# evaluators use to stay within floating-point range.
+# For disparate `p` and `q` the raw A_n/B_n accumulators and their derivative
+# counterparts can pass the float ceiling before the fraction converges, which
+# turns `A * dB_p / B^2` into `Inf/Inf` or `Inf - Inf`. Once the accumulators
+# cross `sqrt(floatmax(T))`, each iteration divides them and the previous
+# iterate by their shared magnitude. The threshold depends on `T`, so `Float32`
+# is covered too. The recurrence is linear and homogeneous in the A and B
+# histories, so one common factor leaves every ratio the final formulas use
+# (`A / B`, `dA_p / B`, `A * dB_p / B^2`) unchanged.
 function _rib_value_and_partials(
         x::Real, p::Real, q::Real;
         rtol::Real = 1.0e-13, atol::Real = 1.0e-13, maxiters::Int = 1000
     )
     T = float(promote_type(typeof(x), typeof(p), typeof(q)))
     rescale_threshold = sqrt(floatmax(T))
-    # Exit tolerances floor at 100·eps(T): the Float64 defaults pass
-    # through unchanged (100·eps ≈ 2.2e-14 < 1e-13), while a
-    # reduced-precision T, whose iterates never stabilise to a Float64
-    # tolerance, still gets a reachable exit instead of always running to
-    # `maxiters`.
+    # The exit tolerances floor at 100·eps(T). The Float64 defaults are
+    # unchanged, and a reduced-precision T, whose iterates never reach a Float64
+    # tolerance, still exits before `maxiters`.
     rtolT = max(T(rtol), 100 * eps(T))
     atolT = max(T(atol), 100 * eps(T))
     Am2, Am1 = one(T), one(T)
@@ -139,17 +127,13 @@ function _rib_value_and_partials(
     A, B = Am1, Bm1
     dA_p, dB_p, dA_q, dB_q = dAm1_p, dBm1_p, dAm1_q, dBm1_q
 
-    # Scale- and reparametrisation-invariant quantities the closed-form
-    # F1_p/F1_q formulas below actually reduce to: `A * dB_p / B^2 ==
-    # (A / B) * (dB_p / B)`, so `F1_p == r_A * (...) + G_p` with
-    # `G_p = dA_p / B - r_A * dB_p / B` (and the `q` analogue for `G_q`).
-    # `dA_p / B` and `dB_p / B` individually keep drifting for hundreds of
-    # iterations even in the well-behaved cases below (a redundant degree
-    # of freedom in how the recurrence splits between the two), but that
-    # drift cancels in `G_p`/`G_q`, which converge in a handful of terms,
-    # whereas the raw ratios would not trigger the exit before `maxiters`.
-    # `r_A` (and thus `G_p`/`G_q`) survives the rescaling below unaffected,
-    # since numerator and denominator share the same factor `s`.
+    # The closed-form F1_p and F1_q reduce to ratios that do not depend on the
+    # scale: `A * dB_p / B^2 == (A / B) * (dB_p / B)`, so
+    # `F1_p == r_A * (...) + G_p` with `G_p = dA_p / B - r_A * dB_p / B`, and
+    # the same for `G_q`. `dA_p / B` and `dB_p / B` each drift for hundreds of
+    # iterations, but the drift cancels in `G_p` and `G_q`, which converge in a
+    # few terms. `r_A`, and so `G_p` and `G_q`, are unchanged by the rescaling
+    # below, since numerator and denominator share the factor `s`.
     r_A = A / B
     G_p = dA_p / B - r_A * dB_p / B
     G_q = dA_q / B - r_A * dB_q / B
@@ -188,13 +172,11 @@ function _rib_value_and_partials(
         dAm2_q, dAm1_q = dAm1_q, dA_q
         dBm2_q, dBm1_q = dBm1_q, dB_q
 
-        # The `atol` floor deliberately matches `rtol`: where `G_p`/`G_q`
-        # are naturally below it the derivative contribution is negligible
-        # and a first-iteration exit is the right answer. Both exit
-        # tolerances sit an order below the tightest downstream test
-        # tolerance (the direct-vs-reflected branch comparison in
-        # `test/ad/beta_ad.jl` at 1e-12), which notes the coupling at its
-        # end.
+        # The `atol` floor matches `rtol`. Where `G_p` and `G_q` are below it,
+        # the derivative contribution is negligible and exiting on the first
+        # iteration is right. Both tolerances sit an order below the tightest
+        # test tolerance, the direct-versus-reflected comparison in
+        # `test/ad/beta_ad.jl` at 1e-12.
         r_A_new = A / B
         G_p_new = dA_p / B - r_A_new * dB_p / B
         G_q_new = dA_q / B - r_A_new * dB_q / B
@@ -204,8 +186,7 @@ function _rib_value_and_partials(
         r_A, G_p, G_q = r_A_new, G_p_new, G_q_new
         converged && break
     end
-    # An under-converged return is otherwise silent, so leave a trace; the
-    # disparate-shape tests assert a wide margin against this ceiling.
+    # An under-converged return would otherwise be silent, so log it.
     converged || @debug(
         "_rib_value_and_partials hit maxiters without converging",
         x, p, q, maxiters
