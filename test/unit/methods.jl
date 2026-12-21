@@ -22,7 +22,12 @@ end
 
     types = Tuple{Late, Float64}
     @test !has_own_method(quantile, types)
+    before = Base.get_world_counter()
     @eval Distributions.quantile(::Late, ::Float64) = 1.0
+    @test Base.invokelatest(has_own_method, quantile, types)
+    # A lookup from the world before the definition does not see the method, as
+    # a call made from that world would not dispatch to it.
+    @test !Base.invoke_in_world(before, has_own_method, quantile, types)
     @test Base.invokelatest(has_own_method, quantile, types)
 end
 
