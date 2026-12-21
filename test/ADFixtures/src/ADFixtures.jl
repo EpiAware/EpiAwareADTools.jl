@@ -179,11 +179,15 @@ end
 
 # A Gamma and a Beta mixture whose component vector has the concrete element
 # type `Union{Gamma, Beta}`. A literal `[Gamma(...), Beta(...)]` joins the two
-# to an abstract type, so the objective would not infer.
+# to an abstract type, so the objective would not infer. The vector is collected
+# from a tuple: Enzyme forward on Julia 1.13 adds the primal value to every
+# gradient entry when the same vector is built by a literal, `push!` or indexed
+# stores.
 function _gamma_beta_mixture(θ)
     g = Gamma(θ[1], θ[2])
     b = Beta(θ[3], 2.0)
-    return MixtureModel(Union{typeof(g), typeof(b)}[g, b], [θ[4], 1 - θ[4]])
+    components = collect(Union{typeof(g), typeof(b)}, (g, b))
+    return MixtureModel(components, [θ[4], 1 - θ[4]])
 end
 
 # A log value clamped to `-1e6`, so a `-Inf` output below a support edge becomes
