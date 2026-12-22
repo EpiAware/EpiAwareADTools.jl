@@ -8,8 +8,9 @@ node whose value and derivatives are worked out again on every replay of a
 compiled tape, so choices `f` makes from values, such as an integration range,
 are made again too. Plain and forward-mode calls are `f(dist, args...)`.
 
-`f` returns a number or a vector of numbers. Everything differentiated must be
-a parameter of `dist` or in `args`: `f` must not close over it.
+`f` returns a number or a vector of numbers. A function with captured values,
+whether `f` or one held by `dist`, is not reached by [`map_params`](@ref), so
+such a call is differentiated as if `forward_differentiated` were not there.
 
 # Arguments
 - `f`: the function, which must accept `ForwardDiff.Dual` parameters.
@@ -18,12 +19,26 @@ a parameter of `dist` or in `args`: `f` must not close over it.
   derivatives too.
 """
 function forward_differentiated(f::F, dist, args...) where {F}
+    # A number captured by a function, in `f` or held by the law, is not one
+    # of the law's parameters, so no rule would give it a derivative. Such a
+    # call is differentiated as usual.
+    (_captures(typeof(f)) || _captures(typeof(dist))) &&
+        return f(dist, args...)
     _holds_tape((dist, args)) && return _on_tape(f, dist, args...)
     # A law held in plain bits has a few scalar parameters. Others, such as
     # one with array parameters, are differentiated by the backend as usual.
-    # A captured number would get no derivative from a rule.
-    isbits(dist) && Base.issingletontype(F) && return _ruled(f, dist, args...)
+    isbits(dist) && return _ruled(f, dist, args...)
     return f(dist, args...)
+end
+
+# Whether a type is, or has a field that is, a function with captured values.
+# The answer depends only on the type. A field of abstract type could hold one,
+# unless it holds numbers.
+function _captures(::Type{T}) where {T}
+    T <: Union{Number, AbstractArray{<:Number}, Nothing, Type} && return false
+    T <: Function && return !Base.issingletontype(T)
+    isconcretetype(T) || return false
+    return any(_captures, fieldtypes(T))
 end
 
 # The function the Enzyme and Mooncake rules are written for.
