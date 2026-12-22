@@ -58,7 +58,8 @@ julia> EpiAwareADTools.primal(3.0)
 # using/import live in this file; the extensions import the
 # package's own internals from here.
 using Distributions: Distributions, Gamma, Beta,
-    LogNormal, Weibull, TDist, Skellam, Erlang, InverseGamma, Chi, Chisq,
+    Normal, LogNormal, Weibull, TDist, Skellam, Erlang, InverseGamma, Chi,
+    Chisq,
     BetaPrime, FDist, Continuous, Truncated, UnivariateDistribution,
     ContinuousUnivariateDistribution,
     DiscreteUnivariateDistribution,
@@ -122,6 +123,7 @@ include("truncated_ad.jl")
 # The user-facing differentiation opt-out: _NonDifferentiable/nondifferentiable.
 include("nondifferentiable.jl")
 include("track_rrule.jl")
+include("replayed.jl")
 # The streaming log-sum-exp accumulator over an unbounded discrete support.
 include("logsumexp_stream.jl")
 # The reparameterisation-trick pair: fixed_draw/ad_eltype.

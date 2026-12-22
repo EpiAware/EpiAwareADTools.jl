@@ -26,6 +26,53 @@
     end
 end
 
+# A hook that picks a tail or a series from its values, recorded on one side of
+# the switch and replayed on the other.
+@testitem "compiled ReverseDiff tapes replay the hooks" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
+
+    function truncation(lower, upper)
+        return θ -> truncated_ad_safe(Gamma(θ[1], θ[2]), lower, upper)
+    end
+    # (law, points `[θ..., x]`), the point `x` moving with the parameters.
+    laws = (
+        (
+            θ -> Gamma(θ[1], θ[2]),
+            [[2.5, 2.0, 0.5], [2.5, 2.0, 60.0], [60.0, 1.0, 1.0e-6]],
+        ),
+        (θ -> Beta(θ[1], θ[2]), [[2.0, 3.0, 0.1], [2.0, 3.0, 0.9]]),
+        (θ -> Normal(θ[1], θ[2]), [[0.0, 1.0, -30.0], [0.0, 1.0, 30.0]]),
+        (θ -> LogNormal(θ[1], θ[2]), [[0.0, 1.0, 1.0e-13], [0.0, 1.0, 1.0e13]]),
+        (θ -> TDist(θ[1]), [[5.0, -20.0], [5.0, 2.0e-8], [5.0, 20.0]]),
+        (
+            truncation(nothing, 200.0),
+            [[2.5, 2.0, 3.0], [2.5, 2.0, 150.0], [2.5, 2.0, 0.01]],
+        ),
+        (truncation(1.0e-6, nothing), [[2.5, 2.0, 1.0e-5], [2.5, 2.0, 150.0]]),
+        (truncation(1.0, 400.0), [[2.5, 2.0, 2.0], [2.5, 2.0, 300.0]]),
+        (
+            θ -> MixtureModel([Gamma(θ[1], 1.0), Gamma(θ[2], 1.0)]),
+            [[2.0, 3.0, 1.0], [200.0, 3.0, 1.0], [2.0, 300.0, 1.0]],
+        ),
+    )
+    hooks = (
+        cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe,
+        logpdf_ad_safe,
+    )
+    for (law, points) in laws, hook in hooks, recorded in points
+        f = θ -> hook(law(θ[1:(end - 1)]), θ[end])
+        tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, recorded))
+        for θ in points
+            want = ForwardDiff.gradient(f, θ)
+            all(isfinite, want) || continue
+            got = ReverseDiff.gradient!(similar(θ), tape, θ)
+            @test got ≈ want rtol = 1.0e-5 atol = 1.0e-10
+        end
+    end
+end
+
 @testitem "compiled ReverseDiff tapes replay the rules" tags = [
     :ad, :reversediff_compiled,
 ] begin

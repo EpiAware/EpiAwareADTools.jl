@@ -9,6 +9,10 @@ tape is replayed.
 `ReverseDiff.@grad_from_chainrules` keeps the derivative of the recording, so a
 replayed tape returns the gradient at the first point.
 
+Only what happens inside `f` is redone.
+A branch that the calling code takes from a tracked value is fixed on the tape
+when it is recorded, as for any compiled tape.
+
 Use it in a method of `f` for tracked arguments.
 The method exists once `ReverseDiff` is loaded.
 

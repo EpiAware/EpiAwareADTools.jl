@@ -1,7 +1,7 @@
 module EpiAwareADToolsReverseDiffExt
 
 import EpiAwareADTools: primal, track_rrule, primal_distribution,
-    _primal_quantile, _gamma_cdf, _gamma_logccdf,
+    _primal_quantile, _replayed, _gamma_cdf, _gamma_logccdf,
     _beta_cdf, _skellam_cdf, _gamma_logcdf, _beta_logcdf, _beta_logccdf,
     matrix_exp, matrix_expm1, psd_sqrt
 using ChainRulesCore: ChainRulesCore
@@ -91,6 +91,48 @@ end
 
 @noinline function ReverseDiff.special_reverse_exec!(
         instruction::ReverseDiff.SpecialInstruction{<:_Root}
+    )
+    ReverseDiff.unseed!(instruction.output)
+    return nothing
+end
+
+# The node `_replayed` records: the function and, by ForwardDiff, its
+# derivatives are worked out again from the current values on every pass.
+struct _Retraced{F}
+    f::F
+end
+
+function _replayed(f::F, args::Vararg{Real, N}) where {F, N}
+    any(a -> a isa TrackedReal, args) || return f(args...)
+    tp = ReverseDiff.tape(args...)
+    output = ReverseDiff.track(f(map(ReverseDiff.value, args)...), tp)
+    ReverseDiff.record!(
+        tp, ReverseDiff.SpecialInstruction, _Retraced(f), args, output
+    )
+    return output
+end
+
+@noinline function ReverseDiff.special_forward_exec!(
+        instruction::ReverseDiff.SpecialInstruction{<:_Retraced}
+    )
+    foreach(ReverseDiff.pull_value!, instruction.input)
+    values = map(ReverseDiff.value, instruction.input)
+    ReverseDiff.value!(instruction.output, instruction.func.f(values...))
+    return nothing
+end
+
+@noinline function ReverseDiff.special_reverse_exec!(
+        instruction::ReverseDiff.SpecialInstruction{<:_Retraced}
+    )
+    values = promote(map(ReverseDiff.value, instruction.input)...)
+    f = instruction.func.f
+    partials = ReverseDiff.ForwardDiff.gradient(
+        v -> f(v...), collect(values)
+    )
+    seed = ReverseDiff.deriv(instruction.output)
+    foreach(
+        (x, ∂) -> ReverseDiff._add_to_deriv!(x, seed * ∂),
+        instruction.input, Tuple(partials)
     )
     ReverseDiff.unseed!(instruction.output)
     return nothing
