@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = EpiAwareADTools
+```
+
 # [ChainRulesCore + Mooncake extension](@id ext-mooncake)
 
 `EpiAwareADToolsMooncakeExt` loads when `ChainRulesCore` and `Mooncake` are both loaded alongside `EpiAwareADTools`.

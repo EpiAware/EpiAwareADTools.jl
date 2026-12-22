@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = EpiAwareADTools
+```
+
 # [User-facing opt-out: `nondifferentiable`](@id nondifferentiable)
 
 ## The problem

@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = EpiAwareADTools
+```
+
 # [Reparameterisation trick: `fixed_draw` / `ad_eltype`](@id reparameterisation)
 
 ## The problem

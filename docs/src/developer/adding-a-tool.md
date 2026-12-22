@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = EpiAwareADTools
+```
+
 # [Adding a workaround](@id adding-a-tool)
 
 EpiAwareADTools hosts AD-safety fixes while the underlying problem is pursued upstream.

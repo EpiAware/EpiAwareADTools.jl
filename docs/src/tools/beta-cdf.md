@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = EpiAwareADTools
+```
+
 # [Beta-CDF derivative](@id beta-cdf)
 
 ## The problem
