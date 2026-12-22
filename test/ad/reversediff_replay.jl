@@ -170,7 +170,7 @@ end
         cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe,
         pdf_ad_safe, logpdf_ad_safe,
     )
-    points = (-1.0, 0.4, 3.0, Inf)
+    points = (-1.0, 0.0, 0.4, 3.0, Inf)
     for (law, p) in laws, hook in hooks, recorded in points
         f = θ -> hook(law(θ[1:(end - 1)]), θ[end])
         tape = ReverseDiff.compile(
