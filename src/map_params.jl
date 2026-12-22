@@ -85,9 +85,19 @@ function map_params(g::G, d::Distributions.AffineDistribution) where {G}
 end
 
 function map_params(g::G, d::MixtureModel) where {G}
-    cs = map(c -> map_params(g, c), components(d))
+    cs = components(d)
+    mapped = c -> map_params(g, c)
+    # Preallocating at the promoted return type keeps the component vector
+    # concretely typed, which `map` does not for a `Union` of component types.
+    T = Base.promote_op(mapped, eltype(cs))
+    out = Vector{T <: Distributions.Distribution ? T : eltype(cs)}(
+        undef, length(cs)
+    )
+    for i in eachindex(cs)
+        out[i] = mapped(cs[i])
+    end
     p = map(g, probs(d))
-    return MixtureModel(cs, Categorical(p; check_args = false))
+    return MixtureModel(out, Categorical(p; check_args = false))
 end
 
 # Out of line so the rebuild path stays a plain dispatch.

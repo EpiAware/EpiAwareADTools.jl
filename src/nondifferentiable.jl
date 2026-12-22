@@ -21,8 +21,8 @@ function (nd::_NonDifferentiable)(args...)
     return primal(nd.f(map(primal, args)...))
 end
 
-# The ReverseDiff extension adds the method.
-function _held_on_tape end
+# The ReverseDiff extension adds a more specific method.
+_held_on_tape(args...) = error("a ReverseDiff value without ReverseDiff loaded")
 
 @doc """
 Hold a function out of differentiation: a deliberate, user-facing opt-out.

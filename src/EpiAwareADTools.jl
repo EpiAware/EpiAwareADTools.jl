@@ -65,7 +65,7 @@ using Distributions: Distributions, Gamma, Beta,
     DiscreteUnivariateDistribution, Poisson, NegativeBinomial, Binomial,
     UnivariateMixture, MixtureModel, Categorical, components, probs, params,
     partype, shape, scale, pdf, logpdf, cdf, logcdf, ccdf, logccdf, quantile,
-    truncated, censored
+    censored
 
 using SpecialFunctions: gamma_inc, loggamma, digamma, beta_inc, logbeta
 using LinearAlgebra: LinearAlgebra, LAPACK, RowMaximum, Symmetric, cholesky,
@@ -88,7 +88,8 @@ export truncated_ad_safe
 export logsumexp_stream
 # Public, not exported: generic names a caller imports by name, so they do not
 # collide on `using`.
-public map_params, forward_differentiated, primal, primal_distribution, nondifferentiable, fixed_draw, ad_eltype
+public map_params, forward_differentiated, primal, primal_distribution,
+    nondifferentiable, fixed_draw, ad_eltype
 public safe_partype
 public matrix_exp, matrix_expm1, matrix_exp_frechet, matrix_exp_scaled
 public dynamicppl_runtime_activity

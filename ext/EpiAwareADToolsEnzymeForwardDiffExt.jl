@@ -75,7 +75,9 @@ function _pull_back(g, dist::Annotation, args::Tuple)
     return (law, _pull_args(g, n, args...)...)
 end
 _pull_args(g, used) = ()
-_pull_args(g, used, ::Const, rest...) = (nothing, _pull_args(g, used, rest...)...)
+function _pull_args(g, used, ::Const, rest...)
+    return (nothing, _pull_args(g, used, rest...)...)
+end
 function _pull_args(g, used, a::Active{T}, rest...) where {T <: Real}
     return (T(g[used + 1]), _pull_args(g, used + 1, rest...)...)
 end

@@ -17,6 +17,19 @@ such a call is differentiated as if `forward_differentiated` were not there.
 - `dist`: the law.
 - `args`: passed to `f`; numbers or arrays of numbers on the tape get
   derivatives too.
+
+# Examples
+```jldoctest
+julia> using EpiAwareADTools: forward_differentiated
+
+julia> using Distributions
+
+julia> masses(d, days) = [cdf(d, t) - cdf(d, t - 1) for t in days];
+
+julia> forward_differentiated(masses, LogNormal(1.0, 0.5), 1:3) ==
+       masses(LogNormal(1.0, 0.5), 1:3)
+true
+```
 """
 function forward_differentiated(f::F, dist, args...) where {F}
     # A number captured by a function, in `f` or held by the law, is not one
@@ -44,8 +57,9 @@ end
 # The function the Enzyme and Mooncake rules are written for.
 @noinline _ruled(f::F, dist, args...) where {F} = f(dist, args...)
 
-# The ReverseDiff extension adds the method.
-function _on_tape end
+# The ReverseDiff extension adds a more specific method, and only a number
+# from ReverseDiff reaches it.
+_on_tape(args...) = error("a ReverseDiff value without ReverseDiff loaded")
 
 # Whether anything in `x` is on a ReverseDiff tape. It follows the fields, so
 # for concrete types the answer is known when compiling.
