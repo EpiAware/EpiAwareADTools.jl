@@ -1,7 +1,7 @@
 module EpiAwareADToolsReverseDiffExt
 
 import EpiAwareADTools: primal, track_rrule, primal_distribution,
-    _primal_quantile, _replayed, _gamma_cdf, _gamma_logccdf,
+    _primal_quantile, _replayed, _is_taped, _gamma_cdf, _gamma_logccdf,
     _beta_cdf, _skellam_cdf, _gamma_logcdf, _beta_logcdf, _beta_logccdf,
     matrix_exp, matrix_expm1, psd_sqrt
 using ChainRulesCore: ChainRulesCore
@@ -13,6 +13,8 @@ using Distributions: Distributions, Distribution, params, quantile
 # stays a constant — exactly the intended behaviour for a non-differentiable
 # hyperparameter.
 primal(x::TrackedReal) = primal(ReverseDiff.value(x))
+
+_is_taped(::TrackedReal) = true
 
 # The function of a tape instruction recorded by `track_rrule`.
 struct _Replayed{F}

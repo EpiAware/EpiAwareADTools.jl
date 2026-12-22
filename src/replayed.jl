@@ -4,6 +4,9 @@
 # choice is made again on every replay.
 _replayed(f::F, args...) where {F} = f(args...)
 
+# Whether `x` is a number on a ReverseDiff tape.
+_is_taped(x) = false
+
 # `f(v, p...)` for `v > 0` and the constant `below` otherwise, with the side
 # chosen again on every replay.
 function _on_support(f::F, below, v::Real, p::Vararg{Real, N}) where {F, N}

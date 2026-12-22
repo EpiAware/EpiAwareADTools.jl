@@ -126,8 +126,14 @@ end
 _bound_type(::Nothing) = Union{}
 _bound_type(::T) where {T <: Real} = T
 
-_below_edge(dist, lower::Real) = primal(lower) <= minimum(dist)
-_above_edge(dist, upper::Real) = primal(upper) >= maximum(dist)
+# A bound that is a tape input can move on to or off the edge between replays,
+# so it is always passed to the hooks.
+function _below_edge(dist, lower::Real)
+    return !_is_taped(lower) && primal(lower) <= minimum(dist)
+end
+function _above_edge(dist, upper::Real)
+    return !_is_taped(upper) && primal(upper) >= maximum(dist)
+end
 
 # `log P(X < lower)`, `log P(X ≤ upper)`, `log P(X ≥ lower)` and
 # `log P(X > upper)`, each `0` or `-Inf` for an absent or edge bound.
@@ -188,8 +194,14 @@ function _truncated_logtails(d::Truncated, x::Real)
             typeof(float(x))
         )
     )
-    _survival_is_one(d, x) && return _as_type(T, -Inf), zero(T)
-    !isnothing(upper) && x >= upper && return zero(T), _as_type(T, -Inf)
+    # Which side of the window `x` is on can change between replays of a
+    # compiled tape, so these shortcuts are for values that are not on it. On
+    # it, an empty interval has no mass, which gives the same tails.
+    if !(_is_taped(x) || _is_taped(lower) || _is_taped(upper))
+        _survival_is_one(d, x) && return _as_type(T, -Inf), zero(T)
+        !isnothing(upper) && x >= upper &&
+            return zero(T), _as_type(T, -Inf)
+    end
 
     loglcdf, _, _, _, logtp = _mass_fields(dist, lower, upper)
     logF = logcdf_ad_safe(dist, x)
@@ -197,10 +209,10 @@ function _truncated_logtails(d::Truncated, x::Real)
     # Each mass is a difference of CDFs or of survivals, whichever side is
     # small there, so that neither has rounded to 1.
     below = _replayed(
-        _log_mass, loglcdf, _logccdf_lower(dist, lower, T), logS, logF, loglcdf
+        _log_interval, loglcdf, _logccdf_lower(dist, lower, T), logS, logF, loglcdf
     )
     above = _replayed(
-        _log_mass, logF, logS, _logccdf_upper(dist, upper, T),
+        _log_interval, logF, logS, _logccdf_upper(dist, upper, T),
         _logcdf_upper(dist, upper, T), logF
     )
     lo, hi = below - logtp, above - logtp
@@ -213,6 +225,15 @@ end
 function _log_mass(key, s1, s2, c2, c1)
     primal(key) > -log(2) && return _logsubexp(s1, s2)
     return _logsubexp(c2, c1)
+end
+
+# `_log_mass` for an interval whose ends may be out of order, as they are for a
+# point outside the truncation window.
+function _log_interval(key, s1, s2, c2, c1)
+    upper, lower = primal(key) > -log(2) ? (s1, s2) : (c2, c1)
+    empty = primal(upper) <= primal(lower)
+    empty && return oftype(float(s1 + s2 + c2 + c1), -Inf)
+    return _log_mass(key, s1, s2, c2, c1)
 end
 
 # The smaller tail is accurate, and the other is its complement.

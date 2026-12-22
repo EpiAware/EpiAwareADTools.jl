@@ -205,3 +205,49 @@ end
         end
     end
 end
+
+# A point or a bound on the tape can cross the truncation window between
+# replays.
+@testitem "compiled ReverseDiff tapes replay the truncation window" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
+
+    both(θ) = truncated_ad_safe(Gamma(θ[1], θ[2]); lower = 1.0, upper = 9.0)
+    cases = (
+        (
+            both, θ -> θ[3],
+            [[2.0, 3.0, x] for x in (-1.0, 0.5, 1.0, 4.0, 9.0, 12.0)],
+        ),
+        (
+            θ -> truncated_ad_safe(
+                Gamma(θ[1], θ[2]); lower = θ[3], upper = 9.0
+            ),
+            θ -> 4.0, [[2.0, 3.0, l] for l in (-1.0, 1.0, 5.0)],
+        ),
+        (
+            θ -> truncated_ad_safe(
+                Gamma(θ[1], θ[2]); lower = 1.0, upper = θ[3]
+            ),
+            θ -> 4.0, [[2.0, 3.0, u] for u in (2.0, 5.0, 30.0)],
+        ),
+        (
+            θ -> truncated_ad_safe(Poisson(θ[1]); lower = 2.0, upper = 8.0),
+            θ -> θ[2], [[4.0, x] for x in (0.0, 2.0, 5.0, 8.0, 11.0)],
+        ),
+    )
+    hooks = (cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe)
+    for (law, point, points) in cases, hook in hooks, recorded in points
+        f = θ -> hook(law(θ), point(θ))
+        tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, recorded))
+        for θ in points
+            result = ReverseDiff.DiffResults.GradientResult(θ)
+            ReverseDiff.gradient!(result, tape, θ)
+            value = ReverseDiff.DiffResults.value(result)
+            @test value ≈ f(θ) rtol = 1.0e-8 atol = 1.0e-12
+            isfinite(value) || continue
+            got = ReverseDiff.DiffResults.gradient(result)
+            @test got ≈ ForwardDiff.gradient(f, θ) rtol = 1.0e-6 atol = 1.0e-10
+        end
+    end
+end
