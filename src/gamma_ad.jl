@@ -162,6 +162,11 @@ The non-positive-`x` branch returns zeros for the primal and all three
 partials, matching `_gamma_cdf`'s early-return behaviour.
 """
 function _gamma_cdf_value_and_partials(k::Real, θ::Real, x::Real)
+    if primal(x) == Inf
+        T = float(promote_type(typeof(k), typeof(θ), typeof(x)))
+        z = zero(T)
+        return (one(T), z, z, z)
+    end
     if x <= 0
         T = float(promote_type(typeof(k), typeof(θ), typeof(x)))
         z = zero(T)
@@ -282,6 +287,11 @@ The `x <= 0` branch returns the same constant `(0, 0, 0, 0)`
 `log(Q(k, 0)) = log(1) = 0`.
 """
 function _gamma_logccdf_value_and_partials(k::Real, θ::Real, x::Real)
+    if primal(x) == Inf
+        T = float(promote_type(typeof(k), typeof(θ), typeof(x)))
+        z = zero(T)
+        return (T(-Inf), z, z, z)
+    end
     if x <= 0
         T = float(promote_type(typeof(k), typeof(θ), typeof(x)))
         z = zero(T)

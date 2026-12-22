@@ -117,6 +117,7 @@ function _gamma_logcdf_value_and_partials(k::Real, θ::Real, x::Real)
     T = float(promote_type(typeof(k), typeof(θ), typeof(x)))
     z0 = zero(T)
     x <= 0 && return (T(-Inf), z0, z0, z0)
+    primal(x) == Inf && return (z0, z0, z0, z0)
     z = x / θ
     p = _gamma_cdf(k, θ, x)
     if p > _underflow_floor(typeof(primal(p)))

@@ -294,6 +294,39 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         (θ, obs) -> sum(x -> logccdf_ad_safe(Gamma(θ[1], θ[2]), x), obs),
         [2.0, 1.0], (Constant(obs),)
     )
+    # The limit of the density at zero, where the shape makes it finite.
+    _push_fd!(
+        "logpdf_ad_safe Gamma at zero",
+        (θ, o) -> sum(x -> logpdf_ad_safe(Gamma(1.0, θ[1]), x), o),
+        [2.0], (Constant([0.0, 1.0]),)
+    )
+    _push!(
+        "logpdf_ad_safe truncated Gamma",
+        (θ, o) -> sum(
+            x -> logpdf_ad_safe(
+                truncated_ad_safe(Gamma(θ[1], θ[2]); upper = 12.0), x
+            ),
+            o
+        ),
+        [2.5, 2.0], (Constant([1.0, 3.0]),)
+    )
+    # An observation at the lower edge of the support, where the hooks return
+    # constants.
+    for (name, law) in (
+            "LogNormal" => LogNormal, "Weibull" => Weibull,
+            "InverseGamma" => InverseGamma,
+        )
+        _push!(
+            "CDF hooks $name at zero",
+            (θ, o) -> sum(o) do x
+                d = law(θ[1], θ[2])
+                cdf_ad_safe(d, x) + ccdf_ad_safe(d, x) * 2 +
+                    exp(logcdf_ad_safe(d, x)) * 3 +
+                    exp(logccdf_ad_safe(d, x)) * 5
+            end,
+            [1.5, 0.75], (Constant([0.0, 2.0]),)
+        )
+    end
     # A large shape on both sides of the point where the survival underflows.
     _push!(
         "logccdf_ad_safe Gamma large shape",
@@ -905,6 +938,16 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         (θ, _o) -> quantile_ad_safe(InverseGamma(θ[1], θ[2]), θ[3]),
         [3.5, 2.0, 0.4], (Constant(obs),)
     )
+    # Enzyme reverse once returned a wrong gradient for this quantile, and the
+    # fault depended on how the hooks were inlined, so it is checked at several
+    # points.
+    for θ in ([3.0, 2.0, 0.6], [2.0, 1.0, 0.1], [6.0, 5.0, 0.9])
+        _push_fd!(
+            "quantile_ad_safe InverseGamma $θ",
+            (θ, _o) -> quantile_ad_safe(InverseGamma(θ[1], θ[2]), θ[3]),
+            θ, (Constant(obs),)
+        )
+    end
     _push_fd!(
         "quantile_ad_safe Chi",
         (θ, _o) -> quantile_ad_safe(Chi(θ[1]), θ[2]),

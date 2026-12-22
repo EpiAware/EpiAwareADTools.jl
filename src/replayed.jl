@@ -7,11 +7,15 @@ _replayed(f::F, args...) where {F} = f(args...)
 # Whether `x` is a number on a ReverseDiff tape.
 _is_taped(x) = false
 
-# `f(v, p...)` for `v > 0` and the constant `below` otherwise, with the side
-# chosen again on every replay.
-function _on_support(f::F, below, v::Real, p::Vararg{Real, N}) where {F, N}
+# `f(v, p...)` for a finite `v > 0`, the constant `below` for `v <= 0` and
+# `above` at infinity, with the choice made again on every replay. The
+# constants carry no derivative, where `f` would often give `Inf` times `0`.
+function _on_support(
+        f::F, below, above, v::Real, p::Vararg{Real, N}
+    ) where {F, N}
     function call(x, q...)
-        x <= 0 && return oftype(float(+(x, q...)), below)
+        primal(x) <= 0 && return oftype(float(+(x, q...)), below)
+        primal(x) == Inf && return oftype(float(+(q...)), above)
         return f(x, q...)
     end
     return _replayed(call, v, p...)

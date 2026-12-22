@@ -20,7 +20,9 @@ stock methods.
 
 The result type depends only on whether each bound is `nothing`, never on its
 value, so the call infers: with no bounds the result is `dist` itself, and with
-any bound it is a `Truncated`. A bound exactly at the support edge is
+any bound it is a `Truncated`. On a compiled ReverseDiff tape with the point
+as an input, take the log density from [`logpdf_ad_safe`](@ref): the stock
+`logpdf` keeps the side of the window where the tape was recorded. A bound exactly at the support edge is
 treated as adding no mass, so its derivative is `0`. That is the derivative
 from outside
 the support. For a density that is positive at the edge, such as a `Uniform`,
@@ -102,10 +104,17 @@ function _mass_fields(
     logucdf = _logcdf_upper(dist, upper, T)
     # Past the median the survival difference keeps precision the CDF
     # difference loses, so the mass is taken from the survival side.
-    logtp = _replayed(
-        _log_mass, loglcdf, _logccdf_lower(dist, lower, T),
-        _logccdf_upper(dist, upper, T), logucdf, loglcdf
-    )
+    # With no lower bound the mass is the CDF at the upper one. The survival is
+    # not asked for there, as the log of one that underflows gives `NaN`
+    # gradients when a tape is replayed.
+    logtp = if isnothing(lower)
+        logucdf
+    else
+        _replayed(
+            _log_mass, loglcdf, _logccdf_lower(dist, lower, T),
+            _logccdf_upper(dist, upper, T), logucdf, loglcdf
+        )
+    end
     return loglcdf, exp(loglcdf), exp(logucdf), exp(logtp), logtp
 end
 
@@ -146,7 +155,7 @@ end
 _logcdf_upper(dist, ::Nothing, ::Type{T}) where {T} = zero(T)
 function _logcdf_upper(dist, upper::Real, ::Type{T}) where {T}
     _above_edge(dist, upper) && return zero(T)
-    return _as_type(T, logcdf_ad_safe(dist, upper))
+    return _as_type(T, _call(logcdf_ad_safe, dist, upper))
 end
 
 _logccdf_lower(dist, ::Nothing, ::Type{T}) where {T} = zero(T)
@@ -158,26 +167,26 @@ end
 _logccdf_upper(dist, ::Nothing, ::Type{T}) where {T} = _as_type(T, -Inf)
 function _logccdf_upper(dist, upper::Real, ::Type{T}) where {T}
     _above_edge(dist, upper) && return _as_type(T, -Inf)
-    return _as_type(T, logccdf_ad_safe(dist, upper))
+    return _as_type(T, _call(logccdf_ad_safe, dist, upper))
 end
 
 # `log P(X < x)` and `log P(X ≥ x)`: the CDF and survival at `x`, shifted by the
 # point mass at `x` for a discrete distribution.
-_logcdf_below(dist, x) = logcdf_ad_safe(dist, x)
+_logcdf_below(dist, x) = _call(logcdf_ad_safe, dist, x)
 function _logcdf_below(dist::DiscreteUnivariateDistribution, x)
     return _logsubexp(logcdf_ad_safe(dist, x), logpdf_ad_safe(dist, x))
 end
 
-_logccdf_from(dist, x) = logccdf_ad_safe(dist, x)
+_logccdf_from(dist, x) = _call(logccdf_ad_safe, dist, x)
 function _logccdf_from(dist::DiscreteUnivariateDistribution, x)
     return _logaddexp(logccdf_ad_safe(dist, x), logpdf_ad_safe(dist, x))
 end
 
 # The CDF hooks of a `Truncated` are built from the log CDF and log survival of
-# the untruncated distribution. The mass fields `Truncated` stores are not used:
-# the stock constructor takes them from a CDF that rounds to 1 in the right
-# tail, and `Distributions`' own methods call a CDF that is not differentiable
-# for every family, such as `Gamma`.
+# the untruncated distribution, as `Distributions`' own methods call a CDF that
+# is not differentiable for every family, such as `Gamma`. The stored mass is
+# not used with the lower bound past the median, where the stock constructor
+# takes it from a CDF that rounds to 1.
 #
 # The survival is exactly 1 below the support and 0 from the upper bound. At the
 # lower bound it is 1 for a continuous law, but a count has mass there.
@@ -203,9 +212,24 @@ function _truncated_logtails(d::Truncated, x::Real)
             return zero(T), _as_type(T, -Inf)
     end
 
-    loglcdf, _, _, _, logtp = _mass_fields(dist, lower, upper)
-    logF = logcdf_ad_safe(dist, x)
-    logS = logccdf_ad_safe(dist, x)
+    # `Truncated` stores the mass below the window and inside it, which are
+    # accurate with the lower bound below the median. A compiled tape takes the
+    # path below, where each choice is made again on replay.
+    stored = primal(d.loglcdf) < -log(2) && isfinite(primal(d.logtp)) &&
+        !(_is_taped(x) || _is_taped(d.logtp))
+    if stored
+        # A point below the truncated median needs one tail evaluation.
+        logF = _call(logcdf_ad_safe, dist, x)
+        inside = isnothing(lower) ? logF : _logsubexp(logF, d.loglcdf)
+        lo = inside - d.logtp
+        primal(lo) < -log(2) &&
+            return _as_type(T, lo), _as_type(T, log1p(-exp(lo)))
+        loglcdf, logtp = d.loglcdf, d.logtp
+    else
+        loglcdf, _, _, _, logtp = _mass_fields(dist, lower, upper)
+        logF = _call(logcdf_ad_safe, dist, x)
+    end
+    logS = _call(logccdf_ad_safe, dist, x)
     # Each mass is a difference of CDFs or of survivals, whichever side is
     # small there, so that neither has rounded to 1.
     below = _replayed(
@@ -241,7 +265,42 @@ end
 _log_below(lo, hi) = primal(lo) < primal(hi) ? lo : log1p(-exp(hi))
 _log_above(lo, hi) = primal(lo) < primal(hi) ? log1p(-exp(lo)) : hi
 
-logcdf_ad_safe(d::Truncated, x::Real) = first(_truncated_logtails(d, x))
-logccdf_ad_safe(d::Truncated, x::Real) = last(_truncated_logtails(d, x))
+# Enzyme aborts when the tapes of an outside law's hooks are nested in the
+# caller's, so such a law is called without inferring into it. The assertion
+# keeps the result inferred.
+function _call(f::F, dist, x) where {F}
+    law = dist isa Truncated ? dist.untruncated : dist
+    parentmodule(typeof(law)) === Distributions && return f(dist, x)
+    R = Base.promote_op(f, typeof(dist), typeof(x))
+    return Base.inferencebarrier(f)(dist, x)::R
+end
+
+function logcdf_ad_safe(d::Truncated, x::Real)
+    return first(_call(_truncated_logtails, d, x))
+end
+function logccdf_ad_safe(d::Truncated, x::Real)
+    return last(_call(_truncated_logtails, d, x))
+end
 cdf_ad_safe(d::Truncated, x::Real) = exp(logcdf_ad_safe(d, x))
 ccdf_ad_safe(d::Truncated, x::Real) = exp(logccdf_ad_safe(d, x))
+
+# The stock `logpdf` of a `Truncated` checks the window where a compiled tape
+# records, so the side is chosen here instead.
+function logpdf_ad_safe(d::Truncated, x::Real)
+    lower = isnothing(d.lower) ? -Inf : d.lower
+    upper = isnothing(d.upper) ? Inf : d.upper
+    if !(_is_taped(x) || _is_taped(lower) || _is_taped(upper)) &&
+            (x < lower || x > upper)
+        return oftype(float(d.logtp + x), -Inf)
+    end
+    lp = logpdf_ad_safe(d.untruncated, x) - d.logtp
+    return _replayed(_in_window, lp, x, lower, upper)
+end
+
+function _in_window(lp::Real, x::Real, lower::Real, upper::Real)
+    (x < lower || x > upper) && return oftype(float(lp), -Inf)
+    return float(lp)
+end
+
+pdf_ad_safe(d::Truncated, x::Real) =
+    _replayed(_density_exp, logpdf_ad_safe(d, x))
