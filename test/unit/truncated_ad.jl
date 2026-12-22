@@ -186,24 +186,49 @@ end
         typeof(truncated_ad_safe(e; lower = 0.5))
 end
 
-@testitem "CDF hooks of a Truncated match Distributions" begin
+@testitem "CDF hooks of a truncated continuous law" begin
     using EpiAwareADTools, Distributions, Test
 
-    bases = (Gamma(2.5, 2.0), LogNormal(1.0, 0.5), Poisson(3.0))
+    bases = (Gamma(2.5, 2.0), LogNormal(1.0, 0.5))
     bounds = ((1.0, 8.0), (nothing, 8.0), (1.0, nothing))
-    hooks = ((cdf_ad_safe, cdf), (ccdf_ad_safe, ccdf))
-    log_hooks = ((logcdf_ad_safe, logcdf), (logccdf_ad_safe, logccdf))
     for base in bases, (lower, upper) in bounds
         d = truncated(base; lower = lower, upper = upper)
+        lo = isnothing(lower) ? 0.0 : lower
+        hi = isnothing(upper) ? Inf : upper
+        mass = cdf(base, hi) - cdf(base, lo)
         for x in (0.0, 0.5, 1.0, 3.0, 8.0, 20.0)
-            for (hook, stock) in hooks
-                @test hook(d, x) ≈ stock(d, x) atol = 1.0e-10
-            end
-            # On the probability scale: at the upper bound the stock
-            # `logccdf` is rounding noise rather than `-Inf`.
-            for (hook, stock) in log_hooks
-                @test exp(hook(d, x)) ≈ exp(stock(d, x)) atol = 1.0e-10
-            end
+            p = (cdf(base, clamp(x, lo, hi)) - cdf(base, lo)) / mass
+            @test cdf_ad_safe(d, x) ≈ p atol = 1.0e-12
+            @test ccdf_ad_safe(d, x) ≈ 1 - p atol = 1.0e-12
+            @test exp(logcdf_ad_safe(d, x)) ≈ p atol = 1.0e-12
+            @test exp(logccdf_ad_safe(d, x)) ≈ 1 - p atol = 1.0e-12
+        end
+    end
+end
+
+@testitem "CDF hooks of a truncated count sum its pmf" begin
+    using EpiAwareADTools, Distributions, Test
+
+    bases = (Poisson(3.0), NegativeBinomial(2.0, 0.4), Binomial(20, 0.3))
+    bounds = ((1, 8), (nothing, 8), (1, nothing))
+    for base in bases, (lower, upper) in bounds
+        d = truncated(base; lower = lower, upper = upper)
+        kept = filter(
+            k -> (isnothing(lower) || k >= lower) &&
+                (isnothing(upper) || k <= upper),
+            0:200
+        )
+        mass = sum(k -> pdf(base, k), kept)
+        # The sum of the pmf over the kept counts that satisfy `keep`.
+        prob(keep) = sum(k -> pdf(base, k), filter(keep, kept); init = 0.0) /
+            mass
+        for x in (0.0, 0.5, 1.0, 3.0, 8.0, 20.0)
+            below, above = prob(<=(x)), prob(>(x))
+            @test cdf_ad_safe(d, x) ≈ below atol = 1.0e-12
+            @test ccdf_ad_safe(d, x) ≈ above atol = 1.0e-12
+            @test exp(logcdf_ad_safe(d, x)) ≈ below atol = 1.0e-12
+            @test exp(logccdf_ad_safe(d, x)) ≈ above atol = 1.0e-12
+            @test cdf_ad_safe(d, x) + ccdf_ad_safe(d, x) ≈ 1 atol = 1.0e-12
         end
     end
 end

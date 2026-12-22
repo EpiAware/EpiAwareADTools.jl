@@ -173,6 +173,12 @@ end
 # The CDF hooks of a `Truncated` apply its stored mass to the hooks of the
 # untruncated distribution. The `Distributions` methods call the stock CDF,
 # which is not differentiable for every family, such as `Gamma`.
+#
+# The survival is exactly 1 below the support and 0 from the upper bound. At the
+# lower bound it is 1 for a continuous law, but a count has mass there.
+_survival_is_one(d::Truncated{<:ContinuousUnivariateDistribution}, x) =
+    !isnothing(d.lower) && x <= d.lower
+_survival_is_one(d::Truncated, x) = !isnothing(d.lower) && x < d.lower
 
 function cdf_ad_safe(d::Truncated, x::Real)
     p = (cdf_ad_safe(d.untruncated, x) - d.lcdf) / d.tp
@@ -185,8 +191,8 @@ end
 function ccdf_ad_safe(d::Truncated, x::Real)
     p = (d.ucdf - cdf_ad_safe(d.untruncated, x)) / d.tp
     result = clamp(p, zero(p), one(p))
-    !isnothing(d.lower) && x <= d.lower && return one(result)
-    !isnothing(d.upper) && x > d.upper && return zero(result)
+    _survival_is_one(d, x) && return one(result)
+    !isnothing(d.upper) && x >= d.upper && return zero(result)
     return result
 end
 
@@ -204,7 +210,7 @@ function logccdf_ad_safe(d::Truncated, x::Real)
     # derivative of `log1p(-1)` would be `NaN`.
     above = isnothing(d.upper) ? oftype(d.loglcdf, -Inf) : log1p(-d.ucdf)
     result = _logsubexp(lcc, above) - d.logtp
-    !isnothing(d.lower) && x <= d.lower && return zero(result)
-    !isnothing(d.upper) && x > d.upper && return oftype(result, -Inf)
+    _survival_is_one(d, x) && return zero(result)
+    !isnothing(d.upper) && x >= d.upper && return oftype(result, -Inf)
     return result
 end
