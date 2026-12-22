@@ -19,8 +19,14 @@ a parameter of `dist` or in `args`: `f` must not close over it.
 """
 function forward_differentiated(f::F, dist, args...) where {F}
     _holds_tape((dist, args)) && return _on_tape(f, dist, args...)
+    # A law held in plain bits has a few scalar parameters. Others, such as
+    # one with array parameters, are differentiated by the backend as usual.
+    isbits(dist) && return _ruled(f, dist, args...)
     return f(dist, args...)
 end
+
+# The function the Enzyme and Mooncake rules are written for.
+@noinline _ruled(f::F, dist, args...) where {F} = f(dist, args...)
 
 # The ReverseDiff extension adds the method.
 function _on_tape end

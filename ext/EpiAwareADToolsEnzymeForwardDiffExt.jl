@@ -1,0 +1,106 @@
+module EpiAwareADToolsEnzymeForwardDiffExt
+
+using EpiAwareADTools: EpiAwareADTools, _ruled, _parameters, _with_parameters
+using Enzyme: Enzyme, Active, Annotation, Const, Duplicated
+using Enzyme.EnzymeRules: EnzymeRules, AugmentedReturn, RevConfig
+using ForwardDiff: ForwardDiff
+
+# The inputs the rule differentiates, in order: the law's parameters, then each
+# argument that is not constant.
+_inputs(dist::Const) = ()
+_inputs(dist::Active) = _parameters(dist.val)
+_extra(a::Const) = ()
+_extra(a::Active{<:Real}) = (a.val,)
+_extra(a::Duplicated{<:AbstractArray{<:Real}}) = a.val
+
+# Rebuild the law and arguments from the values of the inputs.
+function _rebuild(values, dist::Annotation, args::Tuple)
+    n = length(_inputs(dist))
+    law = dist isa Const ? dist.val : _with_parameters(dist.val, values[1:n])
+    return law, _rebuild_args(values, n, args...)
+end
+_rebuild_args(values, used) = ()
+function _rebuild_args(values, used, a::Const, rest...)
+    return (a.val, _rebuild_args(values, used, rest...)...)
+end
+function _rebuild_args(values, used, a::Active{<:Real}, rest...)
+    return (values[used + 1], _rebuild_args(values, used + 1, rest...)...)
+end
+function _rebuild_args(values, used, a::Duplicated{<:AbstractArray}, rest...)
+    n = length(a.val)
+    x = reshape(values[(used + 1):(used + n)], size(a.val))
+    return (x, _rebuild_args(values, used + n, rest...)...)
+end
+
+_strip(y::Real) = ForwardDiff.value(y)
+_strip(y::AbstractArray) = map(ForwardDiff.value, y)
+
+# `f` and its Jacobian in the inputs, from one pass.
+function _value_and_jacobian(f::F, dist::Annotation, args::A) where {F, A}
+    R = Base.promote_op(f, typeof(dist.val), map(a -> typeof(a.val), args)...)
+    θ = Float64[_inputs(dist)...]
+    foreach(a -> append!(θ, _extra(a)), args)
+    out = Ref{Any}()
+    function call(v)
+        law, vals = _rebuild(v, dist, args)
+        y = f(law, vals...)
+        out[] = y
+        return y isa Real ? [y] : vec(y)
+    end
+    J = ForwardDiff.jacobian(call, θ)::Matrix{Float64}
+    return _strip(out[])::R, J
+end
+
+function EnzymeRules.augmented_primal(
+        config::RevConfig, ::Const{typeof(_ruled)}, ::Type{RT}, f::Const,
+        dist::Union{Const, Active}, args::Vararg{Annotation, N}
+    ) where {RT, N}
+    value, J = _value_and_jacobian(f.val, dist, args)
+    primal = EnzymeRules.needs_primal(config) ? value : nothing
+    shadow = EnzymeRules.needs_shadow(config) ? Enzyme.make_zero(value) :
+        nothing
+    tape = (J, shadow)
+    R = EnzymeRules.augmented_rule_return_type(config, RT, tape)
+    return R(primal, shadow, tape)
+end
+
+# The cotangents of the law and arguments from that of the inputs, `g`. Array
+# cotangents are added to their shadows.
+function _pull_back(g, dist::Annotation, args::Tuple)
+    n = length(_inputs(dist))
+    law = dist isa Const ? nothing :
+        _with_parameters(
+            Enzyme.make_zero(dist.val), g[1:n]
+        )::typeof(dist.val)
+    return (law, _pull_args(g, n, args...)...)
+end
+_pull_args(g, used) = ()
+_pull_args(g, used, ::Const, rest...) = (nothing, _pull_args(g, used, rest...)...)
+function _pull_args(g, used, a::Active{T}, rest...) where {T <: Real}
+    return (T(g[used + 1]), _pull_args(g, used + 1, rest...)...)
+end
+function _pull_args(g, used, a::Duplicated{<:AbstractArray}, rest...)
+    n = length(a.val)
+    a.dval .+= reshape(g[(used + 1):(used + n)], size(a.val))
+    return (nothing, _pull_args(g, used + n, rest...)...)
+end
+
+# `dret` holds a scalar result's cotangent. A vector result's has accumulated
+# in the shadow.
+function EnzymeRules.reverse(
+        config::RevConfig, ::Const{typeof(_ruled)}, dret, tape, f::Const,
+        dist::Union{Const, Active}, args::Vararg{Annotation, N}
+    ) where {N}
+    J, shadow = tape
+    if dret isa Active
+        g = vec(J) .* dret.val
+    elseif shadow === nothing
+        g = zeros(size(J, 2))
+    else
+        g = transpose(J) * vec(shadow)
+        fill!(shadow, 0)
+    end
+    return (nothing, _pull_back(g, dist, args)...)
+end
+
+end

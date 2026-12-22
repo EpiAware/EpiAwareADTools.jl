@@ -22,6 +22,7 @@ SurvivalDistributions = "7121986e-ae89-4673-ae4e-1cb822919a18"
 EpiAwareADToolsChainRulesCoreExt = "ChainRulesCore"
 EpiAwareADToolsEnzymeChainRulesCoreExt = ["ChainRulesCore", "Enzyme"]
 EpiAwareADToolsEnzymeExt = "Enzyme"
+EpiAwareADToolsEnzymeForwardDiffExt = ["Enzyme", "ForwardDiff"]
 EpiAwareADToolsForwardDiffExt = "ForwardDiff"
 EpiAwareADToolsMooncakeExt = ["ChainRulesCore", "Mooncake"]
 EpiAwareADToolsReverseDiffExt = ["ChainRulesCore", "ReverseDiff"]
