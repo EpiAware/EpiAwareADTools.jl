@@ -23,7 +23,7 @@ Record the entry in the [Charter and status](/tools/index#charter) table with it
 
 **Centralised imports.** Every module-scope `using`/`import` lives in the module file (`src/EpiAwareADTools.jl`); the extensions import the package's own internals from there. The kit's import-centralisation quality gate enforces this.
 
-**AD-safe by construction.** Keep non-differentiable hyperparameters off the tape with [`primal`](@ref)/[`primal_distribution`](@ref) rather than `try`/`catch` (Mooncake reverse cannot differentiate through `try`/`catch`), and select methods by dispatch.
+**AD-safe by construction.** Keep non-differentiable hyperparameters off the tape with [`primal`](/lib/public#EpiAwareADTools.primal)/[`primal_distribution`](/lib/public#EpiAwareADTools.primal_distribution) rather than `try`/`catch` (Mooncake reverse cannot differentiate through `try`/`catch`), and select methods by dispatch.
 
 ## Verifying the new entry
 

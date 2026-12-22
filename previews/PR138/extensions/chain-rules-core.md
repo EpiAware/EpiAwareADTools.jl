@@ -7,7 +7,7 @@
 Two non-differentiability marks:
 - `@non_differentiable primal(::Any)`, so a reverse-mode backend that reads ChainRules stops at the [tape-strip](/tools/tape-strip#tape-strip) instead of tracing through it.
 
-- `@non_differentiable (nd::_NonDifferentiable)(args...)`, the same mark for every instance of the [`nondifferentiable`](/tools/nondifferentiable#nondifferentiable) wrapper. It is registered once on the wrapper type rather than once per wrapped function. The wrapper's own body already strips its arguments and its result through [`primal`](@ref), so this mark is a second line of defence for a ChainRules-consuming context beyond the four backends this package tests directly.
+- `@non_differentiable (nd::_NonDifferentiable)(args...)`, the same mark for every instance of the [`nondifferentiable`](/tools/nondifferentiable#nondifferentiable) wrapper. It is registered once on the wrapper type rather than once per wrapped function. The wrapper's own body already strips its arguments and its result through [`primal`](/lib/public#EpiAwareADTools.primal), so this mark is a second line of defence for a ChainRules-consuming context beyond the four backends this package tests directly.
 
 An `rrule` and an `frule` for each of the four internal CDF primitives:
 - `_gamma_cdf(k, θ, x) = P(k, x/θ)`, the [gamma-CDF derivative](/tools/gamma-cdf#gamma-cdf).
@@ -18,7 +18,7 @@ An `rrule` and an `frule` for each of the four internal CDF primitives:
 
 - `_skellam_cdf(μ1, μ2, k)`, exact Poisson telescoping derivatives for `Skellam` CDFs.
 
-- [`psd_sqrt(Σ)`](@ref%20psd_sqrt), the pivoted Cholesky square root, with the pivot order and rank held fixed.
+- [`psd_sqrt(Σ)`](/lib/public#EpiAwareADTools.psd_sqrt), the pivoted Cholesky square root, with the pivot order and rank held fixed.
 
 Each rule reads the primal value and the three partials from the matching `_value_and_partials` helper in `src/gamma_ad.jl` or `src/beta_ad.jl`. The helpers, not the rules, hold the analytic formulas. The ForwardDiff `Dual` methods and the Enzyme rules call the same helpers, so no backend carries its own copy of the maths.
 

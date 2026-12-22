@@ -2,11 +2,11 @@
 
 ## The problem
 
-Part of a computation is sometimes structural rather than estimated. Examples are a grid of integration nodes, a clamp location, or any fixed hyperparameter that is _where_ to compute rather than _what_ to estimate. [`primal`](@ref) and [`primal_distribution`](@ref) already give this discipline to the package's own internals. They strip an AD wrapper to its underlying value so the quantity built from it stays off the tape. What is missing is a deliberate, user-facing entry point that applies the same discipline to a function or constructor the caller names, so intent is expressed at the call site instead of threading `primal` through downstream code by hand.
+Part of a computation is sometimes structural rather than estimated. Examples are a grid of integration nodes, a clamp location, or any fixed hyperparameter that is _where_ to compute rather than _what_ to estimate. [`primal`](/lib/public#EpiAwareADTools.primal) and [`primal_distribution`](/lib/public#EpiAwareADTools.primal_distribution) already give this discipline to the package's own internals. They strip an AD wrapper to its underlying value so the quantity built from it stays off the tape. What is missing is a deliberate, user-facing entry point that applies the same discipline to a function or constructor the caller names, so intent is expressed at the call site instead of threading `primal` through downstream code by hand.
 
 ## The fix
 
-`nondifferentiable(f)` returns a callable that strips every argument to its primal via [`primal`](@ref), calls `f` on the stripped arguments, and strips the RESULT the same way. The call then contributes exactly zero derivative on every supported backend, whatever `f` computes internally:
+`nondifferentiable(f)` returns a callable that strips every argument to its primal via [`primal`](/lib/public#EpiAwareADTools.primal), calls `f` on the stripped arguments, and strips the RESULT the same way. The call then contributes exactly zero derivative on every supported backend, whatever `f` computes internally:
 
 ```julia
 using EpiAwareADTools
@@ -30,4 +30,4 @@ This machinery is thin. `_NonDifferentiable` and its per-backend rules are docum
 
 ## Upstream target
 
-`nondifferentiable` generalises [`primal`](@ref)'s discipline to an arbitrary function, so it shares `primal`'s target: no single owner exists for a cross-backend "hold this constant" primitive. This entry is deleted alongside `primal`/`primal_distribution` once a shared stop-gradient primitive exists that marks a value or a function call non-differentiable uniformly across ForwardDiff, ReverseDiff, Enzyme, and Mooncake.
+`nondifferentiable` generalises [`primal`](/lib/public#EpiAwareADTools.primal)'s discipline to an arbitrary function, so it shares `primal`'s target: no single owner exists for a cross-backend "hold this constant" primitive. This entry is deleted alongside `primal`/`primal_distribution` once a shared stop-gradient primitive exists that marks a value or a function call non-differentiable uniformly across ForwardDiff, ReverseDiff, Enzyme, and Mooncake.

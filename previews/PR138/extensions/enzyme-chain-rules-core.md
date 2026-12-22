@@ -4,7 +4,7 @@
 
 ## What it registers
 
-Enzyme's forward and reverse rules for [`psd_sqrt`](@ref), imported from the ChainRules `frule` and `rrule` of the [ChainRulesCore extension](/extensions/chain-rules-core#ext-chain-rules-core):
+Enzyme's forward and reverse rules for [`psd_sqrt`](/lib/public#EpiAwareADTools.psd_sqrt), imported from the ChainRules `frule` and `rrule` of the [ChainRulesCore extension](/extensions/chain-rules-core#ext-chain-rules-core):
 
 ```julia
 Enzyme.@import_frule(typeof(psd_sqrt), AbstractMatrix)

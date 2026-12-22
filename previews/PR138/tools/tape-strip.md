@@ -6,7 +6,7 @@ A numeric routine sometimes needs a value that is a function of the model parame
 
 ## The fix
 
-[`primal`](@ref) reduces an AD-wrapped scalar to its underlying value. [`primal_distribution`](@ref) rebuilds a distribution from primal parameters. A quantity computed from primal parameters is a constant as far as AD is concerned, so it stays off the tape. `primal_distribution` has dedicated `Truncated`, `Censored`, `Distributions.AffineDistribution`, and `MixtureModel` methods. Their `params` does not round-trip through the positional constructor. For anything else that does not round-trip it raises an `ArgumentError` naming the type. The rebuild path carries no type bound, so a leaf that implements the univariate interface without subtyping `UnivariateDistribution` rebuilds too, provided its `params` round-trips.
+[`primal`](/lib/public#EpiAwareADTools.primal) reduces an AD-wrapped scalar to its underlying value. [`primal_distribution`](/lib/public#EpiAwareADTools.primal_distribution) rebuilds a distribution from primal parameters. A quantity computed from primal parameters is a constant as far as AD is concerned, so it stays off the tape. `primal_distribution` has dedicated `Truncated`, `Censored`, `Distributions.AffineDistribution`, and `MixtureModel` methods. Their `params` does not round-trip through the positional constructor. For anything else that does not round-trip it raises an `ArgumentError` naming the type. The rebuild path carries no type bound, so a leaf that implements the univariate interface without subtyping `UnivariateDistribution` rebuilds too, provided its `params` round-trips.
 
 ```julia
 using EpiAwareADTools, Distributions

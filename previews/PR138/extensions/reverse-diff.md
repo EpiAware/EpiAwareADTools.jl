@@ -10,7 +10,7 @@ A tape-strip method:
 primal(x::TrackedReal) = primal(ReverseDiff.value(x))
 ```
 
-Reading `.value` off a tape entry records no operation, so a value stripped this way stays a constant. That is the behaviour a non-differentiable hyperparameter wants. [`fixed_draw`](@ref) delegates to [`primal`](@ref) and so inherits it.
+Reading `.value` off a tape entry records no operation, so a value stripped this way stays a constant. That is the behaviour a non-differentiable hyperparameter wants. [`fixed_draw`](/lib/public#EpiAwareADTools.fixed_draw) delegates to [`primal`](/lib/public#EpiAwareADTools.primal) and so inherits it.
 
 Twenty-one `@grad_from_chainrules` registrations: seven each for `_gamma_cdf`, `_gamma_logccdf` and `_beta_cdf`, one for every non-trivial subset of tracked and untracked arguments, for example
 
@@ -18,7 +18,7 @@ Twenty-one `@grad_from_chainrules` registrations: seven each for `_gamma_cdf`, `
 @grad_from_chainrules _gamma_cdf(k::TrackedReal, θ::Real, x::Real)
 ```
 
-The full seven per primitive are needed because `@grad_from_chainrules` is signature-specific rather than abstract, so a mixed call that no registration matches falls through. One more lifts the rule for [`psd_sqrt`](@ref) on a tracked matrix, `@grad_from_chainrules psd_sqrt(Σ::TrackedArray)`.
+The full seven per primitive are needed because `@grad_from_chainrules` is signature-specific rather than abstract, so a mixed call that no registration matches falls through. One more lifts the rule for [`psd_sqrt`](/lib/public#EpiAwareADTools.psd_sqrt) on a tracked matrix, `@grad_from_chainrules psd_sqrt(Σ::TrackedArray)`.
 
 ## What fails without it
 

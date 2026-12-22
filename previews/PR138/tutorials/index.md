@@ -1,6 +1,6 @@
 # Getting started
 
-`EpiAwareADTools` hosts the EpiAware org's AD-safety machinery. Two families make up the surface: the tape-strip pair [`primal`](@ref)/[`primal_distribution`](@ref), and the AD-safe evaluation hooks [`cdf_ad_safe`](/lib/public#EpiAwareADTools.cdf_ad_safe) and companions. The [Charter and status](/tools/index#charter) page explains why each entry is here and when it gets deleted. This page is the quickstart.
+`EpiAwareADTools` hosts the EpiAware org's AD-safety machinery. Two families make up the surface: the tape-strip pair [`primal`](/lib/public#EpiAwareADTools.primal)/[`primal_distribution`](/lib/public#EpiAwareADTools.primal_distribution), and the AD-safe evaluation hooks [`cdf_ad_safe`](/lib/public#EpiAwareADTools.cdf_ad_safe) and companions. The [Charter and status](/tools/index#charter) page explains why each entry is here and when it gets deleted. This page is the quickstart.
 
 See [Installation](/tutorials/getting-started/installation#installation) to add the package, then load it:
 
@@ -41,7 +41,7 @@ The stock `cdf(::Gamma)` has no shape derivative, so this gradient would otherwi
 
 ## Stripping an AD wrapper
 
-[`primal`](@ref) reduces an AD-wrapped scalar to its underlying value, and [`primal_distribution`](@ref) rebuilds a distribution from primal parameters. Use them to keep a non-differentiable hyperparameter off the AD path.
+[`primal`](/lib/public#EpiAwareADTools.primal) reduces an AD-wrapped scalar to its underlying value, and [`primal_distribution`](/lib/public#EpiAwareADTools.primal_distribution) rebuilds a distribution from primal parameters. Use them to keep a non-differentiable hyperparameter off the AD path.
 
 ```julia
 using EpiAwareADTools: primal, primal_distribution
