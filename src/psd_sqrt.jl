@@ -43,11 +43,24 @@ end
 function _pivoted_factor(Σ)
     tol = sqrt(eps(float(real(eltype(Σ))))) *
         maximum(i -> abs(Σ[i, i]), axes(Σ, 1))
-    C = cholesky(Symmetric(Σ), RowMaximum(); tol, check = false)
-    r = C.rank
+    U, p, r = _pivoted_cholesky(Σ, tol)
     n = size(Σ, 1)
-    L = [j <= r ? C.L[i, j] : zero(eltype(C.L)) for i in 1:n, j in 1:n]
-    return L, C.p, r
+    L = [j <= r && j <= i ? U[j, i] : zero(eltype(U)) for i in 1:n, j in 1:n]
+    return L, p, r
+end
+
+# The upper pivoted Cholesky factor, its pivots and its rank. For real BLAS
+# element types this calls LAPACK directly, because building a
+# `CholeskyPivoted` trips an Enzyme compiler error
+# (`retrieve_ir_for_inlining`) once SentinelArrays is loaded, as DataFrames
+# does, even though `psd_sqrt` has a rule.
+function _pivoted_cholesky(Σ::StridedMatrix{<:Union{Float32, Float64}}, tol)
+    U, p, r, _ = LAPACK.pstrf!('U', copy(Σ), tol)
+    return U, p, r
+end
+function _pivoted_cholesky(Σ, tol)
+    C = cholesky(Symmetric(Σ), RowMaximum(); tol, check = false)
+    return C.U, C.p, C.rank
 end
 
 # `tril(X)` with its diagonal halved.
