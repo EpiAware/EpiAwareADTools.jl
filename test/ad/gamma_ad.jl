@@ -127,6 +127,36 @@ end
     end
 end
 
+@testitem "Enzyme differentiates the stock Gamma CDFs" tags = [
+    :ad, :enzyme, :enzyme_reverse,
+] begin
+    using Distributions, Enzyme
+
+    function fd(f, θ, h = 1.0e-6)
+        return map(eachindex(θ)) do i
+            e = [j == i ? h : 0.0 for j in eachindex(θ)]
+            (f(θ + e) - f(θ - e)) / 2h
+        end
+    end
+
+    stock = (
+        (θ, x) -> cdf(Gamma(θ[1], θ[2]), x),
+        (θ, x) -> ccdf(Gamma(θ[1], θ[2]), x),
+        (θ, x) -> logcdf(Gamma(θ[1], θ[2]), x),
+        (θ, x) -> logpdf(truncated(Gamma(θ[1], θ[2]); upper = x), x / 2),
+    )
+    # Below, at and far above the mean `a * 2`.
+    for f in stock, a in (0.3, 2.5, 40.0), r in (0.5, 1.0, 3.0)
+        g = θ -> f(θ, 2a * r)
+        θ = [a, 2.0]
+        ref = fd(g, θ)
+        for mode in (Reverse, Forward)
+            grad = Enzyme.gradient(mode, Const(g), θ)[1]
+            @test grad ≈ ref rtol = 1.0e-4 atol = 1.0e-6
+        end
+    end
+end
+
 @testitem "_gamma_cdf rrule zero-input guards" tags = [:ad, :forwarddiff] begin
     # Exercise the non-positive-input early-return branch that the scenario
     # suite never hits (all gradient grids use strictly positive x). Without
