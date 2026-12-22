@@ -269,3 +269,41 @@ end
         end
     end
 end
+
+# Densities recorded on one side of a support or window edge and replayed on
+# the other.
+@testitem "compiled ReverseDiff tapes replay densities at edges" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
+
+    mixture(θ) = MixtureModel([Gamma(θ[1], θ[2]), Gamma(2.0, 1.0)])
+    truncation(θ) = truncated_ad_safe(
+        Gamma(θ[1], θ[2]); lower = 0.5, upper = 4.0
+    )
+    cases = (
+        (θ -> Gamma(θ[1], θ[2]), [1.0, 2.0], (-1.0, 0.0, 0.7)),
+        (θ -> Weibull(θ[1], θ[2]), [0.5, 2.0], (-1.0, 0.0, 0.7)),
+        (θ -> Beta(θ[1], θ[2]), [1.0, 3.0], (-1.0, 0.0, 0.4, 1.0, 2.0)),
+        (mixture, [0.5, 2.0], (-1.0, 0.0, 0.7)),
+        (truncation, [1.5, 1.2], (0.1, 2.5, 9.0)),
+    )
+    for (law, p, points) in cases, hook in (logpdf_ad_safe, pdf_ad_safe),
+            recorded in points
+
+        f = θ -> hook(law(θ[1:(end - 1)]), θ[end])
+        tape = ReverseDiff.compile(
+            ReverseDiff.GradientTape(f, [p; recorded])
+        )
+        for x in points
+            θ = [p; x]
+            result = ReverseDiff.DiffResults.GradientResult(θ)
+            ReverseDiff.gradient!(result, tape, θ)
+            value = ReverseDiff.DiffResults.value(result)
+            @test value ≈ f(θ) rtol = 1.0e-8
+            isfinite(value) || continue
+            got = ReverseDiff.DiffResults.gradient(result)
+            @test got ≈ ForwardDiff.gradient(f, θ) rtol = 1.0e-6 atol = 1.0e-10
+        end
+    end
+end

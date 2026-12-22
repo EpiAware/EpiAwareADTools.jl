@@ -76,6 +76,9 @@ end
     T = float(promote_type(typeof(a), typeof(b)))
     ap, bp = primal(a), primal(b)
     (ap == -Inf && bp == -Inf) && return oftype(one(T), -Inf)
+    # `Inf - Inf` is `NaN`, so an infinite term is the sum.
+    ap == Inf && return oftype(one(T), Inf) + a
+    bp == Inf && return oftype(one(T), Inf) + b
     return ap >= bp ? a + log1p(exp(b - a)) : b + log1p(exp(a - b))
 end
 
@@ -100,12 +103,17 @@ function _mixture_logsumexp(fn::F, dist::UnivariateMixture, x::Real) where {F}
         pi = ps[i]
         iszero(pi) && continue
         t = log(pi) + fn(cs[i], x) + zero(seed)
-        # `max` is recorded by a compiled tape, so the replay takes the
-        # largest term again.
-        max_t = has_term ? max(max_t, t) : t
+        # On a tape the sum is taken term by term, so that an infinite or an
+        # empty term is noticed again on each replay.
+        if _is_taped(t)
+            max_t = has_term ? _logaddexp(max_t, t) : t
+        else
+            max_t = has_term ? max(max_t, t) : t
+        end
         has_term = true
     end
     has_term || return oftype(one(seed), -Inf)
+    _is_taped(max_t) && return max_t
     primal(max_t) == -Inf && return oftype(one(max_t), -Inf)
     primal(max_t) == Inf && return max_t
     s = zero(max_t)
@@ -644,7 +652,7 @@ pdf_ad_safe(dist, t::Real) = pdf(dist, t)
 # ≈0.807 for a `Beta(2,1)` density at `x=0.5`), so the density is taken from
 # `logpdf_ad_safe`, which uses `log`/`log1p` directly.
 function pdf_ad_safe(dist::Beta, t::Real)
-    return exp(logpdf_ad_safe(dist, t))
+    return _replayed(_density_exp, logpdf_ad_safe(dist, t))
 end
 
 # Positive-support families whose parameters are all real numbers.
@@ -668,13 +676,53 @@ _constructor(::FDist) = (a...) -> FDist(a...; check_args = false)
 _constructor(::LogNormal) = (a...) -> LogNormal(a...; check_args = false)
 _constructor(::Weibull) = (a...) -> Weibull(a...; check_args = false)
 
-function _density(f::F, below, dist, t::Real) where {F}
+# The log density of a positive-support family, with its limit at zero. The
+# side of zero is chosen again each time a compiled tape is replayed.
+function _log_density(dist, t::Real)
     T = _boundary_type(dist, t)
     build, ps = _rebuild(dist)
-    out = _on_support(below, t, ps...) do v, p...
-        f(build(p...), v)
+    out = _replayed(t, ps...) do v, p...
+        primal(v) == 0 && return _logpdf_at_zero(build(p...), v)
+        primal(v) < 0 && return oftype(float(+(v, p...)), -Inf)
+        logpdf(build(p...), v)
     end
     return _as_float(T, out)
+end
+
+# A density that behaves as `x^s` at its edge is `0` there for `s > 0` and
+# infinite for `s < 0`. `limit` is the log density for `s == 0`, written so
+# that its derivative in the point is the one-sided one.
+function _edge_logpdf(s::Real, limit::Real)
+    primal(s) > 0 && return oftype(float(limit), -Inf)
+    primal(s) < 0 && return oftype(float(limit), Inf)
+    return float(limit)
+end
+
+_logpdf_at_zero(d::Gamma, t) = _edge_logpdf(d.α - 1, -log(d.θ) - t / d.θ)
+_logpdf_at_zero(d::Erlang, t) = _edge_logpdf(d.α - 1, -log(d.θ) - t / d.θ)
+_logpdf_at_zero(d::Weibull, t) = _edge_logpdf(d.α - 1, -log(d.θ) - t / d.θ)
+function _logpdf_at_zero(d::Chisq, t)
+    return _edge_logpdf(d.ν / 2 - 1, -log(oftype(float(d.ν), 2)) - t / 2)
+end
+function _logpdf_at_zero(d::Chi, t)
+    return _edge_logpdf(d.ν - 1, log(2 / oftype(float(d.ν), π)) / 2 - t^2 / 2)
+end
+function _logpdf_at_zero(d::BetaPrime, t)
+    return _edge_logpdf(d.α - 1, log(d.β) - (1 + d.β) * t)
+end
+function _logpdf_at_zero(d::FDist, t)
+    return _edge_logpdf(d.ν1 / 2 - 1, -(d.ν2 + 2) / d.ν2 * t)
+end
+# Both densities vanish at zero.
+function _logpdf_at_zero(d::Union{InverseGamma, LogNormal}, t)
+    return oftype(float(sum(params(d)) + t), -Inf)
+end
+
+# `exp` of a log density, with no derivative where it is infinite, so that
+# `Inf` times a zero derivative does not give `NaN`.
+function _density_exp(lp::Real)
+    primal(lp) == Inf && return oftype(float(lp), Inf)
+    return exp(lp)
 end
 
 # Positive-support families evaluate `log(t)` at `t <= 0` (throwing
@@ -683,7 +731,7 @@ end
 # so the `-Inf` carries through the chain rule as `0 * (-Inf)` and the
 # gradient comes back `NaN`, so the boundary value is returned there instead.
 function pdf_ad_safe(dist::_POSITIVE_SUPPORT_FAMILIES, t::Real)
-    return _density(pdf, 0, dist, t)
+    return _replayed(_density_exp, _log_density(dist, t))
 end
 
 function pdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, t::Real)
@@ -721,8 +769,10 @@ partials:
   so it never reaches the `xlog1py` rule that Enzyme differentiates wrongly in
   its first argument.
 - The positive-support families (`Gamma`, `Erlang`, `InverseGamma`, `Chi`,
-  `Chisq`, `BetaPrime`, `FDist`, `LogNormal`, `Weibull`) return a typed `-Inf` at `t <= 0` rather than
-  throwing or producing `NaN` partials.
+  `Chisq`, `BetaPrime`, `FDist`, `LogNormal`, `Weibull`) return a typed `-Inf`
+  below zero rather than throwing or producing `NaN` partials.
+- At the edge of the support these and `Beta` return the limit of the log
+  density, which is `Inf` for a shape below one.
 - `AffineDistribution` and `UnivariateMixture` compose over the inner hook, and
   `Skellam` returns `-Inf` off the integers.
 
@@ -746,15 +796,19 @@ logpdf_ad_safe(dist, t::Real) = logpdf(dist, t)
 
 function logpdf_ad_safe(dist::Beta, t::Real)
     T = _boundary_type(dist, t)
-    out = _on_support(-Inf, t, dist.α, dist.β) do v, α, β
-        v >= 1 && return oftype(float(v + α + β), -Inf)
+    out = _replayed(t, dist.α, dist.β) do v, α, β
+        # `B(1, β) = 1 / β` and `B(α, 1) = 1 / α` give the edge values.
+        primal(v) == 0 && return _edge_logpdf(α - 1, log(β) - (β - 1) * v)
+        primal(v) == 1 && return _edge_logpdf(β - 1, log(α) + (α - 1) * (v - 1))
+        (primal(v) < 0 || primal(v) > 1) &&
+            return oftype(float(v + α + β), -Inf)
         (α - 1) * log(v) + (β - 1) * log1p(-v) - logbeta(α, β)
     end
     return _as_float(T, out)
 end
 
 function logpdf_ad_safe(dist::_POSITIVE_SUPPORT_FAMILIES, t::Real)
-    return _density(logpdf, -Inf, dist, t)
+    return _log_density(dist, t)
 end
 
 function logpdf_ad_safe(

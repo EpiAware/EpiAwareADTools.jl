@@ -20,7 +20,9 @@ stock methods.
 
 The result type depends only on whether each bound is `nothing`, never on its
 value, so the call infers: with no bounds the result is `dist` itself, and with
-any bound it is a `Truncated`. A bound exactly at the support edge is
+any bound it is a `Truncated`. On a compiled ReverseDiff tape with the point
+as an input, take the log density from [`logpdf_ad_safe`](@ref): the stock
+`logpdf` keeps the side of the window where the tape was recorded. A bound exactly at the support edge is
 treated as adding no mass, so its derivative is `0`. That is the derivative
 from outside
 the support. For a density that is positive at the edge, such as a `Uniform`,
@@ -260,3 +262,24 @@ logcdf_ad_safe(d::Truncated, x::Real) = first(_truncated_logtails(d, x))
 logccdf_ad_safe(d::Truncated, x::Real) = last(_truncated_logtails(d, x))
 cdf_ad_safe(d::Truncated, x::Real) = exp(logcdf_ad_safe(d, x))
 ccdf_ad_safe(d::Truncated, x::Real) = exp(logccdf_ad_safe(d, x))
+
+# The stock `logpdf` of a `Truncated` checks the window where a compiled tape
+# records, so the side is chosen here instead.
+function logpdf_ad_safe(d::Truncated, x::Real)
+    lower = isnothing(d.lower) ? -Inf : d.lower
+    upper = isnothing(d.upper) ? Inf : d.upper
+    if !(_is_taped(x) || _is_taped(lower) || _is_taped(upper)) &&
+            (x < lower || x > upper)
+        return oftype(float(d.logtp + x), -Inf)
+    end
+    lp = logpdf_ad_safe(d.untruncated, x) - d.logtp
+    return _replayed(_in_window, lp, x, lower, upper)
+end
+
+function _in_window(lp::Real, x::Real, lower::Real, upper::Real)
+    (x < lower || x > upper) && return oftype(float(lp), -Inf)
+    return float(lp)
+end
+
+pdf_ad_safe(d::Truncated, x::Real) =
+    _replayed(_density_exp, logpdf_ad_safe(d, x))
