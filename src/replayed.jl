@@ -14,7 +14,7 @@ function _on_support(
         f::F, below, above, v::Real, p::Vararg{Real, N}
     ) where {F, N}
     function call(x, q...)
-        x <= 0 && return oftype(float(+(x, q...)), below)
+        primal(x) <= 0 && return oftype(float(+(x, q...)), below)
         primal(x) == Inf && return oftype(float(+(q...)), above)
         return f(x, q...)
     end

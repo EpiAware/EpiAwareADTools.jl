@@ -310,6 +310,23 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ),
         [2.5, 2.0], (Constant([1.0, 3.0]),)
     )
+    # An observation at the lower edge of the support, where the hooks return
+    # constants.
+    for (name, law) in (
+            "LogNormal" => LogNormal, "Weibull" => Weibull,
+            "InverseGamma" => InverseGamma,
+        )
+        _push!(
+            "CDF hooks $name at zero",
+            (θ, o) -> sum(o) do x
+                d = law(θ[1], θ[2])
+                cdf_ad_safe(d, x) + ccdf_ad_safe(d, x) * 2 +
+                    exp(logcdf_ad_safe(d, x)) * 3 +
+                    exp(logccdf_ad_safe(d, x)) * 5
+            end,
+            [1.5, 0.75], (Constant([0.0, 2.0]),)
+        )
+    end
     # A large shape on both sides of the point where the survival underflows.
     _push!(
         "logccdf_ad_safe Gamma large shape",
