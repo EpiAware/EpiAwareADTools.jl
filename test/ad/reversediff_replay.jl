@@ -128,3 +128,45 @@ end
     end
     replays(gram_root, [[1.0, 0.2, 0.3, 2.0], [2.0, 1.0, 2.0, 1.0]])
 end
+
+# The side of a support edge is chosen again on each replay, whichever side the
+# tape was recorded on.
+@testitem "compiled ReverseDiff tapes replay support edges" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
+
+    laws = (
+        (θ -> Gamma(θ[1], θ[2]), [2.0, 1.0]),
+        (θ -> Erlang(2, θ[1]), [1.5]),
+        (θ -> Chisq(θ[1]), [3.0]),
+        (θ -> Chi(θ[1]), [3.0]),
+        (θ -> InverseGamma(θ[1], θ[2]), [3.0, 2.0]),
+        (θ -> Beta(θ[1], θ[2]), [2.0, 3.0]),
+        (θ -> BetaPrime(θ[1], θ[2]), [2.0, 3.0]),
+        (θ -> FDist(θ[1], θ[2]), [4.0, 6.0]),
+        (θ -> LogNormal(θ[1], θ[2]), [0.0, 1.0]),
+        (θ -> Weibull(θ[1], θ[2]), [1.5, 2.0]),
+    )
+    hooks = (
+        cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe,
+        pdf_ad_safe, logpdf_ad_safe,
+    )
+    points = (-1.0, 0.4, 3.0)
+    for (law, p) in laws, hook in hooks, recorded in points
+        f = θ -> hook(law(θ[1:(end - 1)]), θ[end])
+        tape = ReverseDiff.compile(
+            ReverseDiff.GradientTape(f, [p; recorded])
+        )
+        for x in points
+            θ = [p; x]
+            result = ReverseDiff.DiffResults.GradientResult(θ)
+            ReverseDiff.gradient!(result, tape, θ)
+            value = ReverseDiff.DiffResults.value(result)
+            @test value ≈ f(θ) rtol = 1.0e-8
+            isfinite(value) || continue
+            got = ReverseDiff.DiffResults.gradient(result)
+            @test got ≈ ForwardDiff.gradient(f, θ) rtol = 1.0e-6 atol = 1.0e-10
+        end
+    end
+end
