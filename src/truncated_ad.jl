@@ -104,10 +104,17 @@ function _mass_fields(
     logucdf = _logcdf_upper(dist, upper, T)
     # Past the median the survival difference keeps precision the CDF
     # difference loses, so the mass is taken from the survival side.
-    logtp = _replayed(
-        _log_mass, loglcdf, _logccdf_lower(dist, lower, T),
-        _logccdf_upper(dist, upper, T), logucdf, loglcdf
-    )
+    # With no lower bound the mass is the CDF at the upper one. The survival is
+    # not asked for there, as the log of one that underflows gives `NaN`
+    # gradients when a tape is replayed.
+    logtp = if isnothing(lower)
+        logucdf
+    else
+        _replayed(
+            _log_mass, loglcdf, _logccdf_lower(dist, lower, T),
+            _logccdf_upper(dist, upper, T), logucdf, loglcdf
+        )
+    end
     return loglcdf, exp(loglcdf), exp(logucdf), exp(logtp), logtp
 end
 
