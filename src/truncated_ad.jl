@@ -174,10 +174,10 @@ function _logccdf_from(dist::DiscreteUnivariateDistribution, x)
 end
 
 # The CDF hooks of a `Truncated` are built from the log CDF and log survival of
-# the untruncated distribution. The mass fields `Truncated` stores are not used:
-# the stock constructor takes them from a CDF that rounds to 1 in the right
-# tail, and `Distributions`' own methods call a CDF that is not differentiable
-# for every family, such as `Gamma`.
+# the untruncated distribution, as `Distributions`' own methods call a CDF that
+# is not differentiable for every family, such as `Gamma`. The stored mass is
+# not used with the lower bound past the median, where the stock constructor
+# takes it from a CDF that rounds to 1.
 #
 # The survival is exactly 1 below the support and 0 from the upper bound. At the
 # lower bound it is 1 for a continuous law, but a count has mass there.
@@ -203,8 +203,23 @@ function _truncated_logtails(d::Truncated, x::Real)
             return zero(T), _as_type(T, -Inf)
     end
 
-    loglcdf, _, _, _, logtp = _mass_fields(dist, lower, upper)
-    logF = logcdf_ad_safe(dist, x)
+    # `Truncated` stores the mass below the window and inside it, which are
+    # accurate with the lower bound below the median. A compiled tape takes the
+    # path below, where each choice is made again on replay.
+    stored = primal(d.loglcdf) < -log(2) && isfinite(primal(d.logtp)) &&
+        !(_is_taped(x) || _is_taped(d.logtp))
+    if stored
+        # A point below the truncated median needs one tail evaluation.
+        logF = logcdf_ad_safe(dist, x)
+        inside = isnothing(lower) ? logF : _logsubexp(logF, d.loglcdf)
+        lo = inside - d.logtp
+        primal(lo) < -log(2) &&
+            return _as_type(T, lo), _as_type(T, log1p(-exp(lo)))
+        loglcdf, logtp = d.loglcdf, d.logtp
+    else
+        loglcdf, _, _, _, logtp = _mass_fields(dist, lower, upper)
+        logF = logcdf_ad_safe(dist, x)
+    end
     logS = logccdf_ad_safe(dist, x)
     # Each mass is a difference of CDFs or of survivals, whichever side is
     # small there, so that neither has rounded to 1.
