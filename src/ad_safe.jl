@@ -242,6 +242,10 @@ evaluation remains differentiable under reverse-mode AD in its shape/scale. A
 downstream numeric kernel that evaluates components through this hook can add a
 method for a component type with a non-AD-safe `cdf`.
 
+A `Poisson`, `NegativeBinomial` or `Binomial` CDF differentiates in its rate or
+success probability. At a rate of `0`, or a probability of `0` or `1`, that
+gradient is `0`, as for a `Gamma` or `Beta` at the edge of its support.
+
 An extension point: a wrapper package adds methods the same way as
 [`pdf_ad_safe`](@ref).
 
@@ -512,22 +516,20 @@ julia> round(ccdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
 """
 ccdf_ad_safe(dist, u::Real) = ccdf(dist, u)
 
+# The survival comes from the log survival, not from `1 - F`, which is 0 once
+# `F` rounds to 1.
 function ccdf_ad_safe(dist::Gamma, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return one(T)
-    return _as_type(T, 1 - _gamma_cdf(shape(dist), scale(dist), u))
+    isinf(u) && return zero(T)
+    return _as_type(T, exp(_gamma_logccdf(shape(dist), scale(dist), u)))
 end
 
 function ccdf_ad_safe(dist::Beta, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return one(T)
     u >= 1 && return zero(T)
-    # Same single call site and right-tail reflection as `logccdf_ad_safe`.
-    flip = primal(u) > 0.5
-    c = _beta_cdf(
-        flip ? dist.β : dist.α, flip ? dist.α : dist.β, flip ? 1 - u : u
-    )
-    return _as_float(T, flip ? c : 1 - c)
+    return _as_float(T, exp(_beta_logccdf(dist.α, dist.β, u)))
 end
 
 function ccdf_ad_safe(dist::Erlang, u::Real)

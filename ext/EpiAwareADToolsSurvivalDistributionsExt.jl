@@ -48,7 +48,7 @@ end
 
 function ccdf_ad_safe(d::SD.GeneralizedGamma, u::Real)
     u <= 0 && return one(float(u))
-    return 1 - _gg_cdf(d, u)
+    return ccdf_ad_safe(d.G, u^d.gamma)
 end
 
 function logcdf_ad_safe(d::SD.GeneralizedGamma, u::Real)
