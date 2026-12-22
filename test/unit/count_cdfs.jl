@@ -123,3 +123,16 @@ end
     @test logcdf_ad_safe(d, 5001.0) ≈ log(below) rtol = 1.0e-9
     @test logccdf_ad_safe(d, 5001.0) ≈ log1p(-below) rtol = 1.0e-9
 end
+
+@testitem "count hooks keep a Float32 law's type at an integer" begin
+    using EpiAwareADTools, Distributions
+
+    for d in (
+            Poisson(3.0f0), NegativeBinomial(3.0f0, 0.4f0),
+            Binomial(20, 0.2f0),
+        )
+        for hook in (cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe)
+            @test hook(d, 2) isa Float32
+        end
+    end
+end

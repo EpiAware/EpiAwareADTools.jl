@@ -24,9 +24,17 @@ function _count_law(d::Binomial, k)
     return (Beta(T(k + 1), T(d.n - k); check_args = false), d.p, true)
 end
 
+# A constructor and the parameters it takes. The `Binomial` trial count is an
+# integer, so it is not one of them.
+_rebuild(d::Poisson) = (λ -> Poisson(λ; check_args = false), (d.λ,))
+function _rebuild(d::NegativeBinomial)
+    return ((r, p) -> NegativeBinomial(r, p; check_args = false), (d.r, d.p))
+end
+_rebuild(d::Binomial) = (p -> Binomial(d.n, p; check_args = false), (d.p,))
+
 # `same` is the hook asked for and `other` its opposite tail, used when the
 # equivalent law swaps them. `below` and `above` are the values off the support.
-function _count_hook(
+function _count_value(
         d::_CountLaw, u::Real, same::F, other::G, below, above
     ) where {F, G}
     T = float(_boundary_type(d, u))
@@ -40,6 +48,18 @@ function _count_hook(
     equivalent, x, swapped = law
     value = swapped ? other(equivalent, x) : same(equivalent, x)
     return _as_float(T, value)
+end
+
+# The count is read from `u`, so a compiled tape reads it again on each replay.
+function _count_hook(
+        d::_CountLaw, u::Real, same::F, other::G, below, above
+    ) where {F, G}
+    # An integer point does not widen the law's number type.
+    v = u isa Integer ? convert(float(safe_partype(d)), u) : u
+    build, ps = _rebuild(d)
+    return _replayed(v, ps...) do x, p...
+        _count_value(build(p...), x, same, other, below, above)
+    end
 end
 
 function cdf_ad_safe(d::_CountLaw, u::Real)
