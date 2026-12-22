@@ -28,3 +28,19 @@
         @test sum(_psd_sqrt_pullback(Σ(0), W) .* ΔΣ) ≈ sum(W .* jv)
     end
 end
+
+@testitem "psd_sqrt's LAPACK factor matches the generic one" begin
+    using EpiAwareADTools: _pivoted_cholesky
+    using LinearAlgebra: tril, triu
+
+    # BLAS element types call `LAPACK.pstrf!` directly; any other matrix
+    # goes through `cholesky`. Both give the same factor, pivots and rank.
+    B = [i + 0.3 * sin(i + 2j) for i in 1:4, j in 1:2]
+    for Σ in ([4.0 2.0 0.4; 2.0 3.0 0.5; 0.4 0.5 2.0], B * permutedims(B))
+        U, p, r = _pivoted_cholesky(Σ, 1.0e-10)
+        Ug, pg, rg = _pivoted_cholesky(big.(Σ), 1.0e-10)
+        @test p == pg
+        @test r == rg
+        @test triu(U)[1:r, :] ≈ Ug[1:r, :]
+    end
+end
