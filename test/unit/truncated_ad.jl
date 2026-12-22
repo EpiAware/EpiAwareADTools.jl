@@ -277,3 +277,37 @@ end
         @test ccdf_ad_safe(d, x) ≈ Float64(above) rtol = 1.0e-9
     end
 end
+
+# A law from outside `Distributions` takes its mass from `Truncated`.
+@testitem "hooks of a truncated outside law match its Gamma" begin
+    using EpiAwareADTools, Distributions, ForwardDiff
+
+    struct Wrapped{D} <: ContinuousUnivariateDistribution
+        inner::D
+    end
+    Distributions.partype(d::Wrapped) = partype(d.inner)
+    Distributions.minimum(d::Wrapped) = minimum(d.inner)
+    Distributions.maximum(d::Wrapped) = maximum(d.inner)
+    for f in (:logcdf, :logccdf, :cdf, :ccdf, :logpdf)
+        hook = Symbol(f, :_ad_safe)
+        @eval EpiAwareADTools.$hook(d::Wrapped, x::Real) =
+            EpiAwareADTools.$hook(d.inner, x)
+    end
+
+    law(θ, lower, upper, wrap) = truncated_ad_safe(
+        wrap(Gamma(θ[1], θ[2])), lower, upper
+    )
+    θ = [2.0, 1.5]
+    hooks = (cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe)
+    windows = ((nothing, 15.0), (1.0, nothing), (1.0, 15.0))
+    for (lower, upper) in windows, hook in hooks,
+            x in (0.5, 1.0, 3.0, 9.0, 15.0, 20.0)
+
+        wrapped = v -> hook(law(v, lower, upper, Wrapped), x)
+        plain = v -> hook(law(v, lower, upper, identity), x)
+        @test wrapped(θ) ≈ plain(θ) rtol = 1.0e-10 atol = 1.0e-12
+        want = ForwardDiff.gradient(plain, θ)
+        got = ForwardDiff.gradient(wrapped, θ)
+        @test got ≈ want rtol = 1.0e-8 atol = 1.0e-10
+    end
+end

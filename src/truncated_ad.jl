@@ -258,8 +258,35 @@ end
 _log_below(lo, hi) = primal(lo) < primal(hi) ? lo : log1p(-exp(hi))
 _log_above(lo, hi) = primal(lo) < primal(hi) ? log1p(-exp(lo)) : hi
 
-logcdf_ad_safe(d::Truncated, x::Real) = first(_truncated_logtails(d, x))
-logccdf_ad_safe(d::Truncated, x::Real) = last(_truncated_logtails(d, x))
+# A law from outside `Distributions` can cost much to differentiate, and Enzyme
+# aborts when one hook records several calls on it. Each hook then makes one
+# call and takes the rest of the mass from `Truncated`. A compiled tape takes
+# the full path, which chooses the window again on replay.
+function _from_stored_mass(d::Truncated, x::Real)
+    return parentmodule(typeof(d.untruncated)) !== Distributions &&
+        !(_is_taped(x) || _is_taped(d.logtp))
+end
+
+function logcdf_ad_safe(d::Truncated, x::Real)
+    _from_stored_mass(d, x) || return first(_truncated_logtails(d, x))
+    T = typeof(float(d.logtp + x))
+    _survival_is_one(d, x) && return T(-Inf)
+    !isnothing(d.upper) && x >= d.upper && return zero(T)
+    logF = logcdf_ad_safe(d.untruncated, x)
+    isnothing(d.lower) && return T(logF - d.logtp)
+    return T(_logsubexp(logF, d.loglcdf) - d.logtp)
+end
+
+function logccdf_ad_safe(d::Truncated, x::Real)
+    _from_stored_mass(d, x) || return last(_truncated_logtails(d, x))
+    T = typeof(float(d.logtp + x))
+    _survival_is_one(d, x) && return zero(T)
+    !isnothing(d.upper) && x >= d.upper && return T(-Inf)
+    logS = logccdf_ad_safe(d.untruncated, x)
+    isnothing(d.upper) && return T(logS - d.logtp)
+    return T(_logsubexp(logS, log1p(-d.ucdf)) - d.logtp)
+end
+
 cdf_ad_safe(d::Truncated, x::Real) = exp(logcdf_ad_safe(d, x))
 ccdf_ad_safe(d::Truncated, x::Real) = exp(logccdf_ad_safe(d, x))
 
