@@ -16,10 +16,8 @@ It accumulates with the classic running maximum/rescale log-sum-exp identity, up
 ```@example logsumexp-stream
 using EpiAwareADTools
 
-# Σ_{k≥0} exp(-k), a geometric series with ratio exp(-1); the exact closed
-# form is 1 / (1 - exp(-1)), so log of that is the reference value.
-result = logsumexp_stream(k -> -Float64(k))
-result.value ≈ log(1 / (1 - exp(-1))), result.converged
+# log(Σ_{k≥0} exp(-k))
+logsumexp_stream(k -> -Float64(k))
 ```
 
 It returns `(value, terms_used, converged)`.
