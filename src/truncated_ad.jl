@@ -148,7 +148,7 @@ end
 _logcdf_upper(dist, ::Nothing, ::Type{T}) where {T} = zero(T)
 function _logcdf_upper(dist, upper::Real, ::Type{T}) where {T}
     _above_edge(dist, upper) && return zero(T)
-    return _as_type(T, logcdf_ad_safe(dist, upper))
+    return _as_type(T, _call(logcdf_ad_safe, dist, upper))
 end
 
 _logccdf_lower(dist, ::Nothing, ::Type{T}) where {T} = zero(T)
@@ -160,17 +160,17 @@ end
 _logccdf_upper(dist, ::Nothing, ::Type{T}) where {T} = _as_type(T, -Inf)
 function _logccdf_upper(dist, upper::Real, ::Type{T}) where {T}
     _above_edge(dist, upper) && return _as_type(T, -Inf)
-    return _as_type(T, logccdf_ad_safe(dist, upper))
+    return _as_type(T, _call(logccdf_ad_safe, dist, upper))
 end
 
 # `log P(X < x)` and `log P(X ≥ x)`: the CDF and survival at `x`, shifted by the
 # point mass at `x` for a discrete distribution.
-_logcdf_below(dist, x) = logcdf_ad_safe(dist, x)
+_logcdf_below(dist, x) = _call(logcdf_ad_safe, dist, x)
 function _logcdf_below(dist::DiscreteUnivariateDistribution, x)
     return _logsubexp(logcdf_ad_safe(dist, x), logpdf_ad_safe(dist, x))
 end
 
-_logccdf_from(dist, x) = logccdf_ad_safe(dist, x)
+_logccdf_from(dist, x) = _call(logccdf_ad_safe, dist, x)
 function _logccdf_from(dist::DiscreteUnivariateDistribution, x)
     return _logaddexp(logccdf_ad_safe(dist, x), logpdf_ad_safe(dist, x))
 end
@@ -212,7 +212,7 @@ function _truncated_logtails(d::Truncated, x::Real)
         !(_is_taped(x) || _is_taped(d.logtp))
     if stored
         # A point below the truncated median needs one tail evaluation.
-        logF = logcdf_ad_safe(dist, x)
+        logF = _call(logcdf_ad_safe, dist, x)
         inside = isnothing(lower) ? logF : _logsubexp(logF, d.loglcdf)
         lo = inside - d.logtp
         primal(lo) < -log(2) &&
@@ -220,9 +220,9 @@ function _truncated_logtails(d::Truncated, x::Real)
         loglcdf, logtp = d.loglcdf, d.logtp
     else
         loglcdf, _, _, _, logtp = _mass_fields(dist, lower, upper)
-        logF = logcdf_ad_safe(dist, x)
+        logF = _call(logcdf_ad_safe, dist, x)
     end
-    logS = logccdf_ad_safe(dist, x)
+    logS = _call(logccdf_ad_safe, dist, x)
     # Each mass is a difference of CDFs or of survivals, whichever side is
     # small there, so that neither has rounded to 1.
     below = _replayed(
@@ -258,35 +258,22 @@ end
 _log_below(lo, hi) = primal(lo) < primal(hi) ? lo : log1p(-exp(hi))
 _log_above(lo, hi) = primal(lo) < primal(hi) ? log1p(-exp(lo)) : hi
 
-# A law from outside `Distributions` can cost much to differentiate, and Enzyme
-# aborts when one hook records several calls on it. Each hook then makes one
-# call and takes the rest of the mass from `Truncated`. A compiled tape takes
-# the full path, which chooses the window again on replay.
-function _from_stored_mass(d::Truncated, x::Real)
-    return parentmodule(typeof(d.untruncated)) !== Distributions &&
-        !(_is_taped(x) || _is_taped(d.logtp))
+# Enzyme aborts when the tapes of an outside law's hooks are nested in the
+# caller's, so such a law is called without inferring into it. The assertion
+# keeps the result inferred.
+function _call(f::F, dist, x) where {F}
+    law = dist isa Truncated ? dist.untruncated : dist
+    parentmodule(typeof(law)) === Distributions && return f(dist, x)
+    R = Base.promote_op(f, typeof(dist), typeof(x))
+    return Base.inferencebarrier(f)(dist, x)::R
 end
 
 function logcdf_ad_safe(d::Truncated, x::Real)
-    _from_stored_mass(d, x) || return first(_truncated_logtails(d, x))
-    T = typeof(float(d.logtp + x))
-    _survival_is_one(d, x) && return T(-Inf)
-    !isnothing(d.upper) && x >= d.upper && return zero(T)
-    logF = logcdf_ad_safe(d.untruncated, x)
-    isnothing(d.lower) && return T(logF - d.logtp)
-    return T(_logsubexp(logF, d.loglcdf) - d.logtp)
+    return first(_call(_truncated_logtails, d, x))
 end
-
 function logccdf_ad_safe(d::Truncated, x::Real)
-    _from_stored_mass(d, x) || return last(_truncated_logtails(d, x))
-    T = typeof(float(d.logtp + x))
-    _survival_is_one(d, x) && return zero(T)
-    !isnothing(d.upper) && x >= d.upper && return T(-Inf)
-    logS = logccdf_ad_safe(d.untruncated, x)
-    isnothing(d.upper) && return T(logS - d.logtp)
-    return T(_logsubexp(logS, log1p(-d.ucdf)) - d.logtp)
+    return last(_call(_truncated_logtails, d, x))
 end
-
 cdf_ad_safe(d::Truncated, x::Real) = exp(logcdf_ad_safe(d, x))
 ccdf_ad_safe(d::Truncated, x::Real) = exp(logccdf_ad_safe(d, x))
 

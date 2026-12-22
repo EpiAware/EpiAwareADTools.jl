@@ -278,9 +278,9 @@ end
     end
 end
 
-# A law from outside `Distributions` takes its mass from `Truncated`.
+# A law from outside `Distributions` is called behind an inference barrier.
 @testitem "hooks of a truncated outside law match its Gamma" begin
-    using EpiAwareADTools, Distributions, ForwardDiff
+    using EpiAwareADTools, Distributions, ForwardDiff, Test
 
     struct Wrapped{D} <: ContinuousUnivariateDistribution
         inner::D
@@ -303,6 +303,7 @@ end
     for (lower, upper) in windows, hook in hooks,
             x in (0.5, 1.0, 3.0, 9.0, 15.0, 20.0)
 
+        @inferred hook(law(θ, lower, upper, Wrapped), x)
         wrapped = v -> hook(law(v, lower, upper, Wrapped), x)
         plain = v -> hook(law(v, lower, upper, identity), x)
         @test wrapped(θ) ≈ plain(θ) rtol = 1.0e-10 atol = 1.0e-12
