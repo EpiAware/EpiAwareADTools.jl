@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = EpiAwareADTools
+```
+
 # [Getting started](@id getting-started)
 
 `EpiAwareADTools` hosts the EpiAware org's AD-safety machinery.

@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = EpiAwareADTools
+```
+
 # [ChainRulesCore extension](@id ext-chain-rules-core)
 
 `EpiAwareADToolsChainRulesCoreExt` loads when `ChainRulesCore` is loaded alongside `EpiAwareADTools`.

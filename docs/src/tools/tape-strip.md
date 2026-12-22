@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = EpiAwareADTools
+```
+
 # [Tape-strip: `primal`](@id tape-strip)
 
 ## The problem

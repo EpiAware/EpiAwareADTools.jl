@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = EpiAwareADTools
+```
+
 # [Charter and status](@id charter)
 
 EpiAwareADTools is the EpiAware org's shared home for AD-safety machinery and AD
