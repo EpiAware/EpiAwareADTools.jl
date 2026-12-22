@@ -71,14 +71,18 @@ end
 @inline _fdist_z(d::FDist, u::Real) = (d.ν1 * u) / (d.ν1 * u + d.ν2)
 @inline _fdist_1mz(d::FDist, u::Real) = d.ν2 / (d.ν1 * u + d.ν2)
 
-@inline function _logaddexp(a::Real, b::Real)
+@inline _logaddexp(a::Real, b::Real) = _replayed(_logaddexp_values, a, b)
+
+@inline function _logaddexp_values(a::Real, b::Real)
     T = float(promote_type(typeof(a), typeof(b)))
     ap, bp = primal(a), primal(b)
     (ap == -Inf && bp == -Inf) && return oftype(one(T), -Inf)
     return ap >= bp ? a + log1p(exp(b - a)) : b + log1p(exp(a - b))
 end
 
-@inline function _logsubexp(a::Real, b::Real)
+@inline _logsubexp(a::Real, b::Real) = _replayed(_logsubexp_values, a, b)
+
+@inline function _logsubexp_values(a::Real, b::Real)
     T = float(promote_type(typeof(a), typeof(b)))
     ap, bp = primal(a), primal(b)
     ap == -Inf && return oftype(one(T), -Inf)
@@ -97,10 +101,10 @@ function _mixture_logsumexp(fn::F, dist::UnivariateMixture, x::Real) where {F}
         pi = ps[i]
         iszero(pi) && continue
         t = log(pi) + fn(cs[i], x) + zero(seed)
-        if !has_term || primal(t) > primal(max_t)
-            max_t = t
-            has_term = true
-        end
+        # `max` is recorded by a compiled tape, so the replay takes the
+        # largest term again.
+        max_t = has_term ? max(max_t, t) : t
+        has_term = true
     end
     has_term || return oftype(one(seed), -Inf)
     primal(max_t) == -Inf && return oftype(one(max_t), -Inf)
@@ -221,7 +225,25 @@ function logcdf_ad_safe(dist::UnivariateMixture, u::Real)
     return _mixture_logsumexp(logcdf_ad_safe, dist, u)
 end
 
-function logcdf_ad_safe(dist::Union{LogNormal, Weibull}, u::Real)
+# `Distributions` picks the tail of a `Normal` from its value, so the call is
+# replayed as a whole on a compiled tape.
+function _location_scale(
+        f::F, dist::D, u::Real
+    ) where {F, D <: Union{Normal, LogNormal}}
+    base = D.name.wrapper
+    call(μ, σ, v) = f(base(μ, σ; check_args = false), v)
+    return _replayed(call, dist.μ, dist.σ, u)
+end
+
+logcdf_ad_safe(dist::Normal, u::Real) = _location_scale(logcdf, dist, u)
+
+function logcdf_ad_safe(dist::LogNormal, u::Real)
+    T = _boundary_type(dist, u)
+    u <= 0 && return oftype(one(T), -Inf)
+    return _as_type(T, _location_scale(logcdf, dist, u))
+end
+
+function logcdf_ad_safe(dist::Weibull, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return oftype(one(T), -Inf)
     return _as_type(T, logcdf(dist, u))
@@ -352,10 +374,12 @@ function cdf_ad_safe(dist::UnivariateMixture, u::Real)
     return _mixture_sum(cdf_ad_safe, dist, u)
 end
 
+cdf_ad_safe(dist::Normal, u::Real) = _location_scale(cdf, dist, u)
+
 function cdf_ad_safe(dist::LogNormal, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return zero(T)
-    return _as_type(T, cdf(dist, u))
+    return _as_type(T, _location_scale(cdf, dist, u))
 end
 
 function cdf_ad_safe(dist::Skellam, u::Real)
@@ -476,10 +500,12 @@ function logccdf_ad_safe(dist::UnivariateMixture, u::Real)
     return _mixture_logsumexp(logccdf_ad_safe, dist, u)
 end
 
+logccdf_ad_safe(dist::Normal, u::Real) = _location_scale(logccdf, dist, u)
+
 function logccdf_ad_safe(dist::LogNormal, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return zero(T)
-    return _as_type(T, logccdf(dist, u))
+    return _as_type(T, _location_scale(logccdf, dist, u))
 end
 
 function logccdf_ad_safe(dist::Skellam, u::Real)
@@ -592,10 +618,12 @@ function ccdf_ad_safe(dist::UnivariateMixture, u::Real)
     return _mixture_sum(ccdf_ad_safe, dist, u)
 end
 
+ccdf_ad_safe(dist::Normal, u::Real) = _location_scale(ccdf, dist, u)
+
 function ccdf_ad_safe(dist::LogNormal, u::Real)
     T = _boundary_type(dist, u)
     u <= 0 && return one(T)
-    return _as_type(T, ccdf(dist, u))
+    return _as_type(T, _location_scale(ccdf, dist, u))
 end
 
 function ccdf_ad_safe(dist::Skellam, u::Real)
@@ -766,7 +794,8 @@ const _IFT_QUANTILE_FAMILIES = Union{
 # rule marks the call. The conversion restores the concrete type. Remove the
 # barrier once Enzyme is fixed. The derivative comes from the Newton steps in
 # `_quantile_ad_safe_ift`, not from differentiating this solve.
-function _primal_quantile(dist, p0::Real, ::Type{T}) where {T}
+function _primal_quantile(dist, p::Real, ::Type{T}) where {T}
+    p0 = primal(p)
     solve = nondifferentiable(() -> quantile(primal_distribution(dist), p0))
     return convert(T, Base.inferencebarrier(solve)())::T
 end
@@ -781,7 +810,7 @@ function _quantile_ad_safe_ift(dist, p::Real)
     if dist isa Erlang && dist.α == 0
         return zero(T)
     end
-    x = _primal_quantile(dist, p0, T)
+    x = _primal_quantile(dist, p, T)
     x0 = primal(x)
     # When the plain quantile rounds to the edge of the support, the density
     # and CDF steps below divide by zero (or log a zero density) and return

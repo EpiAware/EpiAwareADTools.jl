@@ -102,13 +102,10 @@ function _mass_fields(
     logucdf = _logcdf_upper(dist, upper, T)
     # Past the median the survival difference keeps precision the CDF
     # difference loses, so the mass is taken from the survival side.
-    logtp = if primal(loglcdf) > -log(2)
-        _logsubexp(
-            _logccdf_lower(dist, lower, T), _logccdf_upper(dist, upper, T)
-        )
-    else
-        _logsubexp(logucdf, loglcdf)
-    end
+    logtp = _replayed(
+        _log_mass, loglcdf, _logccdf_lower(dist, lower, T),
+        _logccdf_upper(dist, upper, T), logucdf, loglcdf
+    )
     return loglcdf, exp(loglcdf), exp(logucdf), exp(logtp), logtp
 end
 
@@ -199,21 +196,28 @@ function _truncated_logtails(d::Truncated, x::Real)
     logS = logccdf_ad_safe(dist, x)
     # Each mass is a difference of CDFs or of survivals, whichever side is
     # small there, so that neither has rounded to 1.
-    below = if primal(loglcdf) > -log(2)
-        _logsubexp(_logccdf_lower(dist, lower, T), logS)
-    else
-        _logsubexp(logF, loglcdf)
-    end
-    above = if primal(logF) > -log(2)
-        _logsubexp(logS, _logccdf_upper(dist, upper, T))
-    else
-        _logsubexp(_logcdf_upper(dist, upper, T), logF)
-    end
+    below = _replayed(
+        _log_mass, loglcdf, _logccdf_lower(dist, lower, T), logS, logF, loglcdf
+    )
+    above = _replayed(
+        _log_mass, logF, logS, _logccdf_upper(dist, upper, T),
+        _logcdf_upper(dist, upper, T), logF
+    )
     lo, hi = below - logtp, above - logtp
-    # The smaller tail is accurate, and the other is its complement.
-    primal(lo) < primal(hi) && return lo, log1p(-exp(lo))
-    return log1p(-exp(hi)), hi
+    return _replayed(_log_below, lo, hi), _replayed(_log_above, lo, hi)
 end
+
+# The log mass between two points, from their log survivals `s1`, `s2` where the
+# log CDF `key` below them is past the median, else from their log CDFs `c2`,
+# `c1`.
+function _log_mass(key, s1, s2, c2, c1)
+    primal(key) > -log(2) && return _logsubexp(s1, s2)
+    return _logsubexp(c2, c1)
+end
+
+# The smaller tail is accurate, and the other is its complement.
+_log_below(lo, hi) = primal(lo) < primal(hi) ? lo : log1p(-exp(hi))
+_log_above(lo, hi) = primal(lo) < primal(hi) ? log1p(-exp(lo)) : hi
 
 logcdf_ad_safe(d::Truncated, x::Real) = first(_truncated_logtails(d, x))
 logccdf_ad_safe(d::Truncated, x::Real) = last(_truncated_logtails(d, x))

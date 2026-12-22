@@ -54,7 +54,9 @@ and the ν-partial stays the correct zero.
 - `ν`: degrees of freedom.
 - `x`: the evaluation point.
 """
-function _t_cdf(ν::Real, x::Real)
+_t_cdf(ν::Real, x::Real) = _replayed(_t_cdf_values, ν, x)
+
+function _t_cdf_values(ν::Real, x::Real)
     xp = primal(x)
     iszero(xp) && return one(xp) / 2 + x * _t_pdf_at_zero(ν)
     return xp < 0 ? _t_tail(ν, x) : 1 - _t_tail(ν, x)
@@ -81,9 +83,11 @@ there.
 - `ν`: degrees of freedom.
 - `x`: the evaluation point.
 """
-function _t_logcdf(ν::Real, x::Real)
+_t_logcdf(ν::Real, x::Real) = _replayed(_t_logcdf_values, ν, x)
+
+function _t_logcdf_values(ν::Real, x::Real)
     xp = primal(x)
-    iszero(xp) && return log(_t_cdf(ν, x))
+    iszero(xp) && return log(_t_cdf_values(ν, x))
     xp < 0 && return log(_t_tail(ν, x))
     return log1p(-_t_tail(ν, x))
 end

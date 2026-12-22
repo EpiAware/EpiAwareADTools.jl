@@ -58,7 +58,8 @@ julia> EpiAwareADTools.primal(3.0)
 # using/import live in this file; the extensions import the
 # package's own internals from here.
 using Distributions: Distributions, Gamma, Beta,
-    LogNormal, Weibull, TDist, Skellam, Erlang, InverseGamma, Chi, Chisq,
+    Normal, LogNormal, Weibull, TDist, Skellam, Erlang, InverseGamma, Chi,
+    Chisq,
     BetaPrime, FDist, Continuous, Truncated, UnivariateDistribution,
     ContinuousUnivariateDistribution,
     DiscreteUnivariateDistribution, Poisson, NegativeBinomial, Binomial,
@@ -93,6 +94,7 @@ public matrix_exp, matrix_expm1, matrix_exp_frechet, matrix_exp_scaled
 public dynamicppl_runtime_activity
 public has_own_method
 public psd_sqrt
+public track_rrule
 
 # Tape-strip helpers: reduce an AD-wrapped scalar/distribution to its primal.
 include("primal.jl")
@@ -121,6 +123,8 @@ include("truncated_ad.jl")
 include("count_cdfs.jl")
 # The user-facing differentiation opt-out: _NonDifferentiable/nondifferentiable.
 include("nondifferentiable.jl")
+include("track_rrule.jl")
+include("replayed.jl")
 # The streaming log-sum-exp accumulator over an unbounded discrete support.
 include("logsumexp_stream.jl")
 # The reparameterisation-trick pair: fixed_draw/ad_eltype.
