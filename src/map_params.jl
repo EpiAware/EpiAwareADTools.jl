@@ -40,16 +40,23 @@ _map_value(g::G, d::Distributions.Distribution) where {G} = map_params(g, d)
 
 function _map_family(g::G, d) where {G}
     D = Base.typename(typeof(d)).wrapper
-    applicable(params, d) || _no_params(d)
+    # `promote_op` answers these when compiling, where `hasmethod` would
+    # search at every call.
+    Base.promote_op(params, typeof(d)) === Union{} && _no_params(d)
     p = map(v -> _map_value(g, v), params(d))
-    hasmethod(D, typeof(p)) || _unreconstructable(d, D)
+    Base.promote_op(D, fieldtypes(typeof(p))...) === Union{} &&
+        _unreconstructable(d, D)
     return _construct(D, p)
 end
 
-# Skip the argument checks where the constructor has them.
+struct _Unchecked{D} end
+(::_Unchecked{D})(p...) where {D} = D(p...; check_args = false)
+
+# Skip the argument checks where the constructor can.
 function _construct(::Type{D}, p::P) where {D, P <: Tuple}
-    hasmethod(D, P, (:check_args,)) && return D(p...; check_args = false)
-    return D(p...)
+    unchecked = _Unchecked{D}()
+    Base.promote_op(unchecked, fieldtypes(P)...) === Union{} && return D(p...)
+    return unchecked(p...)
 end
 
 function map_params(g::G, d::Truncated) where {G}

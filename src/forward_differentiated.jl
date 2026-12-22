@@ -21,7 +21,8 @@ function forward_differentiated(f::F, dist, args...) where {F}
     _holds_tape((dist, args)) && return _on_tape(f, dist, args...)
     # A law held in plain bits has a few scalar parameters. Others, such as
     # one with array parameters, are differentiated by the backend as usual.
-    isbits(dist) && return _ruled(f, dist, args...)
+    # A captured number would get no derivative from a rule.
+    isbits(dist) && Base.issingletontype(F) && return _ruled(f, dist, args...)
     return f(dist, args...)
 end
 
@@ -43,8 +44,8 @@ function _holds_tape(x::T) where {T}
 end
 
 # The parameters of a law in the order `map_params` visits them.
-function _parameters(dist)
-    out = Any[]
+function _parameters(dist, ::Type{T} = Any) where {T}
+    out = T[]
     map_params(dist) do x
         push!(out, x)
         return x

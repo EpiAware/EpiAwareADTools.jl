@@ -7,8 +7,8 @@ using ForwardDiff: ForwardDiff
 
 # The inputs the rule differentiates, in order: the law's parameters, then each
 # argument that is not constant.
-_inputs(dist::Const) = ()
-_inputs(dist::Active) = _parameters(dist.val)
+_inputs(dist::Const) = Float64[]
+_inputs(dist::Active) = _parameters(dist.val, Float64)
 _extra(a::Const) = ()
 _extra(a::Active{<:Real}) = (a.val,)
 _extra(a::Duplicated{<:AbstractArray{<:Real}}) = a.val
@@ -38,7 +38,7 @@ _strip(y::AbstractArray) = map(ForwardDiff.value, y)
 # `f` and its Jacobian in the inputs, from one pass.
 function _value_and_jacobian(f::F, dist::Annotation, args::A) where {F, A}
     R = Base.promote_op(f, typeof(dist.val), map(a -> typeof(a.val), args)...)
-    θ = Float64[_inputs(dist)...]
+    θ = _inputs(dist)
     foreach(a -> append!(θ, _extra(a)), args)
     out = Ref{Any}()
     function call(v)

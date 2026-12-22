@@ -24,6 +24,10 @@ ChainRulesCore.@non_differentiable primal(::Any)
 # context beyond the backends this package tests directly.
 ChainRulesCore.@non_differentiable (nd::_NonDifferentiable)(args...)
 
+# An integer argument has no tangent, and Mooncake rejects a number for one.
+_partial(::Integer, ∂) = NoTangent()
+_partial(::Real, ∂) = ∂
+
 # Reverse- and forward-mode rules for `_gamma_cdf(k, θ, x) = P(k, x/θ)`. The
 # analytical partials live in `_gamma_cdf_value_and_partials` (in
 # `src/gamma_ad.jl`) so the ForwardDiff Dual path and the direct Enzyme rule
@@ -34,7 +38,7 @@ ChainRulesCore.@non_differentiable (nd::_NonDifferentiable)(args...)
 function ChainRulesCore.rrule(::typeof(_gamma_cdf), k::Real, θ::Real, x::Real)
     Ω, dk, dθ, dx = _gamma_cdf_value_and_partials(k, θ, x)
     function _gamma_cdf_pullback(ȳ)
-        return (NoTangent(), dk * ȳ, dθ * ȳ, dx * ȳ)
+        return (NoTangent(), _partial(k, dk * ȳ), _partial(θ, dθ * ȳ), _partial(x, dx * ȳ))
     end
     return Ω, _gamma_cdf_pullback
 end
@@ -61,7 +65,7 @@ function ChainRulesCore.rrule(
     )
     Ω, dk, dθ, dx = _gamma_logccdf_value_and_partials(k, θ, x)
     function _gamma_logccdf_pullback(ȳ)
-        return (NoTangent(), dk * ȳ, dθ * ȳ, dx * ȳ)
+        return (NoTangent(), _partial(k, dk * ȳ), _partial(θ, dθ * ȳ), _partial(x, dx * ȳ))
     end
     return Ω, _gamma_logccdf_pullback
 end
@@ -86,7 +90,7 @@ for (f, vp) in (
     @eval begin
         function ChainRulesCore.rrule(::typeof($f), a::Real, b::Real, x::Real)
             Ω, da, db, dx = $vp(a, b, x)
-            _log_cdf_pullback(ȳ) = (NoTangent(), da * ȳ, db * ȳ, dx * ȳ)
+            _log_cdf_pullback(ȳ) = (NoTangent(), _partial(a, da * ȳ), _partial(b, db * ȳ), _partial(x, dx * ȳ))
             return Ω, _log_cdf_pullback
         end
         function ChainRulesCore.frule(
@@ -107,7 +111,7 @@ end
 function ChainRulesCore.rrule(::typeof(_beta_cdf), α::Real, β::Real, x::Real)
     Ω, dα, dβ, dx = _beta_cdf_value_and_partials(α, β, x)
     function _beta_cdf_pullback(ȳ)
-        return (NoTangent(), dα * ȳ, dβ * ȳ, dx * ȳ)
+        return (NoTangent(), _partial(α, dα * ȳ), _partial(β, dβ * ȳ), _partial(x, dx * ȳ))
     end
     return Ω, _beta_cdf_pullback
 end
@@ -126,7 +130,7 @@ function ChainRulesCore.rrule(
     )
     Ω, dμ1, dμ2 = _skellam_cdf_value_and_partials(μ1, μ2, k)
     function _skellam_cdf_pullback(ȳ)
-        return (NoTangent(), dμ1 * ȳ, dμ2 * ȳ, NoTangent())
+        return (NoTangent(), _partial(μ1, dμ1 * ȳ), _partial(μ2, dμ2 * ȳ), NoTangent())
     end
     return Ω, _skellam_cdf_pullback
 end
