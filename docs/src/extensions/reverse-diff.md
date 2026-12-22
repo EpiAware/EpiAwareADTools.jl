@@ -19,14 +19,13 @@ Reading `.value` off a tape entry records no operation, so a value stripped this
 That is the behaviour a non-differentiable hyperparameter wants.
 [`fixed_draw`](@ref) delegates to [`primal`](@ref) and so inherits it.
 
-Twenty-one `@grad_from_chainrules` registrations: seven each for `_gamma_cdf`, `_gamma_logccdf` and `_beta_cdf`, one for every non-trivial subset of tracked and untracked arguments, for example
+Tracked methods for the CDF primitives, `matrix_exp`, `matrix_expm1` and [`psd_sqrt`](@ref), each recorded through [`track_rrule`](@ref).
 
-```julia
-@grad_from_chainrules _gamma_cdf(k::TrackedReal, θ::Real, x::Real)
-```
+A compiled tape records one point and is replayed at others.
+`track_rrule` works out the value and the derivative again on each replay.
+`ReverseDiff.@grad_from_chainrules` keeps the derivative of the recording, so it is not used.
 
-The full seven per primitive are needed because `@grad_from_chainrules` is signature-specific rather than abstract, so a mixed call that no registration matches falls through.
-One more lifts the rule for [`psd_sqrt`](@ref) on a tracked matrix, `@grad_from_chainrules psd_sqrt(Σ::TrackedArray)`.
+A replayed tape still keeps any branch Julia took outside these rules when it was recorded.
 
 ## What fails without it
 

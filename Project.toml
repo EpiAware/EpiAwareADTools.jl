@@ -24,7 +24,7 @@ EpiAwareADToolsEnzymeChainRulesCoreExt = ["ChainRulesCore", "Enzyme"]
 EpiAwareADToolsEnzymeExt = "Enzyme"
 EpiAwareADToolsForwardDiffExt = "ForwardDiff"
 EpiAwareADToolsMooncakeExt = ["ChainRulesCore", "Mooncake"]
-EpiAwareADToolsReverseDiffExt = "ReverseDiff"
+EpiAwareADToolsReverseDiffExt = ["ChainRulesCore", "ReverseDiff"]
 EpiAwareADToolsSurvivalDistributionsExt = "SurvivalDistributions"
 
 [compat]
