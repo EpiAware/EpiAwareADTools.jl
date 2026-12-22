@@ -71,3 +71,37 @@ end
         @test ccdf_ad_safe(Beta(1.0, 200.0), u) ≈ (1 - u)^200 rtol = 1.0e-10
     end
 end
+
+@testitem "count CDF hooks at edge parameters and far above the mean" begin
+    using EpiAwareADTools, Distributions, ForwardDiff, Test
+
+    # A law with all its mass at one end.
+    for (d, x, below) in (
+            (Poisson(0.0), 0.0, 1.0), (Poisson(0.0), 3.0, 1.0),
+            (Binomial(5, 0.0), 2.0, 1.0), (Binomial(5, 1.0), 2.0, 0.0),
+            (Binomial(5, 1.0), 5.0, 1.0),
+        )
+        @test cdf_ad_safe(d, x) == below
+        @test ccdf_ad_safe(d, x) == 1 - below
+        @test logcdf_ad_safe(d, x) == log(below)
+        @test logccdf_ad_safe(d, x) == log(1 - below)
+    end
+
+    # With size 1 the survival is `(1 - p)^(k + 1)`; here the mean is 1e6.
+    p = 1 / (1 + 1.0e6)
+    for k in (0.0, 1.0e6, 3.0e7)
+        d = NegativeBinomial(1.0, p)
+        @test logccdf_ad_safe(d, k) ≈ (k + 1) * log1p(-p) rtol = 1.0e-9
+        g = ForwardDiff.derivative(
+            q -> logccdf_ad_safe(NegativeBinomial(1.0, q), k), p
+        )
+        @test g ≈ -(k + 1) / (1 - p) rtol = 1.0e-7
+    end
+
+    # Far above the mean the survival is 0 and its log stays finite.
+    for d in (Poisson(3.0), NegativeBinomial(2.0, 0.5))
+        @test cdf_ad_safe(d, 1.0e5) == 1
+        @test ccdf_ad_safe(d, 1.0e5) == 0
+        @test isfinite(logccdf_ad_safe(d, 1000.0))
+    end
+end
