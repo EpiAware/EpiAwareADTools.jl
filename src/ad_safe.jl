@@ -174,7 +174,7 @@ end
 
 function logcdf_ad_safe(dist::InverseGamma, u::Real)
     g = dist.invd
-    return _on_support(-Inf, u, shape(g), scale(g)) do v, k, θ
+    return _on_support(-Inf, 0, u, shape(g), scale(g)) do v, k, θ
         logccdf_ad_safe(Gamma(k, θ; check_args = false), inv(v))
     end
 end
@@ -182,22 +182,20 @@ end
 logcdf_ad_safe(dist::Chisq, u::Real) = logcdf_ad_safe(_as_gamma(dist), u)
 
 function logcdf_ad_safe(dist::Chi, u::Real)
-    return _on_support(-Inf, u, dist.ν) do v, ν
+    return _on_support(-Inf, 0, u, dist.ν) do v, ν
         logcdf_ad_safe(Chisq(ν; check_args = false), v^2)
     end
 end
 
 function logcdf_ad_safe(dist::BetaPrime, u::Real)
-    return _on_support(-Inf, u, dist.α, dist.β) do v, a, b
-        isinf(v) && return zero(v * a * b)
+    return _on_support(-Inf, 0, u, dist.α, dist.β) do v, a, b
         d = Beta(a, b; check_args = false)
         logcdf_ad_safe(d, _betaprime_z(v))
     end
 end
 
 function logcdf_ad_safe(dist::FDist, u::Real)
-    return _on_support(-Inf, u, dist.ν1, dist.ν2) do v, a, b
-        isinf(v) && return zero(v * a * b)
+    return _on_support(-Inf, 0, u, dist.ν1, dist.ν2) do v, a, b
         d = Beta(a / 2, b / 2; check_args = false)
         logcdf_ad_safe(d, _fdist_z(a, b, v))
     end
@@ -238,13 +236,13 @@ end
 logcdf_ad_safe(dist::Normal, u::Real) = _location_scale(logcdf, dist, u)
 
 function logcdf_ad_safe(dist::LogNormal, u::Real)
-    return _on_support(-Inf, u, dist.μ, dist.σ) do v, μ, σ
+    return _on_support(-Inf, 0, u, dist.μ, dist.σ) do v, μ, σ
         logcdf(LogNormal(μ, σ; check_args = false), v)
     end
 end
 
 function logcdf_ad_safe(dist::Weibull, u::Real)
-    return _on_support(-Inf, u, dist.α, dist.θ) do v, α, θ
+    return _on_support(-Inf, 0, u, dist.α, dist.θ) do v, α, θ
         logcdf(Weibull(α, θ; check_args = false), v)
     end
 end
@@ -305,7 +303,7 @@ end
 
 function cdf_ad_safe(dist::InverseGamma, u::Real)
     g = dist.invd
-    return _on_support(0, u, shape(g), scale(g)) do v, k, θ
+    return _on_support(0, 1, u, shape(g), scale(g)) do v, k, θ
         ccdf_ad_safe(Gamma(k, θ; check_args = false), inv(v))
     end
 end
@@ -313,22 +311,20 @@ end
 cdf_ad_safe(dist::Chisq, u::Real) = cdf_ad_safe(_as_gamma(dist), u)
 
 function cdf_ad_safe(dist::Chi, u::Real)
-    return _on_support(0, u, dist.ν) do v, ν
+    return _on_support(0, 1, u, dist.ν) do v, ν
         cdf_ad_safe(Chisq(ν; check_args = false), v^2)
     end
 end
 
 function cdf_ad_safe(dist::BetaPrime, u::Real)
-    return _on_support(0, u, dist.α, dist.β) do v, a, b
-        isinf(v) && return one(v * a * b)
+    return _on_support(0, 1, u, dist.α, dist.β) do v, a, b
         d = Beta(a, b; check_args = false)
         cdf_ad_safe(d, _betaprime_z(v))
     end
 end
 
 function cdf_ad_safe(dist::FDist, u::Real)
-    return _on_support(0, u, dist.ν1, dist.ν2) do v, a, b
-        isinf(v) && return one(v * a * b)
+    return _on_support(0, 1, u, dist.ν1, dist.ν2) do v, a, b
         d = Beta(a / 2, b / 2; check_args = false)
         cdf_ad_safe(d, _fdist_z(a, b, v))
     end
@@ -373,8 +369,14 @@ end
 cdf_ad_safe(dist::Normal, u::Real) = _location_scale(cdf, dist, u)
 
 function cdf_ad_safe(dist::LogNormal, u::Real)
-    return _on_support(0, u, dist.μ, dist.σ) do v, μ, σ
+    return _on_support(0, 1, u, dist.μ, dist.σ) do v, μ, σ
         cdf(LogNormal(μ, σ; check_args = false), v)
+    end
+end
+
+function cdf_ad_safe(dist::Weibull, u::Real)
+    return _on_support(0, 1, u, dist.α, dist.θ) do v, α, θ
+        cdf(Weibull(α, θ; check_args = false), v)
     end
 end
 
@@ -433,7 +435,7 @@ end
 
 function logccdf_ad_safe(dist::InverseGamma, u::Real)
     g = dist.invd
-    return _on_support(0, u, shape(g), scale(g)) do v, k, θ
+    return _on_support(0, -Inf, u, shape(g), scale(g)) do v, k, θ
         logcdf_ad_safe(Gamma(k, θ; check_args = false), inv(v))
     end
 end
@@ -441,20 +443,20 @@ end
 logccdf_ad_safe(dist::Chisq, u::Real) = logccdf_ad_safe(_as_gamma(dist), u)
 
 function logccdf_ad_safe(dist::Chi, u::Real)
-    return _on_support(0, u, dist.ν) do v, ν
+    return _on_support(0, -Inf, u, dist.ν) do v, ν
         logccdf_ad_safe(Chisq(ν; check_args = false), v^2)
     end
 end
 
 function logccdf_ad_safe(dist::BetaPrime, u::Real)
-    return _on_support(0, u, dist.α, dist.β) do v, a, b
+    return _on_support(0, -Inf, u, dist.α, dist.β) do v, a, b
         d = Beta(b, a; check_args = false)
         logcdf_ad_safe(d, _betaprime_1mz(v))
     end
 end
 
 function logccdf_ad_safe(dist::FDist, u::Real)
-    return _on_support(0, u, dist.ν1, dist.ν2) do v, a, b
+    return _on_support(0, -Inf, u, dist.ν1, dist.ν2) do v, a, b
         d = Beta(b / 2, a / 2; check_args = false)
         logcdf_ad_safe(d, _fdist_1mz(a, b, v))
     end
@@ -490,8 +492,14 @@ end
 logccdf_ad_safe(dist::Normal, u::Real) = _location_scale(logccdf, dist, u)
 
 function logccdf_ad_safe(dist::LogNormal, u::Real)
-    return _on_support(0, u, dist.μ, dist.σ) do v, μ, σ
+    return _on_support(0, -Inf, u, dist.μ, dist.σ) do v, μ, σ
         logccdf(LogNormal(μ, σ; check_args = false), v)
+    end
+end
+
+function logccdf_ad_safe(dist::Weibull, u::Real)
+    return _on_support(0, -Inf, u, dist.α, dist.θ) do v, α, θ
+        logccdf(Weibull(α, θ; check_args = false), v)
     end
 end
 
@@ -535,8 +543,7 @@ function ccdf_ad_safe(dist::Gamma, u::Real)
     T = _boundary_type(dist, u)
     # An infinite point is chosen like a support edge, so a replay sees it.
     return _as_type(
-        T, _on_support(1, u, shape(dist), scale(dist)) do v, k, θ
-            isinf(v) && return zero(float(v + k + θ))
+        T, _on_support(1, 0, u, shape(dist), scale(dist)) do v, k, θ
             exp(_gamma_logccdf(k, θ, v))
         end
     )
@@ -555,7 +562,7 @@ end
 
 function ccdf_ad_safe(dist::InverseGamma, u::Real)
     g = dist.invd
-    return _on_support(1, u, shape(g), scale(g)) do v, k, θ
+    return _on_support(1, 0, u, shape(g), scale(g)) do v, k, θ
         cdf_ad_safe(Gamma(k, θ; check_args = false), inv(v))
     end
 end
@@ -563,20 +570,20 @@ end
 ccdf_ad_safe(dist::Chisq, u::Real) = ccdf_ad_safe(_as_gamma(dist), u)
 
 function ccdf_ad_safe(dist::Chi, u::Real)
-    return _on_support(1, u, dist.ν) do v, ν
+    return _on_support(1, 0, u, dist.ν) do v, ν
         ccdf_ad_safe(Chisq(ν; check_args = false), v^2)
     end
 end
 
 function ccdf_ad_safe(dist::BetaPrime, u::Real)
-    return _on_support(1, u, dist.α, dist.β) do v, a, b
+    return _on_support(1, 0, u, dist.α, dist.β) do v, a, b
         d = Beta(b, a; check_args = false)
         cdf_ad_safe(d, _betaprime_1mz(v))
     end
 end
 
 function ccdf_ad_safe(dist::FDist, u::Real)
-    return _on_support(1, u, dist.ν1, dist.ν2) do v, a, b
+    return _on_support(1, 0, u, dist.ν1, dist.ν2) do v, a, b
         d = Beta(b / 2, a / 2; check_args = false)
         cdf_ad_safe(d, _fdist_1mz(a, b, v))
     end
@@ -606,8 +613,14 @@ end
 ccdf_ad_safe(dist::Normal, u::Real) = _location_scale(ccdf, dist, u)
 
 function ccdf_ad_safe(dist::LogNormal, u::Real)
-    return _on_support(1, u, dist.μ, dist.σ) do v, μ, σ
+    return _on_support(1, 0, u, dist.μ, dist.σ) do v, μ, σ
         ccdf(LogNormal(μ, σ; check_args = false), v)
+    end
+end
+
+function ccdf_ad_safe(dist::Weibull, u::Real)
+    return _on_support(1, 0, u, dist.α, dist.θ) do v, α, θ
+        ccdf(Weibull(α, θ; check_args = false), v)
     end
 end
 
@@ -684,6 +697,7 @@ function _log_density(dist, t::Real)
     out = _replayed(t, ps...) do v, p...
         primal(v) == 0 && return _logpdf_at_zero(build(p...), v)
         primal(v) < 0 && return oftype(float(+(v, p...)), -Inf)
+        primal(v) == Inf && return oftype(float(+(p...)), -Inf)
         logpdf(build(p...), v)
     end
     return _as_float(T, out)

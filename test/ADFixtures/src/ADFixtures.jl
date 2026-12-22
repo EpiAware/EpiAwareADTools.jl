@@ -314,7 +314,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     _push!(
         "logccdf_ad_safe Gamma large shape",
         (θ, o) -> sum(x -> logccdf_ad_safe(Gamma(θ[1], θ[2]), x), o),
-        [1.0e4, 1.0e-3], (Constant([12.0, 14.0, 20.0]),)
+        [1.0e4, 1.0e-2], (Constant([120.0, 140.0, 200.0]),)
     )
     # `pdf_ad_safe` on a Gamma differentiates through `pdf(Gamma)`, whose shape
     # partial calls `SpecialFunctions.gamma`; on Enzyme this exercises the
