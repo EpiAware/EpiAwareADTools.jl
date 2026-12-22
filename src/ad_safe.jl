@@ -154,7 +154,7 @@ julia> round(logcdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
 -0.222079
 ```
 """
-logcdf_ad_safe(dist, u::Real) = logcdf(dist, u)
+logcdf_ad_safe(dist, u::Real) = _edged(_logcdf_at, dist, u)
 
 function logcdf_ad_safe(dist::Gamma, u::Real)
     T = _boundary_type(dist, u)
@@ -202,13 +202,15 @@ function logcdf_ad_safe(dist::FDist, u::Real)
 end
 
 function logcdf_ad_safe(dist::TDist, u::Real)
-    return _t_logcdf(dist.ν, u)
+    return _on_line(-Inf, 0, u, dist.ν) do v, ν
+        _t_logcdf(ν, v)
+    end
 end
 
 function logcdf_ad_safe(
         dist::Distributions.ContinuousAffineDistribution, u::Real
     )
-    z = (u - dist.μ) / dist.σ
+    z = _standardise(dist, u)
     primal(dist.σ) > 0 && return logcdf_ad_safe(dist.ρ, z)
     return logccdf_ad_safe(dist.ρ, z)
 end
@@ -233,7 +235,7 @@ function _location_scale(f::F, dist::Normal, u::Real) where {F}
     return _replayed(call, dist.μ, dist.σ, u)
 end
 
-logcdf_ad_safe(dist::Normal, u::Real) = _location_scale(logcdf, dist, u)
+logcdf_ad_safe(dist::Normal, u::Real) = _location_scale(_logcdf_at, dist, u)
 
 function logcdf_ad_safe(dist::LogNormal, u::Real)
     return _on_support(-Inf, 0, u, dist.μ, dist.σ) do v, μ, σ
@@ -283,7 +285,7 @@ julia> round(cdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
 0.800852
 ```
 """
-cdf_ad_safe(dist, u::Real) = cdf(dist, u)
+cdf_ad_safe(dist, u::Real) = _edged(_cdf_at, dist, u)
 
 function cdf_ad_safe(dist::Gamma, u::Real)
     T = _boundary_type(dist, u)
@@ -331,11 +333,13 @@ function cdf_ad_safe(dist::FDist, u::Real)
 end
 
 function cdf_ad_safe(dist::TDist, u::Real)
-    return _t_cdf(dist.ν, u)
+    return _on_line(0, 1, u, dist.ν) do v, ν
+        _t_cdf(ν, v)
+    end
 end
 
 function cdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, u::Real)
-    z = (u - dist.μ) / dist.σ
+    z = _standardise(dist, u)
     primal(dist.σ) > 0 && return cdf_ad_safe(dist.ρ, z)
     return ccdf_ad_safe(dist.ρ, z)
 end
@@ -366,7 +370,7 @@ function cdf_ad_safe(dist::UnivariateMixture, u::Real)
     return _mixture_sum(cdf_ad_safe, dist, u)
 end
 
-cdf_ad_safe(dist::Normal, u::Real) = _location_scale(cdf, dist, u)
+cdf_ad_safe(dist::Normal, u::Real) = _location_scale(_cdf_at, dist, u)
 
 function cdf_ad_safe(dist::LogNormal, u::Real)
     return _on_support(0, 1, u, dist.μ, dist.σ) do v, μ, σ
@@ -414,7 +418,7 @@ julia> round(logccdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
 -1.613706
 ```
 """
-logccdf_ad_safe(dist, u::Real) = logccdf(dist, u)
+logccdf_ad_safe(dist, u::Real) = _edged(_logccdf_at, dist, u)
 
 function logccdf_ad_safe(dist::Gamma, u::Real)
     T = _boundary_type(dist, u)
@@ -463,13 +467,15 @@ function logccdf_ad_safe(dist::FDist, u::Real)
 end
 
 function logccdf_ad_safe(dist::TDist, u::Real)
-    return _t_logccdf(dist.ν, u)
+    return _on_line(0, -Inf, u, dist.ν) do v, ν
+        _t_logccdf(ν, v)
+    end
 end
 
 function logccdf_ad_safe(
         dist::Distributions.ContinuousAffineDistribution, u::Real
     )
-    z = (u - dist.μ) / dist.σ
+    z = _standardise(dist, u)
     primal(dist.σ) > 0 && return logccdf_ad_safe(dist.ρ, z)
     return logcdf_ad_safe(dist.ρ, z)
 end
@@ -489,7 +495,7 @@ function logccdf_ad_safe(dist::UnivariateMixture, u::Real)
     return _mixture_logsumexp(logccdf_ad_safe, dist, u)
 end
 
-logccdf_ad_safe(dist::Normal, u::Real) = _location_scale(logccdf, dist, u)
+logccdf_ad_safe(dist::Normal, u::Real) = _location_scale(_logccdf_at, dist, u)
 
 function logccdf_ad_safe(dist::LogNormal, u::Real)
     return _on_support(0, -Inf, u, dist.μ, dist.σ) do v, μ, σ
@@ -535,7 +541,7 @@ julia> round(ccdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
 0.199148
 ```
 """
-ccdf_ad_safe(dist, u::Real) = ccdf(dist, u)
+ccdf_ad_safe(dist, u::Real) = _edged(_ccdf_at, dist, u)
 
 # The survival comes from the log survival, not from `1 - F`, which is 0 once
 # `F` rounds to 1.
@@ -590,11 +596,13 @@ function ccdf_ad_safe(dist::FDist, u::Real)
 end
 
 function ccdf_ad_safe(dist::TDist, u::Real)
-    return _t_ccdf(dist.ν, u)
+    return _on_line(1, 0, u, dist.ν) do v, ν
+        _t_ccdf(ν, v)
+    end
 end
 
 function ccdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, u::Real)
-    z = (u - dist.μ) / dist.σ
+    z = _standardise(dist, u)
     primal(dist.σ) > 0 && return ccdf_ad_safe(dist.ρ, z)
     return cdf_ad_safe(dist.ρ, z)
 end
@@ -610,7 +618,7 @@ function ccdf_ad_safe(dist::UnivariateMixture, u::Real)
     return _mixture_sum(ccdf_ad_safe, dist, u)
 end
 
-ccdf_ad_safe(dist::Normal, u::Real) = _location_scale(ccdf, dist, u)
+ccdf_ad_safe(dist::Normal, u::Real) = _location_scale(_ccdf_at, dist, u)
 
 function ccdf_ad_safe(dist::LogNormal, u::Real)
     return _on_support(1, 0, u, dist.μ, dist.σ) do v, μ, σ
@@ -657,7 +665,7 @@ julia> round(pdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
 0.149361
 ```
 """
-pdf_ad_safe(dist, t::Real) = pdf(dist, t)
+pdf_ad_safe(dist, t::Real) = _edged(_pdf_at, dist, t)
 
 # The stock `pdf(::Beta)` routes through `StatsFuns.betapdf`, which computes
 # `exp(xlogy(α-1, x) + xlog1py(β-1, -x) - logbeta(α, β))`. Enzyme's rule for
@@ -749,7 +757,7 @@ function pdf_ad_safe(dist::_POSITIVE_SUPPORT_FAMILIES, t::Real)
 end
 
 function pdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, t::Real)
-    z = (t - dist.μ) / dist.σ
+    z = _standardise(dist, t)
     return pdf_ad_safe(dist.ρ, z) / abs(dist.σ)
 end
 
@@ -806,7 +814,7 @@ julia> round(logpdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
 -1.901388
 ```
 """
-logpdf_ad_safe(dist, t::Real) = logpdf(dist, t)
+logpdf_ad_safe(dist, t::Real) = _edged(_logpdf_at, dist, t)
 
 function logpdf_ad_safe(dist::Beta, t::Real)
     T = _boundary_type(dist, t)
@@ -828,7 +836,7 @@ end
 function logpdf_ad_safe(
         dist::Distributions.ContinuousAffineDistribution, t::Real
     )
-    z = (t - dist.μ) / dist.σ
+    z = _standardise(dist, t)
     return logpdf_ad_safe(dist.ρ, z) - log(abs(dist.σ))
 end
 

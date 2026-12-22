@@ -128,6 +128,7 @@ include("nondifferentiable.jl")
 include("track_rrule.jl")
 include("replayed.jl")
 include("forward_differentiated.jl")
+include("edges.jl")
 # The streaming log-sum-exp accumulator over an unbounded discrete support.
 include("logsumexp_stream.jl")
 # The reparameterisation-trick pair: fixed_draw/ad_eltype.
