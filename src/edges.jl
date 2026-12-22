@@ -16,6 +16,16 @@ end
 _is_discrete(d) = false
 _is_discrete(::DiscreteUnivariateDistribution) = true
 
+# Whether `map_params` rebuilds a law. The hooks also meet laws from other
+# packages, which may not have a method for it.
+_rebuilds(::D) where {D} = Base.typename(D).module === Distributions
+_rebuilds(d::Truncated) = _rebuilds(d.untruncated)
+_rebuilds(d::Distributions.Censored) = _rebuilds(d.uncensored)
+_rebuilds(d::Distributions.AffineDistribution) = _rebuilds(d.ρ)
+_rebuilds(d::MixtureModel) = all(_rebuilds, components(d))
+_rebuilds(::Distributions.OrderStatistic) = false
+_rebuilds(::Distributions.DiscreteNonParametric) = false
+
 # A count has no derivative in the point, and a dual is never an integer.
 _point(d, v) = _is_discrete(d) ? primal(v) : v
 
@@ -37,7 +47,7 @@ _logccdf_at(d, v) = _within(logccdf, 0, -Inf, d, v)
 function _density_at(f::F, at_infinity, d, v::Real) where {F}
     T = _boundary_type(d, v)
     isinf(primal(v)) && return convert(T, at_infinity)::T
-    _at_finite_edge(d, v) || return f(d, _point(d, v))
+    (_rebuilds(d) && _at_finite_edge(d, v)) || return f(d, _point(d, v))
     y = f(primal_distribution(d), primal(v))
     (isinf(y) || y == at_infinity) && return convert(T, y)::T
     # A dual point compares with an edge by its derivative too, so the two can
@@ -61,10 +71,18 @@ function _standardise(d, u::Real)
     return (u - d.μ) / d.σ
 end
 
-# On a compiled tape the side is chosen again on each replay, so a tracked call
-# is one node. `g` must capture nothing for that.
+# Whether a replay of a compiled tape can put `u` on another side of the
+# support, which takes a tracked point or a tracked bound.
+function _side_can_move(d::D, u::Real) where {D}
+    _is_taped(u) && return true
+    Base.promote_op(minimum, D) === Union{} && return false
+    return _holds_tape((minimum(d), maximum(d)))
+end
+
+# On a compiled tape the side is chosen again on each replay, so where it can
+# move the call is one node. `g` must capture nothing for that.
 function _edged(g::G, d, u::Real) where {G}
-    d isa UnivariateDistribution && _holds_tape((d, u)) &&
+    d isa UnivariateDistribution && _rebuilds(d) && _side_can_move(d, u) &&
         return forward_differentiated(g, d, u)
     return g(d, u)
 end

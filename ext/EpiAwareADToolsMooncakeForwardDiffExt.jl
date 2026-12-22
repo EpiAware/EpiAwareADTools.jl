@@ -1,7 +1,7 @@
 module EpiAwareADToolsMooncakeForwardDiffExt
 
 using Distributions: Distribution
-using EpiAwareADTools: _ruled, _parameters, _with_parameters
+using EpiAwareADTools: _ruled, _fields, _from_fields, Constant, _unwrap
 using ForwardDiff: ForwardDiff
 using Mooncake: Mooncake, CoDual, NoRData, NoTangent
 
@@ -10,7 +10,7 @@ using Mooncake: Mooncake, CoDual, NoRData, NoTangent
 # integer data. A float array in the arguments matches no rule, so Mooncake
 # differentiates `f` itself.
 const _Scalar = Union{Base.IEEEFloat, Integer}
-const _Arg = Union{_Scalar, Nothing, AbstractArray{<:Integer}}
+const _Arg = Union{_Scalar, Nothing, AbstractArray{<:Integer}, Constant}
 
 _strip(y::Real) = ForwardDiff.value(y)
 _strip(y::AbstractArray) = map(ForwardDiff.value, y)
@@ -23,7 +23,7 @@ function _rebuild_args(values, used, a::AbstractFloat, rest...)
     return (values[used + 1], _rebuild_args(values, used + 1, rest...)...)
 end
 function _rebuild_args(values, used, a, rest...)
-    return (a, _rebuild_args(values, used, rest...)...)
+    return (_unwrap(a), _rebuild_args(values, used, rest...)...)
 end
 
 _arg_rdata(g, used) = ()
@@ -32,6 +32,10 @@ function _arg_rdata(g, used, a::T, rest...) where {T <: AbstractFloat}
 end
 function _arg_rdata(g, used, a, rest...)
     return (NoRData(), _arg_rdata(g, used, rest...)...)
+end
+function _arg_rdata(g, used, a::Constant, rest...)
+    zeroed = Mooncake.zero_rdata(a)
+    return (zeroed, _arg_rdata(g, used, rest...)...)
 end
 
 # The law's cotangent as a Mooncake tangent, field by field.
@@ -53,18 +57,18 @@ Mooncake.@is_primitive(
 # `f` and its Jacobian in the law's parameters and float arguments, from one
 # pass.
 function _value_and_jacobian(f::F, dist::D, args::A) where {F, D, A}
-    θ = _parameters(dist, Float64)
+    θ = _fields(dist)
     n = length(θ)
     foreach(a -> append!(θ, _extra(a)), args)
     out = Ref{Any}()
     function call(v)
-        law = _with_parameters(dist, v[1:n])
+        law = _from_fields(dist, v[1:n])
         y = f(law, _rebuild_args(v, n, args...)...)
         out[] = y
         return y isa Real ? [y] : vec(y)
     end
     J = ForwardDiff.jacobian(call, θ)::Matrix{Float64}
-    R = Base.promote_op(f, D, map(typeof, args)...)
+    R = Base.promote_op(f, D, map(a -> typeof(_unwrap(a)), args)...)
     return _strip(out[])::R, J, n
 end
 
@@ -81,8 +85,7 @@ function Mooncake.rrule!!(
     dout = Mooncake.tangent(out)
     function forward_differentiated_pullback(dy)
         g = value isa Real ? vec(J) .* dy : transpose(J) * vec(dout)
-        zeroed = _with_parameters(law, zeros(n))
-        cotangent = _with_parameters(zeroed, g[1:n])::typeof(law)
+        cotangent = _from_fields(law, g[1:n])::typeof(law)
         return (
             NoRData(), NoRData(), Mooncake.rdata(_tangent(cotangent)),
             _arg_rdata(g, n, vals...)...,

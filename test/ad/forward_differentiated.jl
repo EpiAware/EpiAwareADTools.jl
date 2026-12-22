@@ -55,7 +55,7 @@ end
     using EpiAwareADTools, Distributions, ForwardDiff
     using ADTypes, Enzyme, Mooncake
     import DifferentiationInterface as DI
-    using EpiAwareADTools: forward_differentiated
+    using EpiAwareADTools: forward_differentiated, Constant
 
     masses(d, x) = map(t -> cdf_ad_safe(d, t), x)
     point(d, x) = cdf_ad_safe(d, x)
@@ -75,6 +75,16 @@ end
                 (d, x) -> c * cdf_ad_safe(d, x), law(θ), 2.0
             )
         ),
+        θ -> sum(
+            forward_differentiated(masses, law(θ), Constant(collect(1.0:30.0)))
+        ),
+        # A law that stores something other than its parameters.
+        θ -> forward_differentiated(
+            logpdf_ad_safe, InverseGamma(θ[1], θ[2]), 0.7
+        ),
+        θ -> forward_differentiated(
+            quantile_ad_safe, InverseGamma(θ[1], θ[2]), 0.6
+        ),
     )
     backends = (
         AutoEnzyme(; mode = Enzyme.Reverse, function_annotation = Enzyme.Const),
@@ -84,6 +94,30 @@ end
     for f in functions, backend in backends
         @test DI.gradient(f, backend, θ) ≈ ForwardDiff.gradient(f, θ)
     end
+end
+
+@testitem "hooks on a law that map_params cannot rebuild" tags = [
+    :ad, :reversediff_tape,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
+    import Distributions: cdf, logpdf, params
+
+    struct Wrapped{D} <: ContinuousUnivariateDistribution
+        inner::D
+    end
+    params(d::Wrapped) = params(d.inner)
+    Base.minimum(d::Wrapped) = minimum(d.inner)
+    Base.maximum(d::Wrapped) = maximum(d.inner)
+    cdf(d::Wrapped, x::Real) = cdf_ad_safe(d.inner, x)
+    logpdf(d::Wrapped, x::Real) = logpdf_ad_safe(d.inner, x)
+
+    f(θ) = begin
+        d = Wrapped(Gamma(θ[1], θ[2]))
+        return cdf_ad_safe(d, 2.0) + logpdf_ad_safe(d, 2.0) +
+            cdf_ad_safe(d, 0.0)
+    end
+    θ = [2.0, 1.5]
+    @test ReverseDiff.gradient(f, θ) ≈ ForwardDiff.gradient(f, θ)
 end
 
 @testitem "compiled ReverseDiff tapes replay held values" tags = [
@@ -146,5 +180,41 @@ end
     for θ in ([2.0, 5.0], [0.5, 0.25])
         @test ReverseDiff.gradient!(zeros(2), tape, θ) ≈
             ForwardDiff.gradient(both, θ)
+    end
+end
+
+@testitem "compiled ReverseDiff tapes replay the hooks far from recording" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
+
+    hooks = (
+        cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe,
+        pdf_ad_safe, logpdf_ad_safe,
+    )
+    # Each pair of points is far apart, with a branch of the kernel or an edge
+    # of the support between them. The shift in `θ[3]` moves the days.
+    days = collect(1.0:12.0)
+    cases = (
+        (θ -> Gamma(θ[1], θ[2]), [8.0, 3.0, 0.5], [0.4, 0.2, 2.5]),
+        (θ -> LogNormal(θ[1], θ[2]), [3.0, 0.2, 0.5], [-1.0, 1.5, 4.5]),
+        (θ -> Uniform(θ[1], θ[2]), [0.1, 20.0, 0.3], [4.2, 6.7, 0.4]),
+        (θ -> TDist(θ[1] + θ[2]), [2.0, 1.0, 0.5], [30.0, 10.0, 20.0]),
+        (
+            θ -> truncated_ad_safe(Gamma(θ[1], θ[2]); upper = 9.5),
+            [6.0, 1.0, 0.5], [0.5, 0.5, 4.5],
+        ),
+    )
+    for (law, first_point, far_point) in cases, hook in hooks
+        f(θ) = sum(t -> hook(law(θ), t - θ[3]), days)
+        tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, first_point))
+        result = ReverseDiff.DiffResults.GradientResult(far_point)
+        ReverseDiff.gradient!(result, tape, far_point)
+        @test ReverseDiff.DiffResults.value(result) ≈ f(far_point)
+        expected = ForwardDiff.gradient(f, far_point)
+        # A log density off the support has no gradient to compare.
+        if all(isfinite, expected)
+            @test ReverseDiff.DiffResults.gradient(result) ≈ expected
+        end
     end
 end

@@ -88,7 +88,8 @@ export truncated_ad_safe
 export logsumexp_stream
 # Public, not exported: generic names a caller imports by name, so they do not
 # collide on `using`.
-public map_params, forward_differentiated, primal, primal_distribution,
+public map_params, forward_differentiated, Constant, primal,
+    primal_distribution,
     nondifferentiable, fixed_draw, ad_eltype
 public safe_partype
 public matrix_exp, matrix_expm1, matrix_exp_frechet, matrix_exp_scaled
