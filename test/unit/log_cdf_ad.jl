@@ -137,3 +137,28 @@ end
     @test first(EpiAwareADTools._beta_logcdf_value_and_partials(α, α, xb)) ==
         EpiAwareADTools._beta_logcdf(α, α, xb)
 end
+
+@testitem "Gamma log survival past underflow at a large shape" begin
+    using EpiAwareADTools: _gamma_logccdf
+    using ForwardDiff
+
+    # (shape, scale, x, log survival, its shape derivative), from a quadrature
+    # of the upper integral in `BigFloat`.
+    cases = (
+        (1.0e4, 1.0e-3, 20.0, -3074.052511368639, 0.6932971414272364),
+        (1.0e5, 1.0e-4, 12.0, -1772.9105845769218, 0.18237652684494798),
+        (1.0e5, 1.0e-4, 14.0, -6358.53553672441, 0.33650223225629516),
+        (1.0e5, 1.0e-4, 20.0, -30691.957366099192, 0.6931621801683125),
+        (60.0, 1.0, 900.0, -683.1248179205969, 2.7175941350602755),
+        (2.5, 2.0, 1600.0, -790.2558908611384, 5.982705864861102),
+    )
+    for (k, θ, x, value, dk) in cases
+        @test _gamma_logccdf(k, θ, x) ≈ value rtol = 1.0e-10
+        f = a -> _gamma_logccdf(a, θ, x)
+        @test ForwardDiff.derivative(f, k) ≈ dk rtol = 1.0e-10
+    end
+    @test _gamma_logccdf(2.0, 1.0, Inf) == -Inf
+    low = _gamma_logccdf(100.0f0, 0.01f0, 8.0f0)
+    @test low isa Float32
+    @test low ≈ _gamma_logccdf(100.0, 0.01, 8.0) rtol = 1.0e-5
+end

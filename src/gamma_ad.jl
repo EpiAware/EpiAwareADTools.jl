@@ -177,6 +177,43 @@ function _gamma_cdf_value_and_partials(k::Real, θ::Real, x::Real)
 end
 
 @doc raw"""
+`log Q(a, z)` far into the right tail, by Legendre's continued fraction
+
+```math
+\Gamma(a, z) = \frac{e^{-z} z^a}{z + 1 - a -
+    \frac{1 (1 - a)}{z + 3 - a - \frac{2 (2 - a)}{z + 5 - a - \dots}}},
+```
+
+evaluated with Lentz's method. `SpecialFunctions.loggamma(a, z)` throws for a
+large shape there. It converges quickly for `z` well above `a`, which is where
+`Q` underflows. `Float32` arguments are worked in `Float64`, because
+`a log z - z - log Γ(a)` cancels.
+"""
+function _gamma_logQ_cf(a::Real, z::Real)
+    R = typeof(float(z))
+    T = promote_type(Float64, typeof(float(a)), R)
+    isinf(z) && return R(-Inf)
+    at, zt = T(a), T(z)
+    tiny = floatmin(T)
+    b = zt + 1 - at
+    c = inv(tiny)
+    d = inv(b)
+    h = d
+    for i in 1:1000
+        an = -i * (i - at)
+        b += 2
+        d = an * d + b
+        abs(d) < tiny && (d = tiny)
+        c = b + an / c
+        abs(c) < tiny && (c = tiny)
+        d = inv(d)
+        h *= d * c
+        abs(d * c - 1) <= eps(T) && break
+    end
+    return R(at * log(zt) - zt - loggamma(at) + log(h))
+end
+
+@doc raw"""
 Accurate `log(Q(a, z))`, the log of the regularised UPPER incomplete gamma
 `Q(a, z) = 1 - P(a, z)`, for [`_gamma_logccdf`](@ref) and its
 value-and-partials companion.
@@ -187,12 +224,7 @@ series/continued-fraction evaluations rather than by subtracting `P` from
 where `log1p(-P)` underflows — `P` rounds to exactly `1` in the working
 float type well before `Q` itself underflows to `0`. `log(Q)` is read
 directly from that output while it stays representable; once `Q` itself
-underflows, the log-space form `loggamma(a, z) - loggamma(a)` (the log of
-the *unnormalised* upper incomplete gamma over `log Γ(a)`, itself finite far
-beyond that point) takes over. This mirrors the branch structure
-`StatsFuns._gammalogccdf` uses for the stock (non-differentiable) evaluator,
-so the two agree at implementation tolerance across the whole domain rather
-than only where `log1p(-P)` happens to hold up.
+underflows, [`_gamma_logQ_cf`](@ref) takes over.
 
 Returns `(log(Q), Q)`, with `Q` taken straight from `gamma_inc` rather than
 recovered as `exp(log(Q))` — exponentiating costs `|log Q| * eps` relative
@@ -203,7 +235,7 @@ survival.
 function _gamma_logQ(a::Real, z::Real)
     l, u = gamma_inc(a, z)
     if u < floatmin(typeof(u))
-        return loggamma(a, z) - loggamma(a), u
+        return _gamma_logQ_cf(a, z), u
     elseif u < 0.7
         return log(u), u
     else
