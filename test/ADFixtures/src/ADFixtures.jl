@@ -294,6 +294,12 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         (θ, obs) -> sum(x -> logccdf_ad_safe(Gamma(θ[1], θ[2]), x), obs),
         [2.0, 1.0], (Constant(obs),)
     )
+    # A large shape on both sides of the point where the survival underflows.
+    _push!(
+        "logccdf_ad_safe Gamma large shape",
+        (θ, o) -> sum(x -> logccdf_ad_safe(Gamma(θ[1], θ[2]), x), o),
+        [1.0e4, 1.0e-2], (Constant([120.0, 140.0, 200.0]),)
+    )
     # `pdf_ad_safe` on a Gamma differentiates through `pdf(Gamma)`, whose shape
     # partial calls `SpecialFunctions.gamma`; on Enzyme this exercises the
     # `gamma` rule in `EpiAwareADToolsEnzymeExt` (Enzyme's own lowering is wrong
