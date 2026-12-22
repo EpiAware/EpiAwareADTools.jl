@@ -147,6 +147,52 @@ end
     replays(gram_root, [[1.0, 0.2, 0.3, 2.0], [2.0, 1.0, 2.0, 1.0]])
 end
 
+# The side of a support edge is chosen again on each replay, whichever side the
+# tape was recorded on.
+@testitem "compiled ReverseDiff tapes replay support edges" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
+
+    laws = (
+        (θ -> Gamma(θ[1], θ[2]), [2.0, 1.0]),
+        (θ -> Erlang(2, θ[1]), [1.5]),
+        (θ -> Chisq(θ[1]), [3.0]),
+        (θ -> Chi(θ[1]), [3.0]),
+        (θ -> InverseGamma(θ[1], θ[2]), [3.0, 2.0]),
+        (θ -> Beta(θ[1], θ[2]), [2.0, 3.0]),
+        (θ -> BetaPrime(θ[1], θ[2]), [2.0, 3.0]),
+        (θ -> FDist(θ[1], θ[2]), [4.0, 6.0]),
+        (θ -> LogNormal(θ[1], θ[2]), [0.0, 1.0]),
+        (θ -> Weibull(θ[1], θ[2]), [1.5, 2.0]),
+    )
+    hooks = (
+        cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe,
+        pdf_ad_safe, logpdf_ad_safe,
+    )
+    points = (-1.0, 0.4, 3.0, Inf)
+    for (law, p) in laws, hook in hooks, recorded in points
+        f = θ -> hook(law(θ[1:(end - 1)]), θ[end])
+        tape = ReverseDiff.compile(
+            ReverseDiff.GradientTape(f, [p; recorded])
+        )
+        for x in points
+            θ = [p; x]
+            result = ReverseDiff.DiffResults.GradientResult(θ)
+            ReverseDiff.gradient!(result, tape, θ)
+            value = ReverseDiff.DiffResults.value(result)
+            @test value ≈ f(θ) rtol = 1.0e-8 nans = true
+            isfinite(value) || continue
+            got = ReverseDiff.DiffResults.gradient(result)
+            want = ForwardDiff.gradient(f, θ)
+            # Some hooks have no ForwardDiff derivative at infinity to
+            # compare with.
+            known = isinf(x) ? isfinite.(want) : trues(length(want))
+            @test got[known] ≈ want[known] rtol = 1.0e-6 atol = 1.0e-10
+        end
+    end
+end
+
 # The count hooks are Gamma and Beta ones at the count law's parameter, so a
 # replay crosses their tail switches.
 @testitem "compiled ReverseDiff tapes replay the count hooks" tags = [
@@ -179,5 +225,67 @@ end
             got = ReverseDiff.DiffResults.gradient(result)
             @test got ≈ ForwardDiff.gradient(f, θ) rtol = 1.0e-6 atol = 1.0e-10
         end
+    end
+end
+
+# A point or a bound on the tape can cross the truncation window between
+# replays.
+@testitem "compiled ReverseDiff tapes replay the truncation window" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
+
+    both(θ) = truncated_ad_safe(Gamma(θ[1], θ[2]); lower = 1.0, upper = 9.0)
+    cases = (
+        (
+            both, θ -> θ[3],
+            [[2.0, 3.0, x] for x in (-1.0, 0.5, 1.0, 4.0, 9.0, 12.0)],
+        ),
+        (
+            θ -> truncated_ad_safe(
+                Gamma(θ[1], θ[2]); lower = θ[3], upper = 9.0
+            ),
+            θ -> 4.0, [[2.0, 3.0, l] for l in (-1.0, 1.0, 5.0)],
+        ),
+        (
+            θ -> truncated_ad_safe(
+                Gamma(θ[1], θ[2]); lower = 1.0, upper = θ[3]
+            ),
+            θ -> 4.0, [[2.0, 3.0, u] for u in (2.0, 5.0, 30.0)],
+        ),
+        (
+            θ -> truncated_ad_safe(Poisson(θ[1]); lower = 2.0, upper = 8.0),
+            θ -> θ[2], [[4.0, x] for x in (0.0, 2.0, 5.0, 8.0, 11.0)],
+        ),
+    )
+    hooks = (cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe)
+    for (law, point, points) in cases, hook in hooks, recorded in points
+        f = θ -> hook(law(θ), point(θ))
+        tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, recorded))
+        for θ in points
+            result = ReverseDiff.DiffResults.GradientResult(θ)
+            ReverseDiff.gradient!(result, tape, θ)
+            value = ReverseDiff.DiffResults.value(result)
+            @test value ≈ f(θ) rtol = 1.0e-8 atol = 1.0e-12
+            isfinite(value) || continue
+            got = ReverseDiff.DiffResults.gradient(result)
+            @test got ≈ ForwardDiff.gradient(f, θ) rtol = 1.0e-6 atol = 1.0e-10
+        end
+    end
+end
+
+@testitem "beta-backed CDF hooks have a zero gradient at infinity" tags = [
+    :ad, :forwarddiff,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff
+
+    laws = (
+        θ -> BetaPrime(θ[1], θ[2]), θ -> FDist(θ[1], θ[2]),
+        θ -> InverseGamma(θ[1], θ[2]),
+    )
+    hooks = (cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe)
+    for law in laws, hook in hooks
+        g = ForwardDiff.gradient(θ -> hook(law(θ), Inf), [4.0, 6.0])
+        @test iszero(g)
     end
 end
