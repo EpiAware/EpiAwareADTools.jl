@@ -170,9 +170,11 @@ function _logccdf_from(dist::DiscreteUnivariateDistribution, x)
     return _logaddexp(logccdf_ad_safe(dist, x), logpdf_ad_safe(dist, x))
 end
 
-# The CDF hooks of a `Truncated` apply its stored mass to the hooks of the
-# untruncated distribution. The `Distributions` methods call the stock CDF,
-# which is not differentiable for every family, such as `Gamma`.
+# The CDF hooks of a `Truncated` are built from the log CDF and log survival of
+# the untruncated distribution. The mass fields `Truncated` stores are not used:
+# the stock constructor takes them from a CDF that rounds to 1 in the right
+# tail, and `Distributions`' own methods call a CDF that is not differentiable
+# for every family, such as `Gamma`.
 #
 # The survival is exactly 1 below the support and 0 from the upper bound. At the
 # lower bound it is 1 for a continuous law, but a count has mass there.
@@ -180,37 +182,40 @@ _survival_is_one(d::Truncated{<:ContinuousUnivariateDistribution}, x) =
     !isnothing(d.lower) && x <= d.lower
 _survival_is_one(d::Truncated, x) = !isnothing(d.lower) && x < d.lower
 
-function cdf_ad_safe(d::Truncated, x::Real)
-    p = (cdf_ad_safe(d.untruncated, x) - d.lcdf) / d.tp
-    result = clamp(p, zero(p), one(p))
-    !isnothing(d.lower) && x < d.lower && return zero(result)
-    !isnothing(d.upper) && x >= d.upper && return one(result)
-    return result
+# `(log P(X ≤ x), log P(X > x))` for the truncated law.
+function _truncated_logtails(d::Truncated, x::Real)
+    dist, lower, upper = d.untruncated, d.lower, d.upper
+    T = float(
+        promote_type(
+            safe_partype(dist), _bound_type(lower), _bound_type(upper),
+            typeof(float(x))
+        )
+    )
+    _survival_is_one(d, x) && return _as_type(T, -Inf), zero(T)
+    !isnothing(upper) && x >= upper && return zero(T), _as_type(T, -Inf)
+
+    loglcdf, _, _, _, logtp = _mass_fields(dist, lower, upper)
+    logF = logcdf_ad_safe(dist, x)
+    logS = logccdf_ad_safe(dist, x)
+    # Each mass is a difference of CDFs or of survivals, whichever side is
+    # small there, so that neither has rounded to 1.
+    below = if primal(loglcdf) > -log(2)
+        _logsubexp(_logccdf_lower(dist, lower, T), logS)
+    else
+        _logsubexp(logF, loglcdf)
+    end
+    above = if primal(logF) > -log(2)
+        _logsubexp(logS, _logccdf_upper(dist, upper, T))
+    else
+        _logsubexp(_logcdf_upper(dist, upper, T), logF)
+    end
+    lo, hi = below - logtp, above - logtp
+    # The smaller tail is accurate, and the other is its complement.
+    primal(lo) < primal(hi) && return lo, log1p(-exp(lo))
+    return log1p(-exp(hi)), hi
 end
 
-function ccdf_ad_safe(d::Truncated, x::Real)
-    p = (d.ucdf - cdf_ad_safe(d.untruncated, x)) / d.tp
-    result = clamp(p, zero(p), one(p))
-    _survival_is_one(d, x) && return one(result)
-    !isnothing(d.upper) && x >= d.upper && return zero(result)
-    return result
-end
-
-function logcdf_ad_safe(d::Truncated, x::Real)
-    lc = logcdf_ad_safe(d.untruncated, x)
-    result = _logsubexp(lc, d.loglcdf) - d.logtp
-    !isnothing(d.lower) && x < d.lower && return oftype(result, -Inf)
-    !isnothing(d.upper) && x >= d.upper && return zero(result)
-    return result
-end
-
-function logccdf_ad_safe(d::Truncated, x::Real)
-    lcc = logccdf_ad_safe(d.untruncated, x)
-    # With no upper bound nothing is cut from the right tail, and the
-    # derivative of `log1p(-1)` would be `NaN`.
-    above = isnothing(d.upper) ? oftype(d.loglcdf, -Inf) : log1p(-d.ucdf)
-    result = _logsubexp(lcc, above) - d.logtp
-    _survival_is_one(d, x) && return zero(result)
-    !isnothing(d.upper) && x >= d.upper && return oftype(result, -Inf)
-    return result
-end
+logcdf_ad_safe(d::Truncated, x::Real) = first(_truncated_logtails(d, x))
+logccdf_ad_safe(d::Truncated, x::Real) = last(_truncated_logtails(d, x))
+cdf_ad_safe(d::Truncated, x::Real) = exp(logcdf_ad_safe(d, x))
+ccdf_ad_safe(d::Truncated, x::Real) = exp(logccdf_ad_safe(d, x))

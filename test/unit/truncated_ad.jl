@@ -251,3 +251,29 @@ end
         @test ForwardDiff.gradient(f, θ) ≈ fd rtol = 1.0e-6
     end
 end
+
+@testitem "CDF hooks of a truncated Gamma hold far into both tails" begin
+    using EpiAwareADTools, Distributions, Test
+
+    # For an integer shape the survival is a finite Poisson sum.
+    survival(u) = isinf(u) ? big(0.0) :
+        exp(-big(u) / 2) * sum((big(u) / 2)^j / factorial(big(j)) for j in 0:2)
+    cases = (
+        (0, 200, 3.0), (0, 152, 150.0), (0, 82, 80.0), (0, 70, 68.0),
+        (150, Inf, 151.0), (150, 152, 151.0), (1.0e-6, 12, 2.0e-6),
+        (30, 40, 31.0), (1, Inf, 60.0),
+    )
+    for (lower, upper, x) in cases
+        d = truncated(
+            Gamma(3.0, 2.0); lower = lower == 0 ? nothing : lower,
+            upper = isinf(upper) ? nothing : upper
+        )
+        mass = survival(lower) - survival(upper)
+        below = (survival(lower) - survival(x)) / mass
+        above = (survival(x) - survival(upper)) / mass
+        @test logcdf_ad_safe(d, x) ≈ Float64(log(below)) rtol = 1.0e-9
+        @test logccdf_ad_safe(d, x) ≈ Float64(log(above)) rtol = 1.0e-9
+        @test cdf_ad_safe(d, x) ≈ Float64(below) rtol = 1.0e-9
+        @test ccdf_ad_safe(d, x) ≈ Float64(above) rtol = 1.0e-9
+    end
+end
