@@ -53,7 +53,7 @@ _holds_tape(x::Real) = _is_taped(x)
 _holds_tape(::AbstractArray{<:Union{AbstractFloat, Integer}}) = false
 _holds_tape(x::AbstractArray) = any(_holds_tape, x)
 _holds_tape(x::Tuple) = any(_holds_tape, x)
-_holds_tape(::Union{Nothing, Type, Function, AbstractString, Symbol}) = false
+_holds_tape(::Union{Nothing, Type, AbstractString, Symbol}) = false
 function _holds_tape(x::T) where {T}
     return _holds_tape(ntuple(i -> getfield(x, i), Val(fieldcount(T))))
 end

@@ -17,8 +17,12 @@ struct _NonDifferentiable{F}
 end
 
 function (nd::_NonDifferentiable)(args...)
+    _holds_tape((nd.f, args)) && return _held_on_tape(nd.f, args)
     return primal(nd.f(map(primal, args)...))
 end
+
+# The ReverseDiff extension adds the method.
+function _held_on_tape end
 
 @doc """
 Hold a function out of differentiation: a deliberate, user-facing opt-out.
@@ -58,6 +62,12 @@ the SAME reduced gradient under ForwardDiff, ReverseDiff, Enzyme, and
 Mooncake alike). This is the correct, deliberate consequence of "everything
 in this call is a constant" — never close over a value you still want
 differentiated.
+
+A compiled ReverseDiff tape is replayed at new values. A number or an array of
+numbers is then worked out again, still with no derivative, whether the values
+`f` reads are arguments or captured. Any other result, such as a count or a
+flag that picks a branch, cannot change on a tape, so a replay that would
+change it throws an `ArgumentError`: record the tape again there.
 
 # Arguments
 - `f`: the function (or callable, including a struct's own constructor) to
