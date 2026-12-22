@@ -1,10 +1,12 @@
 module EpiAwareADToolsReverseDiffExt
 
-import EpiAwareADTools: primal, track_rrule, _gamma_cdf, _gamma_logccdf,
+import EpiAwareADTools: primal, track_rrule, primal_distribution,
+    _primal_quantile, _gamma_cdf, _gamma_logccdf,
     _beta_cdf, _skellam_cdf, _gamma_logcdf, _beta_logcdf, _beta_logccdf,
     matrix_exp, matrix_expm1, psd_sqrt
 using ChainRulesCore: ChainRulesCore
 using ReverseDiff: ReverseDiff, TrackedReal, TrackedArray
+using Distributions: Distributions, Distribution, params, quantile
 
 # Strip a ReverseDiff `TrackedReal` to its primal value. Reading `.value` off
 # the tape entry does not record an operation, so a value stripped this way
@@ -45,6 +47,51 @@ end
     _, pullback = ChainRulesCore.rrule(instruction.func.f, values...)
     cotangents = Base.tail(pullback(ReverseDiff.deriv(instruction.output)))
     foreach(ReverseDiff._add_to_deriv!, instruction.input, cotangents)
+    ReverseDiff.unseed!(instruction.output)
+    return nothing
+end
+
+# The plain root the quantile rules start from. It carries no derivative, but
+# it has to be solved again when a compiled tape is replayed, or the Newton
+# steps start from the root of the first point.
+struct _Root{D, P}
+    dist::D
+    p::P
+end
+
+_solve(root::_Root) = quantile(primal_distribution(root.dist), primal(root.p))
+
+# The tracked numbers among the parameters, which may be nested as in a mixture.
+_tracked!(leaves, x::TrackedReal) = push!(leaves, x)
+_tracked!(leaves, x::Real) = leaves
+_tracked!(leaves, d::Distribution) = _tracked!(leaves, params(d))
+function _tracked!(leaves, xs::Union{Tuple, AbstractArray})
+    foreach(x -> _tracked!(leaves, x), xs)
+    return leaves
+end
+
+function _primal_quantile(dist, p::Real, ::Type{T}) where {T <: TrackedReal}
+    root = _Root(dist, p)
+    leaves = Tuple(_tracked!(Any[], (params(dist), p)))
+    tp = ReverseDiff.tape(leaves...)
+    output = ReverseDiff.track(float(_solve(root)), tp)
+    ReverseDiff.record!(
+        tp, ReverseDiff.SpecialInstruction, root, leaves, output
+    )
+    return output
+end
+
+@noinline function ReverseDiff.special_forward_exec!(
+        instruction::ReverseDiff.SpecialInstruction{<:_Root}
+    )
+    foreach(ReverseDiff.pull_value!, instruction.input)
+    ReverseDiff.value!(instruction.output, _solve(instruction.func))
+    return nothing
+end
+
+@noinline function ReverseDiff.special_reverse_exec!(
+        instruction::ReverseDiff.SpecialInstruction{<:_Root}
+    )
     ReverseDiff.unseed!(instruction.output)
     return nothing
 end

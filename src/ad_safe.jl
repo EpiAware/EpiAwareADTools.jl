@@ -764,7 +764,8 @@ const _IFT_QUANTILE_FAMILIES = Union{
 # rule marks the call. The conversion restores the concrete type. Remove the
 # barrier once Enzyme is fixed. The derivative comes from the Newton steps in
 # `_quantile_ad_safe_ift`, not from differentiating this solve.
-function _primal_quantile(dist, p0::Real, ::Type{T}) where {T}
+function _primal_quantile(dist, p::Real, ::Type{T}) where {T}
+    p0 = primal(p)
     solve = nondifferentiable(() -> quantile(primal_distribution(dist), p0))
     return convert(T, Base.inferencebarrier(solve)())::T
 end
@@ -779,7 +780,7 @@ function _quantile_ad_safe_ift(dist, p::Real)
     if dist isa Erlang && dist.α == 0
         return zero(T)
     end
-    x = _primal_quantile(dist, p0, T)
+    x = _primal_quantile(dist, p, T)
     x0 = primal(x)
     # When the plain quantile rounds to the edge of the support, the density
     # and CDF steps below divide by zero (or log a zero density) and return

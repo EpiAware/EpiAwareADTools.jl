@@ -2,6 +2,30 @@
 # recorded at one point and replayed at several, on both sides of the switches
 # inside it, and compared with ForwardDiff at each.
 
+@testitem "compiled ReverseDiff tapes replay quantiles" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
+
+    mixture(θ) = MixtureModel([Gamma(θ[1], θ[2]), Gamma(2θ[1], θ[2])])
+    laws = (
+        (θ -> Gamma(θ[1], θ[2]), [[2.0, 1.0], [6.0, 0.5], [0.4, 3.0]]),
+        (θ -> Beta(θ[1], θ[2]), [[2.0, 3.0], [8.0, 1.5], [0.6, 0.7]]),
+        (θ -> LogNormal(θ[1], θ[2]), [[0.0, 1.0], [2.0, 0.3]]),
+        (θ -> Weibull(θ[1], θ[2]), [[1.5, 2.0], [4.0, 0.5]]),
+        (θ -> TDist(θ[1]), [[3.0], [12.0]]),
+        (mixture, [[2.0, 1.0], [5.0, 0.4]]),
+    )
+    for (law, points) in laws, p in (0.05, 0.7)
+        f = θ -> quantile_ad_safe(law(θ), p)
+        tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, first(points)))
+        for θ in points
+            got = ReverseDiff.gradient!(similar(θ), tape, θ)
+            @test got ≈ ForwardDiff.gradient(f, θ) rtol = 1.0e-8
+        end
+    end
+end
+
 @testitem "compiled ReverseDiff tapes replay the rules" tags = [
     :ad, :reversediff_compiled,
 ] begin
