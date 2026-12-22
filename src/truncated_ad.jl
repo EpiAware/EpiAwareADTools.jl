@@ -209,7 +209,8 @@ function _truncated_logtails(d::Truncated, x::Real)
     # Each mass is a difference of CDFs or of survivals, whichever side is
     # small there, so that neither has rounded to 1.
     below = _replayed(
-        _log_interval, loglcdf, _logccdf_lower(dist, lower, T), logS, logF, loglcdf
+        _log_interval, loglcdf, _logccdf_lower(dist, lower, T), logS,
+        logF, loglcdf
     )
     above = _replayed(
         _log_interval, logF, logS, _logccdf_upper(dist, upper, T),
