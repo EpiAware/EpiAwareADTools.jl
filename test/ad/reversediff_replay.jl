@@ -26,6 +26,24 @@
     end
 end
 
+# The survival comes from the tail series once it underflows.
+@testitem "compiled ReverseDiff tapes replay the underflowed survival" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using EpiAwareADTools: _gamma_logccdf
+    using ForwardDiff, ReverseDiff
+
+    f = θ -> _gamma_logccdf(θ[1], θ[2], θ[3])
+    points = [[1.0e4, 1.0e-3, 11.0], [1.0e4, 1.0e-3, 20.0]]
+    for recorded in points
+        tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, recorded))
+        for θ in points
+            got = ReverseDiff.gradient!(similar(θ), tape, θ)
+            @test got ≈ ForwardDiff.gradient(f, θ) rtol = 1.0e-10
+        end
+    end
+end
+
 # A hook that picks a tail or a series from its values, recorded on one side of
 # the switch and replayed on the other.
 @testitem "compiled ReverseDiff tapes replay the hooks" tags = [
@@ -160,24 +178,6 @@ end
             isfinite(value) || continue
             got = ReverseDiff.DiffResults.gradient(result)
             @test got ≈ ForwardDiff.gradient(f, θ) rtol = 1.0e-6 atol = 1.0e-10
-        end
-    end
-end
-
-# The survival is taken from a continued fraction once it underflows.
-@testitem "compiled ReverseDiff tapes replay the underflowed survival" tags = [
-    :ad, :reversediff_compiled,
-] begin
-    using EpiAwareADTools: _gamma_logccdf
-    using ForwardDiff, ReverseDiff
-
-    f = θ -> _gamma_logccdf(θ[1], θ[2], θ[3])
-    points = [[1.0e4, 1.0e-3, 11.0], [1.0e4, 1.0e-3, 20.0]]
-    for recorded in points
-        tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, recorded))
-        for θ in points
-            got = ReverseDiff.gradient!(similar(θ), tape, θ)
-            @test got ≈ ForwardDiff.gradient(f, θ) rtol = 1.0e-10
         end
     end
 end
