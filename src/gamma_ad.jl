@@ -193,7 +193,7 @@ where `log1p(-P)` underflows — `P` rounds to exactly `1` in the working
 float type well before `Q` itself underflows to `0`. `log(Q)` is read
 directly from that output while it stays representable; once `Q` itself
 underflows, it is `z^(a-1) e^(-z) S / Γ(a)`, with `S` from
-[`_upper_gamma_tail_series`](@ref). `SpecialFunctions.loggamma(a, z)` throws
+`_upper_gamma_tail_series`. `SpecialFunctions.loggamma(a, z)` throws
 there for a large shape.
 
 Returns `(log(Q), Q)`, with `Q` taken straight from `gamma_inc` rather than
