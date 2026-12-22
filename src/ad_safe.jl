@@ -945,8 +945,10 @@ julia> round(quantile_ad_safe(Gamma(2.5, 1.5), 0.5); digits = 6)
 """
 quantile_ad_safe(dist, p::Real) = quantile(dist, p)
 
+# Through `forward_differentiated`, so that a reverse backend meets one rule
+# here and does not compile the Newton steps.
 function quantile_ad_safe(dist::_IFT_QUANTILE_FAMILIES, p::Real)
-    return _quantile_ad_safe_ift(dist, p)
+    return forward_differentiated(_quantile_ad_safe_ift, dist, p)
 end
 
 function quantile_ad_safe(
