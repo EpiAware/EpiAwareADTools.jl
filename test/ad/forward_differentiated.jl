@@ -114,11 +114,37 @@ end
         end
     end
 
-    # A count cannot follow a replay, so a change in it is an error.
-    g(θ) = nondifferentiable(x -> ceil(Int, x))(θ[1]) * θ[2]
-    tape = ReverseDiff.compile(ReverseDiff.GradientTape(g, [1.0, 2.0]))
-    @test ReverseDiff.gradient!(zeros(2), tape, [1.0, 3.0]) == [0.0, 1.0]
-    @test_throws ArgumentError ReverseDiff.gradient!(
+    # A window edge is recomputed, with no error and no derivative.
+    edge(θ) = nondifferentiable(x -> x / 2)(θ[1]) * θ[2]
+    tape = ReverseDiff.compile(ReverseDiff.GradientTape(edge, [1.0, 2.0]))
+    @test ReverseDiff.gradient!(zeros(2), tape, [8.0, 3.0]) == [0.0, 4.0]
+
+    # A flag that would change is an error.
+    flag(θ) = nondifferentiable(x -> x > 1.5)(θ[1]) ? θ[2] : 2θ[2]
+    tape = ReverseDiff.compile(ReverseDiff.GradientTape(flag, [1.0, 2.0]))
+    @test ReverseDiff.gradient!(zeros(2), tape, [1.2, 3.0]) == [0.0, 2.0]
+    @test_throws "a result of" ReverseDiff.gradient!(
         zeros(2), tape, [2.5, 3.0]
     )
+
+    # A count may be allowed to shrink, keeping the recorded one.
+    count_of = nondifferentiable(x -> ceil(Int, x); accept = >=)
+    sized(θ) = count_of(θ[1]) * θ[2]
+    tape = ReverseDiff.compile(ReverseDiff.GradientTape(sized, [3.0, 2.0]))
+    @test ReverseDiff.gradient!(zeros(2), tape, [1.0, 2.0]) == [0.0, 3.0]
+    @test_throws "Record the tape again" ReverseDiff.gradient!(
+        zeros(2), tape, [4.5, 2.0]
+    )
+
+    # The numbers in a tuple are recomputed, and its count is held.
+    pair = nondifferentiable(x -> (sum(x), 2 .* x, length(x)))
+    function both(θ)
+        total, doubled, n = pair(θ)
+        return total * θ[1] + sum(doubled .* θ) + n
+    end
+    tape = ReverseDiff.compile(ReverseDiff.GradientTape(both, [1.0, 2.0]))
+    for θ in ([2.0, 5.0], [0.5, 0.25])
+        @test ReverseDiff.gradient!(zeros(2), tape, θ) ≈
+            ForwardDiff.gradient(both, θ)
+    end
 end

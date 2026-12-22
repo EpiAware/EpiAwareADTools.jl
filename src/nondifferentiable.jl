@@ -12,12 +12,13 @@ same way, so the call contributes no derivative on any supported backend
 regardless of what `f` itself does internally — see [`nondifferentiable`](@ref)
 for the full contract.
 """
-struct _NonDifferentiable{F}
+struct _NonDifferentiable{F, A}
     f::F
+    accept::A
 end
 
 function (nd::_NonDifferentiable)(args...)
-    _holds_tape((nd.f, args)) && return _held_on_tape(nd.f, args)
+    _holds_tape((nd.f, args)) && return _held_on_tape(nd.f, nd.accept, args)
     return primal(nd.f(map(primal, args)...))
 end
 
@@ -63,13 +64,17 @@ Mooncake alike). This is the correct, deliberate consequence of "everything
 in this call is a constant" — never close over a value you still want
 differentiated.
 
-A compiled ReverseDiff tape is replayed at new values. A number or an array of
-numbers is then worked out again, still with no derivative, whether the values
-`f` reads are arguments or captured. Any other result, such as a count or a
-flag that picks a branch, cannot change on a tape, so a replay that would
-change it throws an `ArgumentError`: record the tape again there.
+A compiled ReverseDiff tape is replayed at new values. A float, an array of
+floats, or those in a tuple, is then worked out again, still with no
+derivative, whether the values `f` reads are arguments or captured. Anything
+else, such as a count or a flag that picks a branch, is fixed in the tape. A
+replay that gives a new one throws an `ArgumentError`, unless
+`accept(recorded, new)` is `true`, when the recorded one is kept. For a count
+that only sizes a buffer, `accept = >=` lets it get smaller.
 
 # Arguments
+- `accept`: whether a replay may keep the recorded count or flag, given the
+  new one.
 - `f`: the function (or callable, including a struct's own constructor) to
   hold out of differentiation.
 
@@ -83,6 +88,11 @@ julia> frozen_midpoint = nondifferentiable(window_midpoint);
 
 julia> frozen_midpoint(0.0, 1.0)
 0.5
+
+julia> lags = nondifferentiable(x -> ceil(Int, x); accept = >=);
+
+julia> lags(2.4)
+3
 ```
 """
-nondifferentiable(f) = _NonDifferentiable(f)
+nondifferentiable(f; accept = isequal) = _NonDifferentiable(f, accept)

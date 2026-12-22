@@ -322,33 +322,75 @@ function _value_type(::Type{T}) where {T}
     return T.name.wrapper{map(_value_type, T.parameters)...}
 end
 
-# `f`, its arguments and the result of the recording.
-struct _Held{F, A, R}
+# A result split into its floats, which a replay recomputes, and everything
+# else, which is fixed in the tape.
+function _split!(floats, fixed, x::AbstractFloat)
+    push!(floats, x)
+    return nothing
+end
+function _split!(floats, fixed, x::AbstractArray{<:AbstractFloat})
+    append!(floats, x)
+    return nothing
+end
+function _split!(floats, fixed, x::Union{Tuple, NamedTuple})
+    foreach(v -> _split!(floats, fixed, v), x)
+    return nothing
+end
+function _split!(floats, fixed, x)
+    push!(fixed, x)
+    return nothing
+end
+
+function _split(x)
+    floats, fixed = Float64[], Any[]
+    _split!(floats, fixed, x)
+    return floats, fixed
+end
+
+# `template` with its floats taken in order from `values`.
+_join(template::AbstractFloat, values, used) = values[used[] += 1]
+function _join(template::AbstractArray{<:AbstractFloat}, values, used)
+    first = used[] + 1
+    used[] += length(template)
+    return reshape(values[first:used[]], size(template))
+end
+function _join(template::Union{Tuple, NamedTuple}, values, used)
+    return map(v -> _join(v, values, used), template)
+end
+_join(template, values, used) = template
+
+# `f`, its arguments and the recording's result.
+struct _Held{F, C, A, R}
     f::F
+    accept::C
     args::A
     recorded::R
 end
 
 _held_value(f, args) = _values(f)(map(_values, args)...)
 
-const _Numbers = Union{AbstractFloat, AbstractArray{<:AbstractFloat}}
+_shape(x::AbstractArray) = size(x)
+_shape(x::Union{Tuple, NamedTuple}) = map(_shape, x)
+_shape(x) = nothing
 
-function _held_on_tape(f::F, args::A) where {F, A}
+function _held_on_tape(f::F, accept::C, args::A) where {F, C, A}
     leaves = _tape_leaves!(Any[], (f, args))
-    value = _values(_held_value(f, args))
+    # A number indexed from a tracked array is only brought up to date when
+    # asked.
+    foreach(ReverseDiff.pull_value!, leaves)
+    value = _held_value(f, args)
+    value isa AbstractArray && (value = copy(value))
     taped = findfirst(ReverseDiff.hastape, leaves)
     # Nothing that can be replayed.
     isnothing(taped) && return value
     tp = ReverseDiff.tape(leaves[taped])
-    # A result that is not a float or an array of them is only checked, so its
-    # node has a placeholder output.
-    output = value isa _Numbers ?
-        ReverseDiff.track(copy(value), tp) : ReverseDiff.track(0.0, tp)
-    node = _Held(f, args, value)
+    floats, _ = _split(value)
+    output = ReverseDiff.track(floats, tp)
+    node = _Held(f, accept, args, value)
     ReverseDiff.record!(
         tp, ReverseDiff.SpecialInstruction, node, Tuple(leaves), output
     )
-    return value isa _Numbers ? output : value
+    return _join(value, output, Ref(0))
 end
 
 @noinline function ReverseDiff.special_forward_exec!(
@@ -356,19 +398,28 @@ end
     )
     foreach(ReverseDiff.pull_value!, instruction.input)
     node = instruction.func
-    value = _values(_held_value(node.f, node.args))
-    if node.recorded isa _Numbers
-        ReverseDiff.value!(instruction.output, value)
-    elseif !isequal(value, node.recorded)
-        throw(
-            ArgumentError(
-                "a value held out of differentiation changed from " *
-                    "$(node.recorded) to $value on a replayed ReverseDiff " *
-                    "tape, which cannot follow it. Record the tape again."
-            )
-        )
+    value = _held_value(node.f, node.args)
+    floats, fixed = _split(value)
+    _, recorded = _split(node.recorded)
+    _shape(value) == _shape(node.recorded) || _changed(
+        node, "the size", _shape(node.recorded), _shape(value)
+    )
+    for (old, new) in zip(recorded, fixed)
+        node.accept(old, new) || _changed(node, "a result", old, new)
     end
+    ReverseDiff.value!(instruction.output, floats)
     return nothing
+end
+
+@noinline function _changed(node, what, old, new)
+    throw(
+        ArgumentError(
+            "$what of `nondifferentiable($(node.f))` changed from $old to " *
+                "$new on a replayed ReverseDiff tape, which cannot follow " *
+                "it. Record the tape again, or pass `accept` to " *
+                "`nondifferentiable` if the recorded value still serves."
+        )
+    )
 end
 
 @noinline function ReverseDiff.special_reverse_exec!(
