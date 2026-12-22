@@ -152,7 +152,7 @@ end
         cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe,
         pdf_ad_safe, logpdf_ad_safe,
     )
-    points = (-1.0, 0.4, 3.0)
+    points = (-1.0, 0.4, 3.0, Inf)
     for (law, p) in laws, hook in hooks, recorded in points
         f = θ -> hook(law(θ[1:(end - 1)]), θ[end])
         tape = ReverseDiff.compile(
@@ -163,10 +163,14 @@ end
             result = ReverseDiff.DiffResults.GradientResult(θ)
             ReverseDiff.gradient!(result, tape, θ)
             value = ReverseDiff.DiffResults.value(result)
-            @test value ≈ f(θ) rtol = 1.0e-8
+            @test value ≈ f(θ) rtol = 1.0e-8 nans = true
             isfinite(value) || continue
             got = ReverseDiff.DiffResults.gradient(result)
-            @test got ≈ ForwardDiff.gradient(f, θ) rtol = 1.0e-6 atol = 1.0e-10
+            want = ForwardDiff.gradient(f, θ)
+            # Some hooks have no ForwardDiff derivative at infinity to
+            # compare with.
+            known = isinf(x) ? isfinite.(want) : trues(length(want))
+            @test got[known] ≈ want[known] rtol = 1.0e-6 atol = 1.0e-10
         end
     end
 end
@@ -249,5 +253,21 @@ end
             got = ReverseDiff.DiffResults.gradient(result)
             @test got ≈ ForwardDiff.gradient(f, θ) rtol = 1.0e-6 atol = 1.0e-10
         end
+    end
+end
+
+@testitem "beta-backed CDF hooks have a zero gradient at infinity" tags = [
+    :ad, :forwarddiff,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff
+
+    laws = (
+        θ -> BetaPrime(θ[1], θ[2]), θ -> FDist(θ[1], θ[2]),
+        θ -> InverseGamma(θ[1], θ[2]),
+    )
+    hooks = (cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe)
+    for law in laws, hook in hooks
+        g = ForwardDiff.gradient(θ -> hook(law(θ), Inf), [4.0, 6.0])
+        @test iszero(g)
     end
 end

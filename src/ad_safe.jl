@@ -447,6 +447,7 @@ end
 
 function logccdf_ad_safe(dist::FDist, u::Real)
     return _on_support(0, u, dist.ν1, dist.ν2) do v, a, b
+        isinf(v) && return oftype(float(v + a + b), -Inf)
         d = Beta(b / 2, a / 2; check_args = false)
         logcdf_ad_safe(d, _fdist_1mz(a, b, v))
     end
@@ -569,6 +570,7 @@ end
 
 function ccdf_ad_safe(dist::FDist, u::Real)
     return _on_support(1, u, dist.ν1, dist.ν2) do v, a, b
+        isinf(v) && return zero(v * a * b)
         d = Beta(b / 2, a / 2; check_args = false)
         cdf_ad_safe(d, _fdist_1mz(a, b, v))
     end
