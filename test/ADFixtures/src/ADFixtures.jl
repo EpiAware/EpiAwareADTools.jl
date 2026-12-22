@@ -1055,6 +1055,48 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     )
     # Tracked parameters with a single bound: the mass fields come from the
     # parameters and the bound is a plain number.
+    # The CDF hooks of a truncated Gamma, whose `Distributions` methods call a
+    # CDF that is not differentiable.
+    for (name, hook) in (
+            "cdf_ad_safe" => cdf_ad_safe, "ccdf_ad_safe" => ccdf_ad_safe,
+            "logcdf_ad_safe" => logcdf_ad_safe,
+            "logccdf_ad_safe" => logccdf_ad_safe,
+        )
+        _push_fd!(
+            "$name truncated Gamma",
+            (θ, o) -> sum(
+                x -> hook(
+                    truncated_ad_safe(Gamma(θ[1], θ[2]); upper = 12.0), x
+                ),
+                o
+            ),
+            [2.5, 2.0], (Constant(obs_trunc),)
+        )
+    end
+    # Bounds far in a tail, where the masses `Truncated` stores round to 1.
+    for (name, hook) in (
+            "cdf_ad_safe" => cdf_ad_safe, "ccdf_ad_safe" => ccdf_ad_safe,
+            "logcdf_ad_safe" => logcdf_ad_safe,
+            "logccdf_ad_safe" => logccdf_ad_safe,
+        )
+        for (where, lower, upper, x) in (
+                ("far upper bound", nothing, 200.0, 3.0),
+                ("near a far upper bound", nothing, 152.0, 150.0),
+                ("far lower bound", 150.0, nothing, 151.0),
+            )
+            _push_fd!(
+                "$name truncated Gamma $where",
+                (θ, o) -> sum(
+                    y -> hook(
+                        truncated_ad_safe(Gamma(θ[1], θ[2]), lower, upper), y
+                    ),
+                    o
+                ),
+                [2.5, 2.0], (Constant([x]),)
+            )
+        end
+    end
+
     _push_fd!(
         "truncated_ad_safe Gamma parameters with an upper bound only",
         (θ, o) -> sum(
