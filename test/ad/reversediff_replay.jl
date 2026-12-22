@@ -170,3 +170,38 @@ end
         end
     end
 end
+
+# The count hooks are Gamma and Beta ones at the count law's parameter, so a
+# replay crosses their tail switches.
+@testitem "compiled ReverseDiff tapes replay the count hooks" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
+
+    # (law, points `[θ..., u]`), the count point `u` moving with the parameters.
+    laws = (
+        (θ -> Poisson(θ[1]), [[3.0, 2.0], [80.0, 2.0], [0.01, 9.0]]),
+        (
+            θ -> NegativeBinomial(θ[1], θ[2]),
+            [[3.0, 0.4, 2.0], [3.0, 0.95, 2.0], [50.0, 0.05, 20.0]],
+        ),
+        (
+            θ -> Binomial(20, θ[1]),
+            [[0.2, 3.0], [0.9, 3.0], [0.05, 17.0], [0.9, 25.0], [0.4, -1.0]],
+        ),
+    )
+    hooks = (cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe)
+    for (law, points) in laws, hook in hooks, recorded in points
+        f = θ -> hook(law(θ[1:(end - 1)]), θ[end])
+        tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, recorded))
+        for θ in points
+            result = ReverseDiff.DiffResults.GradientResult(θ)
+            ReverseDiff.gradient!(result, tape, θ)
+            value = ReverseDiff.DiffResults.value(result)
+            @test value ≈ f(θ) rtol = 1.0e-8
+            isfinite(value) || continue
+            got = ReverseDiff.DiffResults.gradient(result)
+            @test got ≈ ForwardDiff.gradient(f, θ) rtol = 1.0e-6 atol = 1.0e-10
+        end
+    end
+end
