@@ -169,3 +169,42 @@ _logccdf_from(dist, x) = logccdf_ad_safe(dist, x)
 function _logccdf_from(dist::DiscreteUnivariateDistribution, x)
     return _logaddexp(logccdf_ad_safe(dist, x), logpdf_ad_safe(dist, x))
 end
+
+# The CDF hooks of a `Truncated` apply its stored mass to the hooks of the
+# untruncated distribution. The `Distributions` methods call the stock CDF,
+# which is not differentiable for every family, such as `Gamma`.
+
+function cdf_ad_safe(d::Truncated, x::Real)
+    p = (cdf_ad_safe(d.untruncated, x) - d.lcdf) / d.tp
+    result = clamp(p, zero(p), one(p))
+    !isnothing(d.lower) && x < d.lower && return zero(result)
+    !isnothing(d.upper) && x >= d.upper && return one(result)
+    return result
+end
+
+function ccdf_ad_safe(d::Truncated, x::Real)
+    p = (d.ucdf - cdf_ad_safe(d.untruncated, x)) / d.tp
+    result = clamp(p, zero(p), one(p))
+    !isnothing(d.lower) && x <= d.lower && return one(result)
+    !isnothing(d.upper) && x > d.upper && return zero(result)
+    return result
+end
+
+function logcdf_ad_safe(d::Truncated, x::Real)
+    lc = logcdf_ad_safe(d.untruncated, x)
+    result = _logsubexp(lc, d.loglcdf) - d.logtp
+    !isnothing(d.lower) && x < d.lower && return oftype(result, -Inf)
+    !isnothing(d.upper) && x >= d.upper && return zero(result)
+    return result
+end
+
+function logccdf_ad_safe(d::Truncated, x::Real)
+    lcc = logccdf_ad_safe(d.untruncated, x)
+    # With no upper bound nothing is cut from the right tail, and the
+    # derivative of `log1p(-1)` would be `NaN`.
+    above = isnothing(d.upper) ? oftype(d.loglcdf, -Inf) : log1p(-d.ucdf)
+    result = _logsubexp(lcc, above) - d.logtp
+    !isnothing(d.lower) && x <= d.lower && return zero(result)
+    !isnothing(d.upper) && x > d.upper && return oftype(result, -Inf)
+    return result
+end

@@ -185,3 +185,44 @@ end
     @test typeof(truncated_ad_safe(e; lower = 0.0)) ===
         typeof(truncated_ad_safe(e; lower = 0.5))
 end
+
+@testitem "CDF hooks of a Truncated match Distributions" begin
+    using EpiAwareADTools, Distributions, Test
+
+    bases = (Gamma(2.5, 2.0), LogNormal(1.0, 0.5), Poisson(3.0))
+    bounds = ((1.0, 8.0), (nothing, 8.0), (1.0, nothing))
+    hooks = ((cdf_ad_safe, cdf), (ccdf_ad_safe, ccdf))
+    log_hooks = ((logcdf_ad_safe, logcdf), (logccdf_ad_safe, logccdf))
+    for base in bases, (lower, upper) in bounds
+        d = truncated(base; lower = lower, upper = upper)
+        for x in (0.0, 0.5, 1.0, 3.0, 8.0, 20.0)
+            for (hook, stock) in hooks
+                @test hook(d, x) ≈ stock(d, x) atol = 1.0e-10
+            end
+            # On the probability scale: at the upper bound the stock
+            # `logccdf` is rounding noise rather than `-Inf`.
+            for (hook, stock) in log_hooks
+                @test exp(hook(d, x)) ≈ exp(stock(d, x)) atol = 1.0e-10
+            end
+        end
+    end
+end
+
+@testitem "CDF hooks of a truncated Gamma differentiate" begin
+    using EpiAwareADTools, Distributions, ForwardDiff, Test
+
+    θ = [2.5, 2.0]
+    hooks = (cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe)
+    bounds = ((1.0, 12.0), (nothing, 12.0), (1.0, nothing))
+    for hook in hooks, (lower, upper) in bounds
+        f(t) = hook(
+            truncated(Gamma(t[1], t[2]); lower = lower, upper = upper), 3.0
+        )
+        h = 1.0e-6
+        fd = map(1:2) do i
+            e = [j == i ? h : 0.0 for j in 1:2]
+            (f(θ + e) - f(θ - e)) / 2h
+        end
+        @test ForwardDiff.gradient(f, θ) ≈ fd rtol = 1.0e-6
+    end
+end
