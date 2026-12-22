@@ -242,6 +242,10 @@ evaluation remains differentiable under reverse-mode AD in its shape/scale. A
 downstream numeric kernel that evaluates components through this hook can add a
 method for a component type with a non-AD-safe `cdf`.
 
+A `Poisson`, `NegativeBinomial` or `Binomial` CDF differentiates in its rate or
+success probability. At a rate of `0`, or a probability of `0` or `1`, that
+gradient is `0`, as for a `Gamma` or `Beta` at the edge of its support.
+
 An extension point: a wrapper package adds methods the same way as
 [`pdf_ad_safe`](@ref).
 

@@ -185,3 +185,95 @@ end
     @test typeof(truncated_ad_safe(e; lower = 0.0)) ===
         typeof(truncated_ad_safe(e; lower = 0.5))
 end
+
+@testitem "CDF hooks of a truncated continuous law" begin
+    using EpiAwareADTools, Distributions, Test
+
+    bases = (Gamma(2.5, 2.0), LogNormal(1.0, 0.5))
+    bounds = ((1.0, 8.0), (nothing, 8.0), (1.0, nothing))
+    for base in bases, (lower, upper) in bounds
+        d = truncated(base; lower = lower, upper = upper)
+        lo = isnothing(lower) ? 0.0 : lower
+        hi = isnothing(upper) ? Inf : upper
+        mass = cdf(base, hi) - cdf(base, lo)
+        for x in (0.0, 0.5, 1.0, 3.0, 8.0, 20.0)
+            p = (cdf(base, clamp(x, lo, hi)) - cdf(base, lo)) / mass
+            @test cdf_ad_safe(d, x) ≈ p atol = 1.0e-12
+            @test ccdf_ad_safe(d, x) ≈ 1 - p atol = 1.0e-12
+            @test exp(logcdf_ad_safe(d, x)) ≈ p atol = 1.0e-12
+            @test exp(logccdf_ad_safe(d, x)) ≈ 1 - p atol = 1.0e-12
+        end
+    end
+end
+
+@testitem "CDF hooks of a truncated count sum its pmf" begin
+    using EpiAwareADTools, Distributions, Test
+
+    bases = (Poisson(3.0), NegativeBinomial(2.0, 0.4), Binomial(20, 0.3))
+    bounds = ((1, 8), (nothing, 8), (1, nothing))
+    for base in bases, (lower, upper) in bounds
+        d = truncated(base; lower = lower, upper = upper)
+        kept = filter(
+            k -> (isnothing(lower) || k >= lower) &&
+                (isnothing(upper) || k <= upper),
+            0:200
+        )
+        mass = sum(k -> pdf(base, k), kept)
+        # The sum of the pmf over the kept counts that satisfy `keep`.
+        prob(keep) = sum(k -> pdf(base, k), filter(keep, kept); init = 0.0) /
+            mass
+        for x in (0.0, 0.5, 1.0, 3.0, 8.0, 20.0)
+            below, above = prob(<=(x)), prob(>(x))
+            @test cdf_ad_safe(d, x) ≈ below atol = 1.0e-12
+            @test ccdf_ad_safe(d, x) ≈ above atol = 1.0e-12
+            @test exp(logcdf_ad_safe(d, x)) ≈ below atol = 1.0e-12
+            @test exp(logccdf_ad_safe(d, x)) ≈ above atol = 1.0e-12
+            @test cdf_ad_safe(d, x) + ccdf_ad_safe(d, x) ≈ 1 atol = 1.0e-12
+        end
+    end
+end
+
+@testitem "CDF hooks of a truncated Gamma differentiate" begin
+    using EpiAwareADTools, Distributions, ForwardDiff, Test
+
+    θ = [2.5, 2.0]
+    hooks = (cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe)
+    bounds = ((1.0, 12.0), (nothing, 12.0), (1.0, nothing))
+    for hook in hooks, (lower, upper) in bounds
+        f(t) = hook(
+            truncated(Gamma(t[1], t[2]); lower = lower, upper = upper), 3.0
+        )
+        h = 1.0e-6
+        fd = map(1:2) do i
+            e = [j == i ? h : 0.0 for j in 1:2]
+            (f(θ + e) - f(θ - e)) / 2h
+        end
+        @test ForwardDiff.gradient(f, θ) ≈ fd rtol = 1.0e-6
+    end
+end
+
+@testitem "CDF hooks of a truncated Gamma hold far into both tails" begin
+    using EpiAwareADTools, Distributions, Test
+
+    # For an integer shape the survival is a finite Poisson sum.
+    survival(u) = isinf(u) ? big(0.0) :
+        exp(-big(u) / 2) * sum((big(u) / 2)^j / factorial(big(j)) for j in 0:2)
+    cases = (
+        (0, 200, 3.0), (0, 152, 150.0), (0, 82, 80.0), (0, 70, 68.0),
+        (150, Inf, 151.0), (150, 152, 151.0), (1.0e-6, 12, 2.0e-6),
+        (30, 40, 31.0), (1, Inf, 60.0),
+    )
+    for (lower, upper, x) in cases
+        d = truncated(
+            Gamma(3.0, 2.0); lower = lower == 0 ? nothing : lower,
+            upper = isinf(upper) ? nothing : upper
+        )
+        mass = survival(lower) - survival(upper)
+        below = (survival(lower) - survival(x)) / mass
+        above = (survival(x) - survival(upper)) / mass
+        @test logcdf_ad_safe(d, x) ≈ Float64(log(below)) rtol = 1.0e-9
+        @test logccdf_ad_safe(d, x) ≈ Float64(log(above)) rtol = 1.0e-9
+        @test cdf_ad_safe(d, x) ≈ Float64(below) rtol = 1.0e-9
+        @test ccdf_ad_safe(d, x) ≈ Float64(above) rtol = 1.0e-9
+    end
+end

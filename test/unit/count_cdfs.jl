@@ -105,3 +105,21 @@ end
         @test isfinite(logccdf_ad_safe(d, 1000.0))
     end
 end
+
+@testitem "a truncated count far into the tail of its base law" begin
+    using EpiAwareADTools, Distributions, Test
+
+    # The base mass above 5000 underflows, so the masses `Truncated` stores do.
+    base = NegativeBinomial(2, 0.3)
+    d = truncated(base; lower = 5000)
+    # P(X = k) is proportional to (k + 1) q^k, so the ratios to the term at
+    # the bound are exact.
+    q = big"0.7"
+    term(j) = (5000 + j + 1) * q^j
+    total = sum(term, 0:2000)
+    below = Float64(sum(term, 0:1) / total)
+    @test cdf_ad_safe(d, 5001.0) ≈ below rtol = 1.0e-9
+    @test ccdf_ad_safe(d, 5001.0) ≈ 1 - below rtol = 1.0e-9
+    @test logcdf_ad_safe(d, 5001.0) ≈ log(below) rtol = 1.0e-9
+    @test logccdf_ad_safe(d, 5001.0) ≈ log1p(-below) rtol = 1.0e-9
+end

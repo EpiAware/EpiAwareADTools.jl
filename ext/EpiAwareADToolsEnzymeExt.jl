@@ -13,7 +13,7 @@ using Enzyme: Enzyme, BatchDuplicated, Const, Duplicated
 using Enzyme.EnzymeRules: EnzymeRules, AugmentedReturn, FwdConfig,
     RevConfigWidth, needs_primal, needs_shadow
 using LinearAlgebra: dot
-using SpecialFunctions: gamma, digamma
+using SpecialFunctions: gamma, gamma_inc, digamma
 
 # `primal` is a tape-strip returning a non-differentiable primal value, so it is
 # marked `EnzymeRules.inactive`: Enzyme runs the primal unchanged and treats the
@@ -46,6 +46,21 @@ EnzymeRules.@easy_rule(
         dx = _vp[4],
     ),
     (dk, dθ, dx)
+)
+
+# Rule for `SpecialFunctions.gamma_inc`, which the stock `Gamma` CDFs call.
+# Enzyme differentiating its series and continued fraction gives a zero shape
+# derivative above the mean, with no error. `Q = 1 - P`, and `ind` only picks
+# the accuracy.
+EnzymeRules.@easy_rule(
+    gamma_inc(a::Real, x::Real, ind::Integer),
+    @setup(
+        _vp = _gamma_cdf_value_and_partials(a, one(a), x),
+        da = _vp[2],
+        dx = _vp[4],
+    ),
+    (da, dx, @Constant),
+    (-da, -dx, @Constant)
 )
 
 # `EnzymeRules.@easy_rule` for `_gamma_logccdf`, the `_gamma_cdf` rule's
