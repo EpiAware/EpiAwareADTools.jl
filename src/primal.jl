@@ -62,14 +62,9 @@ downstream package evaluate a non-differentiable quantity (such as a
 quadrature-window quantile) on an integration component without live `Dual` or
 `TrackedReal` parameters flowing into it.
 
-A wrapper distribution whose `params` flattens its inner distribution's
-parameters and appends its own — `Truncated` and `Censored` — cannot
-round-trip through the positional constructor, so each has its own method
-rebuilding the inner distribution recursively and re-applying the primal
-bounds through the public `truncated`/`censored`. Any other distribution
-whose `params` does not match its constructor raises an `ArgumentError`
-naming the type rather than a `MethodError` naming a constructor the caller
-never wrote.
+It is [`map_params`](@ref) with [`primal`](@ref), so a law of your own needs
+only a `map_params` method. A distribution whose `params` does not match its
+constructor raises an `ArgumentError` naming the type.
 
 There is no type bound on `d`, so a leaf implementing the univariate interface
 without subtyping `UnivariateDistribution` rebuilds too, provided its `params`
@@ -93,73 +88,4 @@ julia> primal_distribution(truncated(Gamma(2.0, 1.0), 0.0, 10.0)) ==
 true
 ```
 """
-function primal_distribution(d)
-    D = Base.typename(typeof(d)).wrapper
-    applicable(params, d) || _no_params(d)
-    p = map(primal, params(d))
-    hasmethod(D, typeof(p)) || _unreconstructable(d, D)
-    return D(p...)
-end
-
-# `params(::Truncated)` has no matching constructor; rebuild
-# through the public `truncated` instead.
-function primal_distribution(d::Truncated)
-    return truncated(
-        primal_distribution(d.untruncated);
-        lower = primal(d.lower), upper = primal(d.upper)
-    )
-end
-
-# `params(::Censored)` has the same shape and the same defect.
-function primal_distribution(d::Distributions.Censored)
-    return censored(
-        primal_distribution(d.uncensored);
-        lower = primal(d.lower), upper = primal(d.upper)
-    )
-end
-
-# `params(::AffineDistribution)` contains the inner distribution `d.ρ`, which
-# `primal` does not strip on its own.
-function primal_distribution(d::Distributions.AffineDistribution)
-    return Distributions.AffineDistribution(
-        primal(d.μ), primal(d.σ), primal_distribution(d.ρ)
-    )
-end
-
-# `params(::MixtureModel)` returns component parameter tuples alongside weight
-# probabilities rather than `(components, prior)`.
-function primal_distribution(d::MixtureModel)
-    cs = components(d)
-    # Preallocating at the promoted return type keeps the component vector
-    # concretely typed, which `collect(map(...))` does not for a `Union` of
-    # component types.
-    T = Base.promote_op(primal_distribution, eltype(cs))
-    out = Vector{T <: Distributions.Distribution ? T : eltype(cs)}(
-        undef, length(cs)
-    )
-    for i in eachindex(cs)
-        out[i] = primal_distribution(cs[i])
-    end
-    return MixtureModel(out, Categorical(primal(probs(d))))
-end
-
-# Out of line so the rebuild path stays a plain dispatch.
-@noinline function _no_params(d)
-    throw(
-        ArgumentError(
-            "primal_distribution cannot rebuild a $(typeof(d)): it has " *
-                "no `Distributions.params` method. Define `params` for this " *
-                "type, or a `primal_distribution` method for it."
-        )
-    )
-end
-
-@noinline function _unreconstructable(d, D)
-    throw(
-        ArgumentError(
-            "primal_distribution cannot rebuild a $(typeof(d)): its " *
-                "`params` do not match a `$(D)` constructor. Define a " *
-                "`primal_distribution` method for this type."
-        )
-    )
-end
+primal_distribution(d) = map_params(primal, d)

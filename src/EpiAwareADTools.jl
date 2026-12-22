@@ -88,7 +88,7 @@ export truncated_ad_safe
 export logsumexp_stream
 # Public, not exported: generic names a caller imports by name, so they do not
 # collide on `using`.
-public primal, primal_distribution, nondifferentiable, fixed_draw, ad_eltype
+public map_params, forward_differentiated, primal, primal_distribution, nondifferentiable, fixed_draw, ad_eltype
 public safe_partype
 public matrix_exp, matrix_expm1, matrix_exp_frechet, matrix_exp_scaled
 public dynamicppl_runtime_activity
@@ -97,6 +97,7 @@ public psd_sqrt
 public track_rrule
 
 # Tape-strip helpers: reduce an AD-wrapped scalar/distribution to its primal.
+include("map_params.jl")
 include("primal.jl")
 # Gamma-CDF analytic derivative machinery (internal): the series shape
 # partial, the AD-safe `_gamma_cdf`, and the shared value-and-partials helper
@@ -125,6 +126,7 @@ include("count_cdfs.jl")
 include("nondifferentiable.jl")
 include("track_rrule.jl")
 include("replayed.jl")
+include("forward_differentiated.jl")
 # The streaming log-sum-exp accumulator over an unbounded discrete support.
 include("logsumexp_stream.jl")
 # The reparameterisation-trick pair: fixed_draw/ad_eltype.
