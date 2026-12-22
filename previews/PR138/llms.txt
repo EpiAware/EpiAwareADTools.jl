@@ -28,6 +28,7 @@ Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc 
 - `pdf_ad_safe`: AD-safe `pdf(dist, t)` for a component density inside a differentiable quadrature.
 - `primal`: Strip any AD wrapper (ForwardDiff `Dual`, ReverseDiff `TrackedReal`, Enzyme/Mooncake duals) from a scalar, returning its underlying primal value.
 - `primal_distribution`: Rebuild a distribution with its parameters stripped to their primal values via the type's positional constructor.
+- `psd_sqrt`: A square root ``S`` of the positive semi-definite matrix `Σ`, ``S S^\top = \Sigma``: the pivoted Cholesky factor of `Σ` put back in the original order.
 - `quantile_ad_safe`: AD-safe `quantile(dist, p)` for differentiating quantiles with respect to both distribution parameters and `p`.
 - `safe_partype`: The element type that the parameters of `d` carry, so a buffer or accumulator built from `d` can hold a ForwardDiff dual or a ReverseDiff tracked value.
 - `truncated_ad_safe`: AD-safe `truncated(dist, lower, upper)`.
@@ -52,8 +53,9 @@ Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc 
 - [Public API](lib/public.md): Full public API reference for EpiAwareADTools.jl.
 - [Internal API](lib/internals.md): Internal implementation documentation for EpiAwareADTools.jl.
 - [ChainRulesCore](extensions/chain-rules-core.md): `EpiAwareADToolsChainRulesCoreExt` loads when `ChainRulesCore` is loaded alongside `EpiAwareADTools`.
+- [ChainRulesCore + Enzyme](extensions/enzyme-chain-rules-core.md): `EpiAwareADToolsEnzymeChainRulesCoreExt` loads when `ChainRulesCore` and `Enzyme` are loaded alongside `EpiAwareADTools`.
 - [ChainRulesCore + Mooncake](extensions/mooncake.md): `EpiAwareADToolsMooncakeExt` loads when `ChainRulesCore` and `Mooncake` are both loaded alongside `EpiAwareADTools`.
-- [Enzyme + LinearAlgebra](extensions/enzyme.md): `EpiAwareADToolsEnzymeExt` loads when `Enzyme` and `LinearAlgebra` are loaded alongside `EpiAwareADTools`.
+- [Enzyme](extensions/enzyme.md): `EpiAwareADToolsEnzymeExt` loads when `Enzyme` is loaded alongside `EpiAwareADTools`.
 - [ForwardDiff](extensions/forward-diff.md): `EpiAwareADToolsForwardDiffExt` loads when `ForwardDiff` is loaded alongside `EpiAwareADTools`.
 - [ReverseDiff](extensions/reverse-diff.md): `EpiAwareADToolsReverseDiffExt` loads when `ReverseDiff` is loaded alongside `EpiAwareADTools`.
 - [SurvivalDistributions](extensions/survival-distributions.md): `EpiAwareADToolsSurvivalDistributionsExt` loads when `SurvivalDistributions` is loaded alongside `EpiAwareADTools`.

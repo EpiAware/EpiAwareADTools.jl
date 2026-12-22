@@ -695,6 +695,40 @@ julia> primal_distribution(truncated(Gamma(2.0, 1.0), 0.0, 10.0)) ==
 true
 ```
 
+## `psd_sqrt`
+
+    psd_sqrt(Σ)
+
+A square root ``S`` of the positive semi-definite matrix `Σ`,
+``S S^\top = \Sigma``: the pivoted Cholesky factor of `Σ` put back in the
+original order.
+
+Unlike `cholesky`, it handles a singular `Σ`, such as the filtered
+covariance of a state that is observed exactly. Pivoted Cholesky calls
+LAPACK's `pstrf`, which Enzyme and Mooncake cannot differentiate, so each
+backend gets a rule. The rules hold the pivot order and the numerical rank
+of the primal fixed and differentiate the factor of the leading full-rank
+block, which is the derivative wherever the rank does not change.
+
+Stands in for a pivoted Cholesky rule in LinearAlgebra's AD support; delete
+it once Enzyme and Mooncake differentiate `cholesky(::Symmetric,
+RowMaximum())` directly.
+
+# Arguments
+- `Σ`: a symmetric positive semi-definite matrix.
+
+# Examples
+```jldoctest
+using EpiAwareADTools: psd_sqrt
+Σ = [1.0 1.0; 1.0 1.0]
+S = psd_sqrt(Σ)
+S * S' ≈ Σ
+
+# output
+
+true
+```
+
 ## `quantile_ad_safe`
 
 AD-safe `quantile(dist, p)` for differentiating quantiles with respect to both
