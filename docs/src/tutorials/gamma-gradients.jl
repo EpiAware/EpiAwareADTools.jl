@@ -64,48 +64,19 @@ draw_gradient(
 
 DI.derivative(p -> gamma_quantile(θ, p), AutoForwardDiff(), 0.75)
 
-# ## Every backend
+# ## Choosing a backend
 #
-# The same functions work with ReverseDiff, Mooncake and Enzyme.
-# `ADFixtures` is the list of backends this package is tested on.
-# The figure shows how far each gradient is from a central finite difference.
+# ForwardDiff, ReverseDiff, Mooncake and Enzyme are supported.
+# To change backend, load its package and pass its type.
 
-using ADFixtures
+using DifferentiationInterface: AutoMooncake
+import Mooncake
 
-function central_difference(f, θ; h = 1.0e-6)
-    return map(eachindex(θ)) do i
-        step = [j == i ? h : 0.0 for j in eachindex(θ)]
-        (f(θ .+ step) - f(θ .- step)) / 2h
-    end
-end
+DI.gradient(θ -> gamma_cdf(θ, 3.0), AutoMooncake(), θ)
 
-cdf_at_3(θ) = gamma_cdf(θ, 3.0)
-upper_quartile(θ) = gamma_quantile(θ, 0.75)
-
-function largest_error(f, backend)
-    return maximum(abs, DI.gradient(f, backend, θ) .- central_difference(f, θ))
-end
-
-errors = [
-    (backend = b.name, name, error = largest_error(f, b.backend))
-        for b in ADFixtures.backends()
-        for (name, f) in ("CDF" => cdf_at_3, "Quantile" => upper_quartile)
-]
-
-draw(
-    data(errors) *
-        mapping(
-        :error => "Largest difference", :backend => "",
-        color = :name => "Function"
-    ) *
-        visual(Scatter, markersize = 12);
-    axis = (xscale = log10, limits = ((1.0e-12, 1.0e-6), nothing)),
-    figure = (size = (600, 350),)
-)
-
-# The backends agree with each other, so the difference that is left is the rounding error of the finite difference.
+# The [AD backend comparison](@ref ad-comparison) shows how fast each one is.
 
 # ## Where the hooks help
 #
-# `SpecialFunctions.gamma_inc` has no derivative in the shape, and `gamma_inc_inv` has none in the shape either.
+# In `SpecialFunctions.jl`, neither `gamma_inc` nor `gamma_inc_inv` has a derivative in the shape.
 # The [Gamma-CDF derivative](@ref gamma-cdf) page describes how the first is computed, and the [AD-safe quantiles](@ref quantile-hooks) section the second.
