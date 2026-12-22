@@ -187,12 +187,9 @@ series/continued-fraction evaluations rather than by subtracting `P` from
 where `log1p(-P)` underflows — `P` rounds to exactly `1` in the working
 float type well before `Q` itself underflows to `0`. `log(Q)` is read
 directly from that output while it stays representable; once `Q` itself
-underflows, the log-space form `loggamma(a, z) - loggamma(a)` (the log of
-the *unnormalised* upper incomplete gamma over `log Γ(a)`, itself finite far
-beyond that point) takes over. This mirrors the branch structure
-`StatsFuns._gammalogccdf` uses for the stock (non-differentiable) evaluator,
-so the two agree at implementation tolerance across the whole domain rather
-than only where `log1p(-P)` happens to hold up.
+underflows, it is `z^(a-1) e^(-z) S / Γ(a)`, with `S` from
+[`_upper_gamma_tail_series`](@ref). `SpecialFunctions.loggamma(a, z)` throws
+there for a large shape.
 
 Returns `(log(Q), Q)`, with `Q` taken straight from `gamma_inc` rather than
 recovered as `exp(log(Q))` — exponentiating costs `|log Q| * eps` relative
@@ -203,7 +200,13 @@ survival.
 function _gamma_logQ(a::Real, z::Real)
     l, u = gamma_inc(a, z)
     if u < floatmin(typeof(u))
-        return loggamma(a, z) - loggamma(a), u
+        T = typeof(float(z))
+        isinf(z) && return T(-Inf), u
+        # `Float32` terms of size `a log z` cancel, so work in `Float64`.
+        W = promote_type(Float64, typeof(float(a)), T)
+        at, zt = W(a), W(z)
+        S, _ = _upper_gamma_tail_series(at, zt)
+        return T(logpdf(Gamma(at, one(W)), zt) + log(S)), u
     elseif u < 0.7
         return log(u), u
     else
@@ -337,6 +340,29 @@ function _dlogQ_da_maxiters(a::Real, z::Real)
     return clamp(ceil(Int, n), 2500, 1_000_000)
 end
 
+# `S` and `∂S/∂a` in the asymptotic `Γ(a, z) = z^(a-1) e^(-z) S`.
+function _upper_gamma_tail_series(
+        a::T, z::T; maxiters::Int = _dlogQ_da_maxiters(a, z)
+    ) where {T <: Real}
+    t = one(T)
+    s = zero(T)
+    S = one(T)
+    Sp = zero(T)
+    prev = one(T)
+    for n in 1:maxiters
+        snew = (s * (a - n) + t) / z
+        tnew = t * (a - n) / z
+        mag = abs(tnew) + abs(snew)
+        mag > prev && break
+        S += tnew
+        Sp += snew
+        s, t = snew, tnew
+        prev = mag
+        mag < eps(T) * (abs(S) + abs(Sp)) && break
+    end
+    return S, Sp
+end
+
 @doc raw"""
 `∂ log Q(a, z) / ∂a` deep in the right tail, from the large-`z` asymptotic
 expansion of the unnormalised upper incomplete gamma,
@@ -370,21 +396,6 @@ grows with the shape instead of capping the sum at a fixed `2500` terms.
 function _dlogQ_da_tail_series(
         a::T, z::T; maxiters::Int = _dlogQ_da_maxiters(a, z)
     ) where {T <: Real}
-    t = one(T)
-    s = zero(T)
-    S = one(T)
-    Sp = zero(T)
-    prev = one(T)
-    for n in 1:maxiters
-        snew = (s * (a - n) + t) / z
-        tnew = t * (a - n) / z
-        mag = abs(tnew) + abs(snew)
-        mag > prev && break
-        S += tnew
-        Sp += snew
-        s, t = snew, tnew
-        prev = mag
-        mag < eps(T) * (abs(S) + abs(Sp)) && break
-    end
+    S, Sp = _upper_gamma_tail_series(a, z; maxiters)
     return log(z) - digamma(a) + Sp / S
 end
