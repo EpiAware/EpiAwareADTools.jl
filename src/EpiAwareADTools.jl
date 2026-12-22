@@ -60,7 +60,7 @@ julia> EpiAwareADTools.primal(3.0)
 using Distributions: Distributions, Gamma, Beta,
     LogNormal, Weibull, TDist, Skellam, Erlang, InverseGamma, Chi, Chisq,
     BetaPrime, FDist, Continuous, Truncated, UnivariateDistribution,
-    DiscreteUnivariateDistribution,
+    DiscreteUnivariateDistribution, Poisson, NegativeBinomial, Binomial,
     UnivariateMixture, MixtureModel, Categorical, components, probs, params,
     partype, shape, scale, pdf, logpdf, cdf, logcdf, ccdf, logccdf, quantile,
     truncated, censored
@@ -117,6 +117,7 @@ include("skellam_ad.jl")
 include("ad_safe.jl")
 # AD-safe truncation: no boundary CDF is evaluated at a support edge.
 include("truncated_ad.jl")
+include("count_cdfs.jl")
 # The user-facing differentiation opt-out: _NonDifferentiable/nondifferentiable.
 include("nondifferentiable.jl")
 # The streaming log-sum-exp accumulator over an unbounded discrete support.

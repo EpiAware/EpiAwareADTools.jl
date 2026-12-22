@@ -28,7 +28,8 @@ using EpiAwareADTools: primal_distribution, nondifferentiable, fixed_draw
 using EpiAwareADTools: matrix_exp, matrix_exp_scaled, psd_sqrt
 using EpiAwareADTools: _gamma_cdf, _beta_cdf, _t_cdf
 using Distributions: Distributions, Gamma, Beta, LogNormal, Weibull,
-    Exponential, Normal, TDist, Skellam, Binomial, Erlang, InverseGamma, Chi,
+    Exponential, Normal, TDist, Skellam, Binomial, Poisson,
+    NegativeBinomial, Erlang, InverseGamma, Chi,
     Chisq, BetaPrime, FDist, AffineDistribution, MixtureModel, truncated,
     logcdf, logpdf, cdf, quantile
 # Loads `EpiAwareADToolsSurvivalDistributionsExt`, whose GeneralizedGamma hook
@@ -1055,6 +1056,31 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     )
     # Tracked parameters with a single bound: the mass fields come from the
     # parameters and the bound is a plain number.
+    # Each count CDF through its Gamma or Beta equivalent, in the parameter.
+    counts = (
+        ("Poisson", θ -> Poisson(θ[1]), [3.0]),
+        ("NegativeBinomial", θ -> NegativeBinomial(θ[1], θ[2]), [2.5, 0.4]),
+        ("Binomial", θ -> Binomial(12, θ[1]), [0.3]),
+    )
+    for (law, make, θ₀) in counts, (name, hook) in (
+                "cdf_ad_safe" => cdf_ad_safe, "ccdf_ad_safe" => ccdf_ad_safe,
+                "logcdf_ad_safe" => logcdf_ad_safe,
+                "logccdf_ad_safe" => logccdf_ad_safe,
+            )
+        _push_fd!(
+            "$name $law",
+            (θ, o) -> sum(x -> hook(make(θ), x), o),
+            θ₀, (Constant(obs_trunc),)
+        )
+    end
+
+    # The Gamma survival where the CDF rounds to 1.
+    _push_fd!(
+        "ccdf_ad_safe Gamma upper tail",
+        (θ, o) -> sum(x -> log(ccdf_ad_safe(Gamma(θ[1], θ[2]), x)), o),
+        [2.0, 1.0], (Constant([45.0, 60.0]),)
+    )
+
     _push_fd!(
         "truncated_ad_safe Gamma parameters with an upper bound only",
         (θ, o) -> sum(
