@@ -128,18 +128,36 @@ function _all_bits(@nospecialize(T))
 end
 
 # The value of `call` at `θ` and its Jacobian, for the reverse rules. `call`
-# returns a vector and leaves the result itself in `out`. The value comes from
-# the plain numbers and each input is differentiated on its own. ForwardDiff
-# settles a comparison of equal values by their partials, so a point equal to a
-# constant, such as a bound, would otherwise fall on the wrong side of it.
+# returns a vector and leaves the result itself in `out`. The first `n` of `θ`
+# are the law's numbers and `args` the plain arguments.
+#
+# One ForwardDiff pass carries every input, but ForwardDiff settles a comparison
+# of equal values by their partials, so a point equal to a constant of the law,
+# such as a bound, can fall on the wrong side of it. Where an argument equals a
+# number of the law, or the pass disagrees with the plain value, each input is
+# differentiated on its own instead.
 function _value_and_columns(
-        forward::M, call::F, out, θ::Vector{Float64}
-    ) where {M, F}
+        forward::M, call::F, out, θ::Vector{Float64}, n::Int, args::A
+    ) where {M, F, A}
     call(θ)
     y = out[]
+    if !_among(view(θ, 1:n), args)
+        J = forward.jacobian(call, θ)::Matrix{Float64}
+        same(a, b) = isapprox(forward.value(a), b; rtol = 1.0e-10, nans = true)
+        all(splat(same), zip(out[], y)) && return y, J
+    end
     config = forward.JacobianConfig(call, θ, forward.Chunk{1}())
     return y, forward.jacobian(call, θ, config)::Matrix{Float64}
 end
+
+# Whether any number in `x` equals one of `numbers`.
+_among(numbers, x::Real) = x in numbers
+_among(numbers, x::AbstractArray) = any(v -> _among(numbers, v), x)
+_among(numbers, ::Tuple{}) = false
+function _among(numbers, x::Tuple)
+    return _among(numbers, first(x)) || _among(numbers, Base.tail(x))
+end
+_among(numbers, x) = false
 
 # The floats in a law's fields, which are what a reverse rule differentiates:
 # unlike its `params`, they are what the backend holds cotangents for.

@@ -55,7 +55,10 @@ function _value_and_jacobian(f::F, dist::Annotation, args::A) where {F, A}
         out[] = y
         return y isa Real ? [y] : vec(y)
     end
-    y, J = _value_and_columns(ForwardDiff, call, out, θ)
+    y, J = _value_and_columns(
+        ForwardDiff, call, out, θ, length(_inputs(dist)),
+        last(_rebuild(θ, dist, args))
+    )
     return y::R, J
 end
 

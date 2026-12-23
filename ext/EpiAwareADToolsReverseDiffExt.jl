@@ -166,8 +166,7 @@ _value(x::Union{TrackedReal, TrackedArray}) = ReverseDiff.value(x)
 _value(x::AbstractArray{<:TrackedReal}) = map(ReverseDiff.value, x)
 
 # `_value` of each leaf: the law's parameters first, then each taped argument.
-function _evaluate(node::_Forward, values)
-    n = length(_parameters(node.law))
+function _arguments(node::_Forward, values, n)
     used = Ref(n)
     args = map(node.args, node.slots) do arg, taped
         taped || return arg
@@ -176,6 +175,12 @@ function _evaluate(node::_Forward, values)
         used[] += length(arg)
         return reshape(values[first:used[]], size(arg))
     end
+    return args
+end
+
+function _evaluate(node::_Forward, values)
+    n = length(_parameters(node.law))
+    args = _arguments(node, values, n)
     return node.f(_with_parameters(node.law, values[1:n]), args...)
 end
 
@@ -187,8 +192,10 @@ function _forward!(node::_Forward, values::Vector{Float64})
         out[] = y
         return y isa Real ? [y] : vec(y)
     end
+    n = length(_parameters(node.law))
     y, node.jacobian[] = _value_and_columns(
-        ReverseDiff.ForwardDiff, call, out, values
+        ReverseDiff.ForwardDiff, call, out, values, n,
+        _arguments(node, values, n)
     )
     return y isa Real ? Float64(y) : map(Float64, y)
 end

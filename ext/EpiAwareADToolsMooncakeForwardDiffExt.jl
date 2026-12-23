@@ -65,7 +65,9 @@ function _value_and_jacobian(f::F, dist::D, args::A) where {F, D, A}
         out[] = y
         return y isa Real ? [y] : vec(y)
     end
-    y, J = _value_and_columns(ForwardDiff, call, out, θ)
+    y, J = _value_and_columns(
+        ForwardDiff, call, out, θ, n, map(_unwrap, args)
+    )
     R = Base.promote_op(f, D, map(a -> typeof(_unwrap(a)), args)...)
     return y::R, J, n
 end
