@@ -270,6 +270,10 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             ("lower bound", θ -> Uniform(0.5, θ[1] + 1.0), 0.5),
             ("upper bound", θ -> Uniform(θ[1] - 0.5, 2.0), 2.0),
             (
+                "computed upper bound",
+                θ -> Uniform(θ[1] - 0.5, 0.5 + 1.0), 1.5,
+            ),
+            (
                 "lower truncation",
                 θ -> truncated(LogNormal(θ[1], 1.0), 0.5, 6.0), 0.5,
             ),
