@@ -84,3 +84,39 @@ let positive = collect(range(0.5, 20.0; length = 50)),
         end
     end
 end
+
+SUITE["Delay model"] = BenchmarkGroup()
+
+# Daily counts of a right-truncated delay, scored as a model would. It is timed
+# whole, as a cost in how the hooks are called need not show in them one at a
+# time. Allocations are recorded too, and should not grow with the rows.
+function _delay_loglik(p, rows)
+    lp = zero(eltype(p))
+    for (y, D, x) in rows
+        d = truncated_ad_safe(LogNormal(p[1] + p[2] * x, p[3]); upper = D)
+        lp += log(cdf_ad_safe(d, y + 1) - cdf_ad_safe(d, y))
+    end
+    return lp
+end
+
+let θ = [1.3, -0.4, 0.55],
+        rows = [
+        (Float64(i % 7), Float64(8 + i % 40), Float64(i % 2))
+            for i in 1:1000
+    ]
+
+    group = SUITE["Delay model"]["right truncated LogNormal"] = BenchmarkGroup()
+    group["value"] = @benchmarkable _delay_loglik($θ, $rows) seconds = 1
+    for (name, backend) in (
+            "Enzyme reverse" => AutoEnzyme(;
+                mode = Enzyme.Reverse, function_annotation = Enzyme.Const
+            ),
+            "Mooncake reverse" => AutoMooncake(; config = nothing),
+        )
+        data = DI.Constant(rows)
+        prep = DI.prepare_gradient(_delay_loglik, backend, θ, data)
+        group[name] = @benchmarkable DI.gradient(
+            _delay_loglik, $prep, $backend, $θ, $data
+        ) seconds = 1
+    end
+end

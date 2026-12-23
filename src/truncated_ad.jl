@@ -283,7 +283,26 @@ end
 function logccdf_ad_safe(d::Truncated, x::Real)
     return last(_call(_truncated_logtails, d, x))
 end
-cdf_ad_safe(d::Truncated, x::Real) = exp(logcdf_ad_safe(d, x))
+# Whether `(F(x) - lcdf) / tp` from the stored mass is accurate: a window that
+# starts below the median and holds more than 1e-6. A compiled tape takes the
+# log route, which chooses again on replay.
+function _linear_mass(d::Truncated, x::Real)
+    (_is_taped(x) || _is_taped(d.lcdf) || _is_taped(d.tp)) && return false
+    return primal(d.lcdf) < 0.5 && primal(d.tp) > 1.0e-6
+end
+
+function _truncated_cdf(d::Truncated, x::Real)
+    T = float(promote_type(typeof(d.lcdf), typeof(d.tp), typeof(x)))
+    _survival_is_one(d, x) && return zero(T)
+    !isnothing(d.upper) && x >= d.upper && return one(T)
+    F = _call(cdf_ad_safe, d.untruncated, x)
+    return _as_type(T, (F - d.lcdf) / d.tp)
+end
+
+function cdf_ad_safe(d::Truncated, x::Real)
+    _linear_mass(d, x) && return _truncated_cdf(d, x)
+    return exp(logcdf_ad_safe(d, x))
+end
 ccdf_ad_safe(d::Truncated, x::Real) = exp(logccdf_ad_safe(d, x))
 
 # The stock `logpdf` of a `Truncated` checks the window where a compiled tape
