@@ -283,34 +283,43 @@ end
 function logccdf_ad_safe(d::Truncated, x::Real)
     return last(_call(_truncated_logtails, d, x))
 end
-# Whether `(F(x) - lcdf) / tp` from the stored mass is accurate: a window that
-# starts below the median and holds more than 1e-6. A compiled tape takes the
-# log route, which chooses again on replay.
+# Whether `(F(x) - lcdf) / tp` from the stored mass is accurate at `x`: strictly
+# inside a window that starts below the median and holds more than 1e-6. The
+# bounds are compared by value, as a dual compares by its partials too. With
+# the point or anything in the law on a compiled tape, the log route is taken,
+# which chooses again on replay.
 function _linear_mass(d::Truncated, x::Real)
     (_is_taped(x) || _is_taped(d.lcdf) || _is_taped(d.tp)) && return false
-    return primal(d.lcdf) < 0.5 && primal(d.tp) > 1.0e-6
+    (_is_taped(d.lower) || _is_taped(d.upper)) && return false
+    _holds_tape(d.untruncated) && return false
+    primal(d.lcdf) < 0.5 && primal(d.tp) > 1.0e-6 || return false
+    !isnothing(d.lower) && primal(x) <= primal(d.lower) && return false
+    return isnothing(d.upper) || primal(x) < primal(d.upper)
 end
 
 function _truncated_cdf(d::Truncated, x::Real)
     T = float(promote_type(typeof(d.lcdf), typeof(d.tp), typeof(x)))
-    _survival_is_one(d, x) && return zero(T)
-    !isnothing(d.upper) && x >= d.upper && return one(T)
     F = _call(cdf_ad_safe, d.untruncated, x)
     return _as_type(T, (F - d.lcdf) / d.tp)
 end
 
 function cdf_ad_safe(d::Truncated, x::Real)
     _linear_mass(d, x) && return _truncated_cdf(d, x)
-    return exp(logcdf_ad_safe(d, x))
+    return _cdf_from_log(d, x)
 end
+
 # `1 - F` is good to 1e-6 relative down to a survival of 1e-6.
 function ccdf_ad_safe(d::Truncated, x::Real)
     if _linear_mass(d, x)
         q = 1 - _truncated_cdf(d, x)
         primal(q) > 1.0e-6 && return q
     end
-    return exp(logccdf_ad_safe(d, x))
+    return _ccdf_from_log(d, x)
 end
+
+# Out of line, as Enzyme otherwise pays for the log route when it is not taken.
+@noinline _cdf_from_log(d, x) = exp(logcdf_ad_safe(d, x))
+@noinline _ccdf_from_log(d, x) = exp(logccdf_ad_safe(d, x))
 
 # The stock `logpdf` of a `Truncated` checks the window where a compiled tape
 # records, so the side is chosen here instead.

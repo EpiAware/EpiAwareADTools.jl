@@ -706,7 +706,6 @@ julia> round(pdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
 """
 pdf_ad_safe(dist, t::Real) = _edged(_pdf_at, dist, t)
 
-# From the log density, which gives the limits at the edges of the support.
 function pdf_ad_safe(dist::Exponential, t::Real)
     return _replayed(t, scale(dist)) do v, θ
         primal(v) < 0 || primal(v) == Inf ||
@@ -715,6 +714,7 @@ function pdf_ad_safe(dist::Exponential, t::Real)
     end
 end
 
+# From the log density, which gives the limits at the edges of the support.
 function pdf_ad_safe(dist::Beta, t::Real)
     return _replayed(_density_exp, logpdf_ad_safe(dist, t))
 end
