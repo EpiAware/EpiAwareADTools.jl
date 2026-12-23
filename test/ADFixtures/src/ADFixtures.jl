@@ -941,6 +941,16 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         (θ, _o) -> quantile_ad_safe(InverseGamma(θ[1], θ[2]), θ[3]),
         [3.5, 2.0, 0.4], (Constant(obs),)
     )
+    # Enzyme reverse once returned a wrong gradient for this quantile, and the
+    # fault depended on how the hooks were inlined, so it is checked at several
+    # points.
+    for θ in ([3.0, 2.0, 0.6], [2.0, 1.0, 0.1], [6.0, 5.0, 0.9])
+        _push_fd!(
+            "quantile_ad_safe InverseGamma $θ",
+            (θ, _o) -> quantile_ad_safe(InverseGamma(θ[1], θ[2]), θ[3]),
+            θ, (Constant(obs),)
+        )
+    end
     _push_fd!(
         "quantile_ad_safe Chi",
         (θ, _o) -> quantile_ad_safe(Chi(θ[1]), θ[2]),
