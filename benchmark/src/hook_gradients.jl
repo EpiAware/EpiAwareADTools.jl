@@ -75,7 +75,8 @@ let positive = collect(range(0.5, 20.0; length = 50)),
             data = DI.Constant(xs)
             prep = try
                 DI.prepare_gradient(f, backend, θ, data)
-            catch
+            catch err
+                @warn "Skipping $backend_name for $name" exception = err
                 continue
             end
             group[backend_name] = @benchmarkable DI.gradient(

@@ -303,7 +303,14 @@ function cdf_ad_safe(d::Truncated, x::Real)
     _linear_mass(d, x) && return _truncated_cdf(d, x)
     return exp(logcdf_ad_safe(d, x))
 end
-ccdf_ad_safe(d::Truncated, x::Real) = exp(logccdf_ad_safe(d, x))
+# `1 - F` is good to 1e-6 relative down to a survival of 1e-6.
+function ccdf_ad_safe(d::Truncated, x::Real)
+    if _linear_mass(d, x)
+        q = 1 - _truncated_cdf(d, x)
+        primal(q) > 1.0e-6 && return q
+    end
+    return exp(logccdf_ad_safe(d, x))
+end
 
 # The stock `logpdf` of a `Truncated` checks the window where a compiled tape
 # records, so the side is chosen here instead.

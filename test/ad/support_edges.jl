@@ -218,6 +218,38 @@ end
     @test ccdf_ad_safe(Gamma(1.0, 1.0), 200.0) ≈ exp(-200)
 end
 
+@testitem "survival either side of the change of route" tags = [:ad] begin
+    using EpiAwareADTools, Distributions, ForwardDiff
+
+    # The Gamma survival changes route at `x = θ (k + 4√k + 8)`.
+    for k in (0.1, 2.0, 50.0), side in (0.999999, 1.000001)
+        p = [k, 1.7, side * 1.7 * (k + 4 * sqrt(k) + 8)]
+        hook(q) = ccdf_ad_safe(Gamma(q[1], q[2]), q[3])
+        ref(q) = exp(logccdf_ad_safe(Gamma(q[1], q[2]), q[3]))
+        @test hook(p) ≈ ref(p) rtol = 1.0e-6
+        @test ForwardDiff.gradient(hook, p) ≈
+            ForwardDiff.gradient(ref, p) rtol = 1.0e-4
+    end
+
+    # A truncated law changes route at a survival of 1e-6.
+    top = 30.0
+    for q in (2.0e-6, 5.0e-7)
+        law = LogNormal(1.0, 0.5)
+        x = quantile(law, (1 - q) * cdf(law, top))
+        hook(p) = ccdf_ad_safe(
+            truncated_ad_safe(LogNormal(p[1], p[2]); upper = top), x
+        )
+        ref(p) = (
+            cdf(LogNormal(p[1], p[2]), top) -
+                cdf(LogNormal(p[1], p[2]), x)
+        ) / cdf(LogNormal(p[1], p[2]), top)
+        p = big.([1.0, 0.5])
+        @test hook([1.0, 0.5]) ≈ ref(p) rtol = 1.0e-6
+        @test ForwardDiff.gradient(hook, [1.0, 0.5]) ≈
+            ForwardDiff.gradient(ref, p) rtol = 1.0e-4
+    end
+end
+
 @testitem "a law of a user's own with mass at infinity" tags = [:ad] begin
     using EpiAwareADTools, Distributions, ForwardDiff
 

@@ -2,9 +2,11 @@
 # A function that picks a tail or a series from its values is called through
 # `_replayed`, which the ReverseDiff extension records as one node, so the
 # choice is made again on every replay.
+
 # Every splat here and in the closures below names its length, as Julia does not
 # otherwise specialise on arguments it only passes on, and Enzyme is then left
 # with a dynamic call.
+
 _replayed(f::F, args::Vararg{Any, N}) where {F, N} = f(args...)
 
 # Whether `x` is a number on a ReverseDiff tape.
