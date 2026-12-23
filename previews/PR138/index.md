@@ -1,6 +1,6 @@
 # EpiAwareADTools
 
-Automatic-differentiation safety machinery for the EpiAware modelling stack.
+Get correct gradients through distribution functions, such as the Gamma CDF, with any of Julia's main automatic differentiation packages.
 
 ## Why EpiAwareADTools?
 - Gradient-based inference needs every density, CDF and quantile in a model to differentiate, and several functions in `Distributions.jl` and `SpecialFunctions.jl` do not.

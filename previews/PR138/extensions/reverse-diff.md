@@ -12,13 +12,11 @@ primal(x::TrackedReal) = primal(ReverseDiff.value(x))
 
 Reading `.value` off a tape entry records no operation, so a value stripped this way stays a constant. That is the behaviour a non-differentiable hyperparameter wants. [`fixed_draw`](/lib/public#EpiAwareADTools.fixed_draw) delegates to [`primal`](/lib/public#EpiAwareADTools.primal) and so inherits it.
 
-Twenty-one `@grad_from_chainrules` registrations: seven each for `_gamma_cdf`, `_gamma_logccdf` and `_beta_cdf`, one for every non-trivial subset of tracked and untracked arguments, for example
+Tracked methods for the CDF primitives, `matrix_exp`, `matrix_expm1` and [`psd_sqrt`](/lib/public#EpiAwareADTools.psd_sqrt), each recorded through [`track_rrule`](/lib/public#EpiAwareADTools.track_rrule).
 
-```julia
-@grad_from_chainrules _gamma_cdf(k::TrackedReal, θ::Real, x::Real)
-```
+A compiled tape records one point and is replayed at others. `track_rrule` works out the value and the derivative again on each replay. `ReverseDiff.@grad_from_chainrules` keeps the derivative of the recording, so it is not used.
 
-The full seven per primitive are needed because `@grad_from_chainrules` is signature-specific rather than abstract, so a mixed call that no registration matches falls through. One more lifts the rule for [`psd_sqrt`](/lib/public#EpiAwareADTools.psd_sqrt) on a tracked matrix, `@grad_from_chainrules psd_sqrt(Σ::TrackedArray)`.
+A replayed tape still keeps any branch Julia took outside these rules when it was recorded.
 
 ## What fails without it
 

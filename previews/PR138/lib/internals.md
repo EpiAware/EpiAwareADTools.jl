@@ -45,7 +45,7 @@ Documentation for `EpiAwareADTools`'s internal interface.
 EpiAwareADTools._NonDifferentiable
 
 ```julia
-struct _NonDifferentiable{F}
+struct _NonDifferentiable{F, A}
 ```
 
 A callable wrapper holding a function out of differentiation.
@@ -57,14 +57,12 @@ A callable wrapper holding a function out of differentiation.
 **Fields**
 - `f::Any`
 
+- `accept::Any`
+
 EpiAwareADTools._beta_cdf
 
 ```julia
-_beta_cdf(
-    α::Real,
-    β::Real,
-    x::Real
-) -> Union{ReverseDiff.TrackedArray, ReverseDiff.TrackedReal{V, _A, Nothing} where {V<:Real, _A<:Real}}
+_beta_cdf(α::Real, β::Real, x::Real) -> Any
 
 ```
 
@@ -104,11 +102,7 @@ The `x <= 0`/`x >= 1` branches return the same constant `(Ω, 0, 0, 0)` / `(Ω, 
 EpiAwareADTools._beta_logccdf
 
 ```julia
-_beta_logccdf(
-    α::Real,
-    β::Real,
-    x::Real
-) -> Union{ReverseDiff.TrackedArray, ReverseDiff.TrackedReal{V, _A, Nothing} where {V<:Real, _A<:Real}}
+_beta_logccdf(α::Real, β::Real, x::Real) -> Any
 
 ```
 
@@ -132,11 +126,7 @@ Primal value and analytical partials `(Ω, dα, dβ, dx)` for [`_beta_logccdf`](
 EpiAwareADTools._beta_logcdf
 
 ```julia
-_beta_logcdf(
-    α::Real,
-    β::Real,
-    x::Real
-) -> Union{ReverseDiff.TrackedArray, ReverseDiff.TrackedReal{V, _A, Nothing} where {V<:Real, _A<:Real}}
+_beta_logcdf(α::Real, β::Real, x::Real) -> Any
 
 ```
 
@@ -199,11 +189,7 @@ $$\frac{∂ \log Q}{∂a} = \log z - ψ(a) + \frac{S'}{S}$$
 EpiAwareADTools._gamma_cdf
 
 ```julia
-_gamma_cdf(
-    k::Real,
-    θ::Real,
-    x::Real
-) -> Union{ReverseDiff.TrackedArray, ReverseDiff.TrackedReal{V, _A, Nothing} where {V<:Real, _A<:Real}}
+_gamma_cdf(k::Real, θ::Real, x::Real) -> Any
 
 ```
 
@@ -249,18 +235,14 @@ _gamma_logQ(a::Real, z::Real) -> Tuple{Any, Any}
 
 Accurate `log(Q(a, z))`, the log of the regularised UPPER incomplete gamma `Q(a, z) = 1 - P(a, z)`, for [`_gamma_logccdf`](/lib/internals#EpiAwareADTools._gamma_logccdf) and its value-and-partials companion.
 
-`SpecialFunctions.gamma_inc` returns `(P, Q)` from independent series/continued-fraction evaluations rather than by subtracting `P` from `1`, so its own `Q` output stays a representable, accurate value far beyond where `log1p(-P)` underflows — `P` rounds to exactly `1` in the working float type well before `Q` itself underflows to `0`. `log(Q)` is read directly from that output while it stays representable; once `Q` itself underflows, the log-space form `loggamma(a, z) - loggamma(a)` (the log of the _unnormalised_ upper incomplete gamma over `log Γ(a)`, itself finite far beyond that point) takes over. This mirrors the branch structure `StatsFuns._gammalogccdf` uses for the stock (non-differentiable) evaluator, so the two agree at implementation tolerance across the whole domain rather than only where `log1p(-P)` happens to hold up.
+`SpecialFunctions.gamma_inc` returns `(P, Q)` from independent series/continued-fraction evaluations rather than by subtracting `P` from `1`, so its own `Q` output stays a representable, accurate value far beyond where `log1p(-P)` underflows — `P` rounds to exactly `1` in the working float type well before `Q` itself underflows to `0`. `log(Q)` is read directly from that output while it stays representable; once `Q` itself underflows, it is `z^(a-1) e^(-z) S / Γ(a)`, with `S` from `_upper_gamma_tail_series`. `SpecialFunctions.loggamma(a, z)` throws there for a large shape.
 
 Returns `(log(Q), Q)`, with `Q` taken straight from `gamma_inc` rather than recovered as `exp(log(Q))` — exponentiating costs `|log Q| * eps` relative error and lands in the subnormals well before `gamma_inc`'s own `Q` does — so [`_gamma_logccdf_value_and_partials`](/lib/internals#EpiAwareADTools._gamma_logccdf_value_and_partials) can divide by the accurate survival.
 
 EpiAwareADTools._gamma_logccdf
 
 ```julia
-_gamma_logccdf(
-    k::Real,
-    θ::Real,
-    x::Real
-) -> Union{ReverseDiff.TrackedArray, ReverseDiff.TrackedReal{V, _A, Nothing} where {V<:Real, _A<:Real}}
+_gamma_logccdf(k::Real, θ::Real, x::Real) -> Any
 
 ```
 
@@ -288,11 +270,7 @@ The `x <= 0` branch returns the same constant `(0, 0, 0, 0)` [`_gamma_cdf_value_
 EpiAwareADTools._gamma_logcdf
 
 ```julia
-_gamma_logcdf(
-    k::Real,
-    θ::Real,
-    x::Real
-) -> Union{ReverseDiff.TrackedArray, ReverseDiff.TrackedReal{V, _A, Nothing} where {V<:Real, _A<:Real}}
+_gamma_logcdf(k::Real, θ::Real, x::Real) -> Any
 
 ```
 

@@ -1,6 +1,6 @@
 # EpiAwareADTools.jl
 
-> Automatic-differentiation safety machinery for the EpiAware modelling stack.
+> Get correct gradients through distribution functions, such as the Gamma CDF, with any of Julia's main automatic differentiation packages.
 
 Base URL: https://epiawareadtools.epiaware.org/previews/PR138/
 
@@ -10,16 +10,19 @@ Repository: https://github.com/EpiAware/EpiAwareADTools.jl. Load only the indivi
 
 Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc EpiAwareADTools.<symbol>`.
 
+- `Constant`: An argument of `forward_differentiated` that carries no derivative, such as a vector of days that are data.
 - `ad_eltype`: Resolve the element type a parameter-dependent accumulator should be seeded at, so a derivative threaded through it is not silently severed.
 - `ccdf_ad_safe`: AD-safe `ccdf(dist, u)`: the survival ``1 - F(u)``.
 - `cdf_ad_safe`: AD-safe `cdf(dist, u)` companion to `logcdf_ad_safe`.
 - `dynamicppl_runtime_activity`: The Enzyme `mode` with runtime activity set, for differentiating the evaluation of a DynamicPPL model.
 - `fixed_draw`: Pin a draw as a fixed, non-differentiated realisation for the reparameterisation trick.
+- `forward_differentiated`: `f(dist, args...)`, differentiated in forward mode inside a reverse pass.
 - `has_own_method`: Whether `f` has a method for the argument types `types` whose first argument has a declared type.
 - `logccdf_ad_safe`: AD-safe `logccdf(dist, u)`: the log survival ``\log(1 - F(u))``.
 - `logcdf_ad_safe`: AD-safe `logcdf(dist, u)` for use inside differentiable integrands.
 - `logpdf_ad_safe`: AD-safe `logpdf(dist, t)`, the log-density companion to `pdf_ad_safe`.
 - `logsumexp_stream`: A differentiable streaming log-sum-exp accumulator over an unbounded discrete support.
+- `map_params`: Rebuild a law with `g` applied to each of its real parameters.
 - `matrix_exp`: The matrix exponential `exp(A)` of a square real matrix, by scaling and squaring with a Taylor inner series.
 - `matrix_exp_frechet`: The Fréchet derivative of `matrix_exp` at `A` in the direction `E`: the upper-right block of `exp([A E; 0 A])`.
 - `matrix_exp_scaled`: `exp(A)` as a pair `(E, logscale)` with `exp(A) = E * exp(logscale)`.
@@ -28,14 +31,15 @@ Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc 
 - `pdf_ad_safe`: AD-safe `pdf(dist, t)` for a component density inside a differentiable quadrature.
 - `primal`: Strip any AD wrapper (ForwardDiff `Dual`, ReverseDiff `TrackedReal`, Enzyme/Mooncake duals) from a scalar, returning its underlying primal value.
 - `primal_distribution`: Rebuild a distribution with its parameters stripped to their primal values via the type's positional constructor.
-- `psd_sqrt`: A square root ``S`` of the positive semi-definite matrix `Σ`, ``S S^\top = \Sigma``: the pivoted Cholesky factor of `Σ` put back in the original order.
+- `psd_sqrt`: The lower triangular square root ``S`` of a positive semi-definite matrix `Σ`, ``S S^\top = \Sigma``: its Cholesky factor, in the given order, with a zero column wherever a variable is a linear combination of those before it.
 - `quantile_ad_safe`: AD-safe `quantile(dist, p)` for differentiating quantiles with respect to both distribution parameters and `p`.
 - `safe_partype`: The element type that the parameters of `d` carry, so a buffer or accumulator built from `d` can hold a ForwardDiff dual or a ReverseDiff tracked value.
+- `track_rrule`: Record one call of `f` on a ReverseDiff tape, differentiated by `ChainRulesCore.rrule(f, args...)`.
 - `truncated_ad_safe`: AD-safe `truncated(dist, lower, upper)`.
 
 ## Overview
 
-- [Home](index.md): Automatic-differentiation safety machinery for the EpiAware modelling stack.
+- [Home](index.md): Get correct gradients through distribution functions, such as the Gamma CDF, with any of Julia's main automatic differentiation packages.
 - [Release notes](release-notes.md): Every release of this package is published as a GitHub release.
 
 ## Tutorials
@@ -55,9 +59,11 @@ Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc 
 - [ChainRulesCore](extensions/chain-rules-core.md): `EpiAwareADToolsChainRulesCoreExt` loads when `ChainRulesCore` is loaded alongside `EpiAwareADTools`.
 - [ChainRulesCore + Enzyme](extensions/enzyme-chain-rules-core.md): `EpiAwareADToolsEnzymeChainRulesCoreExt` loads when `ChainRulesCore` and `Enzyme` are loaded alongside `EpiAwareADTools`.
 - [ChainRulesCore + Mooncake](extensions/mooncake.md): `EpiAwareADToolsMooncakeExt` loads when `ChainRulesCore` and `Mooncake` are both loaded alongside `EpiAwareADTools`.
+- [ChainRulesCore + ReverseDiff](extensions/reverse-diff.md): `EpiAwareADToolsReverseDiffExt` loads when `ReverseDiff` is loaded alongside `EpiAwareADTools`.
 - [Enzyme](extensions/enzyme.md): `EpiAwareADToolsEnzymeExt` loads when `Enzyme` is loaded alongside `EpiAwareADTools`.
+- [Enzyme + ForwardDiff](extensions/enzyme-forward-diff.md): `EpiAwareADToolsEnzymeForwardDiffExt` loads when `Enzyme` and `ForwardDiff` are both loaded alongside `EpiAwareADTools`.
 - [ForwardDiff](extensions/forward-diff.md): `EpiAwareADToolsForwardDiffExt` loads when `ForwardDiff` is loaded alongside `EpiAwareADTools`.
-- [ReverseDiff](extensions/reverse-diff.md): `EpiAwareADToolsReverseDiffExt` loads when `ReverseDiff` is loaded alongside `EpiAwareADTools`.
+- [ForwardDiff + Mooncake](extensions/mooncake-forward-diff.md): `EpiAwareADToolsMooncakeForwardDiffExt` loads when `ForwardDiff` and `Mooncake` are both loaded alongside `EpiAwareADTools`.
 - [SurvivalDistributions](extensions/survival-distributions.md): `EpiAwareADToolsSurvivalDistributionsExt` loads when `SurvivalDistributions` is loaded alongside `EpiAwareADTools`.
 
 ## Benchmarks

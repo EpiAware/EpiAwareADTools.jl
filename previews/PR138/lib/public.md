@@ -53,6 +53,29 @@ julia> EpiAwareADTools.primal(3.0)
 3.0
 ```
 
+## `Constant`
+
+An argument of [`forward_differentiated`](@ref) that carries no derivative,
+such as a vector of days that are data. Mooncake cannot tell that for itself,
+and differentiates `f` directly when a float array argument is not marked. The
+derivative in a marked argument is zero.
+
+# Fields
+- `value`: the argument, as `f` receives it.
+
+# Examples
+```jldoctest
+julia> using EpiAwareADTools: forward_differentiated, Constant
+
+julia> using Distributions
+
+julia> masses(d, days) = [cdf(d, t) - cdf(d, t - 1) for t in days];
+
+julia> forward_differentiated(masses, LogNormal(1.0, 0.5), Constant([1.0])) ==
+       masses(LogNormal(1.0, 0.5), [1.0])
+true
+```
+
 ## `ad_eltype`
 
 Resolve the element type a parameter-dependent accumulator should be
@@ -139,6 +162,10 @@ Same dispatch idea: route `Gamma` through [`_gamma_cdf`](@ref) so a CDF
 evaluation remains differentiable under reverse-mode AD in its shape/scale. A
 downstream numeric kernel that evaluates components through this hook can add a
 method for a component type with a non-AD-safe `cdf`.
+
+A `Poisson`, `NegativeBinomial` or `Binomial` CDF differentiates in its rate or
+success probability. At a rate of `0`, or a probability of `0` or `1`, that
+gradient is `0`, as for a `Gamma` or `Beta` at the edge of its support.
 
 An extension point: a wrapper package adds methods the same way as
 [`pdf_ad_safe`](@ref).
@@ -230,6 +257,42 @@ julia> length(z)
 # See also
 - [`primal`](@ref): the mirror-image tape-strip this delegates to
 - [`ad_eltype`](@ref): the matching accumulator element-type resolver
+
+## `forward_differentiated`
+
+`f(dist, args...)`, differentiated in forward mode inside a reverse pass.
+
+On a reverse backend the call is one rule: its derivatives come from a
+`ForwardDiff` pass and are pulled back from there. Enzyme and Mooncake have a
+rule for a law held in plain bits, taken in its floating point fields, when
+ForwardDiff is loaded. On ReverseDiff the law is rebuilt with
+[`map_params`](@ref), which a law of your own needs a method for, and the call
+is one node whose value and derivatives are worked out again on every replay of
+a compiled tape, so choices `f` makes from values, such as an integration
+range, are made again too. Plain and forward-mode calls are `f(dist, args...)`.
+
+`f` returns a number or a vector of numbers. A function with captured values,
+whether `f` or one held by `dist`, is not reached by the pass, so such a call
+is differentiated as if `forward_differentiated` were not there.
+
+# Arguments
+- `f`: the function, which must accept `ForwardDiff.Dual` parameters.
+- `dist`: the law.
+- `args`: passed to `f`; numbers or arrays of numbers on the tape get
+  derivatives too. Wrap data in [`Constant`](@ref).
+
+# Examples
+```jldoctest
+julia> using EpiAwareADTools: forward_differentiated
+
+julia> using Distributions
+
+julia> masses(d, days) = [cdf(d, t) - cdf(d, t - 1) for t in days];
+
+julia> forward_differentiated(masses, LogNormal(1.0, 0.5), 1:3) ==
+       masses(LogNormal(1.0, 0.5), 1:3)
+true
+```
 
 ## `has_own_method`
 
@@ -337,12 +400,13 @@ AD-safe `logpdf(dist, t)`, the log-density companion to [`pdf_ad_safe`](@ref).
 Generic dispatch falls through to `Distributions.logpdf`. Methods exist where the
 stock log-density breaks under the supported AD backends or leaks `NaN`
 partials:
-- `Beta` evaluates `(α - 1) log t + (β - 1) log1p(-t) - logbeta(α, β)` directly,
-  so it never reaches the `xlog1py` rule that Enzyme differentiates wrongly in
-  its first argument.
+- `Beta` evaluates `(α - 1) log t + (β - 1) log1p(-t) - logbeta(α, β)` inside
+  the support and returns `-Inf` outside it.
 - The positive-support families (`Gamma`, `Erlang`, `InverseGamma`, `Chi`,
-  `Chisq`, `BetaPrime`, `FDist`) return a typed `-Inf` at `t <= 0` rather than
-  throwing or producing `NaN` partials.
+  `Chisq`, `BetaPrime`, `FDist`, `LogNormal`, `Weibull`) return a typed `-Inf`
+  below zero rather than throwing or producing `NaN` partials.
+- At the edge of the support these and `Beta` return the limit of the log
+  density, which is `Inf` for a shape below one.
 - `AffineDistribution` and `UnivariateMixture` compose over the inner hook, and
   `Skellam` returns `-Inf` off the integers.
 
@@ -368,13 +432,18 @@ A differentiable streaming log-sum-exp accumulator over an unbounded
 discrete support.
 
 `logsumexp_stream(log_term)` computes `log(Σ_{k≥0} exp(log_term(k)))`
-without materialising the full term sequence: it accumulates with the
-classic running-maximum/rescale log-sum-exp identity, updated
-incrementally as each `log_term(k)` arrives for `k = 0, 1, 2, …`. It stops
+without materialising the full term sequence: it adds each `log_term(k)` to the
+running total in log space as it arrives, for `k = 0, 1, 2, …`. It stops
 only once the running total has been unchanged within `atol` for
 `min_stable_terms` CONSECUTIVE further terms — not at the first negligible
 term, which would silently truncate a heavy tail that dips low for a term
-or two and then recovers.
+or two and then recovers. A total that is still `-Inf` does not count as
+stable, so a series may start with any number of empty terms. One that is
+empty for all `max_terms` terms has the value `-Inf`.
+
+A compiled ReverseDiff tape keeps the number of terms it recorded. Each replay
+checks that the total still settles in them, and raises an error to say the
+tape should be recorded again if it does not.
 
 This is still a fixed-lookahead rule, not a proof of convergence: a
 sequence with a genuine plateau of `min_stable_terms` or more consecutive
@@ -426,6 +495,36 @@ true
 
 julia> result.converged
 true
+```
+
+## `map_params`
+
+Rebuild a law with `g` applied to each of its real parameters.
+
+The parameters are visited in a fixed order, so a `g` that collects them and a
+`g` that hands new values back line up. Integers, such as a `Binomial` trial
+count, and absent bounds are left as they are. The law is rebuilt without
+argument checks.
+
+A `Truncated` or `Censored` maps its inner law, its bounds and the masses it
+stores, each as its own parameter. Add a method for a law of your own whose
+`params` do not match a constructor.
+
+# Arguments
+- `g`: applied to each real parameter; it returns the replacement value.
+- `d`: the law to rebuild.
+
+# Examples
+```jldoctest
+julia> using EpiAwareADTools: map_params
+
+julia> using Distributions
+
+julia> map_params(x -> 2x, Gamma(2.0, 1.0)) == Gamma(4.0, 2.0)
+true
+
+julia> map_params(x -> x + 1, truncated(Normal(0.0, 1.0); upper = 3.0)).upper
+4.0
 ```
 
 ## `matrix_exp`
@@ -563,7 +662,17 @@ Mooncake alike). This is the correct, deliberate consequence of "everything
 in this call is a constant" — never close over a value you still want
 differentiated.
 
+A compiled ReverseDiff tape is replayed at new values. A float, an array of
+floats, or those in a tuple, is then worked out again, still with no
+derivative, whether the values `f` reads are arguments or captured. Anything
+else, such as a count or a flag that picks a branch, is fixed in the tape. A
+replay that gives a new one throws an `ArgumentError`, unless
+`accept(recorded, new)` is `true`, when the recorded one is kept. For a count
+that only sizes a buffer, `accept = >=` lets it get smaller.
+
 # Arguments
+- `accept`: whether a replay may keep the recorded count or flag, given the
+  new one.
 - `f`: the function (or callable, including a struct's own constructor) to
   hold out of differentiation.
 
@@ -577,6 +686,11 @@ julia> frozen_midpoint = nondifferentiable(window_midpoint);
 
 julia> frozen_midpoint(0.0, 1.0)
 0.5
+
+julia> lags = nondifferentiable(x -> ceil(Int, x); accept = >=);
+
+julia> lags(2.4)
+3
 ```
 
 ## `pdf_ad_safe`
@@ -664,14 +778,9 @@ downstream package evaluate a non-differentiable quantity (such as a
 quadrature-window quantile) on an integration component without live `Dual` or
 `TrackedReal` parameters flowing into it.
 
-A wrapper distribution whose `params` flattens its inner distribution's
-parameters and appends its own — `Truncated` and `Censored` — cannot
-round-trip through the positional constructor, so each has its own method
-rebuilding the inner distribution recursively and re-applying the primal
-bounds through the public `truncated`/`censored`. Any other distribution
-whose `params` does not match its constructor raises an `ArgumentError`
-naming the type rather than a `MethodError` naming a constructor the caller
-never wrote.
+It is [`map_params`](@ref) with [`primal`](@ref), so a law of your own needs
+only a `map_params` method. A distribution whose `params` does not match its
+constructor raises an `ArgumentError` naming the type.
 
 There is no type bound on `d`, so a leaf implementing the univariate interface
 without subtyping `UnivariateDistribution` rebuilds too, provided its `params`
@@ -699,20 +808,22 @@ true
 
     psd_sqrt(Σ)
 
-A square root ``S`` of the positive semi-definite matrix `Σ`,
-``S S^\top = \Sigma``: the pivoted Cholesky factor of `Σ` put back in the
-original order.
+The lower triangular square root ``S`` of a positive semi-definite matrix
+`Σ`, ``S S^\top = \Sigma``: its Cholesky factor, in the given order, with a
+zero column wherever a variable is a linear combination of those before it.
 
-Unlike `cholesky`, it handles a singular `Σ`, such as the filtered
-covariance of a state that is observed exactly. Pivoted Cholesky calls
-LAPACK's `pstrf`, which Enzyme and Mooncake cannot differentiate, so each
-backend gets a rule. The rules hold the pivot order and the numerical rank
-of the primal fixed and differentiate the factor of the leading full-rank
-block, which is the derivative wherever the rank does not change.
+Unlike `cholesky`, it handles a singular `Σ`, such as the filtered covariance
+of a state that is observed exactly. A pivot counts as zero when it is below
+``\sqrt{\varepsilon}`` times the variance of its own variable, so variables on
+very different scales are all kept. The order never changes, so ``S`` is a
+smooth function of `Σ` wherever the rank does not change. The reverse and
+forward rules hold the rank of the primal fixed.
 
-Stands in for a pivoted Cholesky rule in LinearAlgebra's AD support; delete
-it once Enzyme and Mooncake differentiate `cholesky(::Symmetric,
-RowMaximum())` directly.
+With nearly duplicate variables the relative error in ``S S^\top`` is around
+``10^{-4}``, and can reach a few percent when several are nearly duplicates.
+
+`Σ` is read as `(Σ + Σ') / 2`. A `Σ` with an entry that is not finite, or one
+that is not positive semi-definite to within rounding, is an `ArgumentError`.
 
 # Arguments
 - `Σ`: a symmetric positive semi-definite matrix.
@@ -789,6 +900,40 @@ julia> safe_partype(2.5)
 Float64
 ```
 
+## `track_rrule`
+
+    track_rrule(f, args...)
+
+Record one call of `f` on a ReverseDiff tape, differentiated by
+`ChainRulesCore.rrule(f, args...)`.
+
+Both the value and the derivative are worked out again each time a compiled
+tape is replayed.
+`ReverseDiff.@grad_from_chainrules` keeps the derivative of the recording, so a
+replayed tape returns the gradient at the first point.
+
+Only what happens inside `f` is redone.
+A branch that the calling code takes from a tracked value is fixed on the tape
+when it is recorded, as for any compiled tape.
+
+Use it in a method of `f` for tracked arguments.
+The method exists once `ReverseDiff` is loaded.
+
+# Arguments
+- `f`: a function with an `rrule` for the values of `args`.
+- `args`: the arguments of `f`, at least one of them tracked by ReverseDiff.
+
+# Examples
+
+```julia
+using EpiAwareADTools: track_rrule
+using ReverseDiff: TrackedReal
+
+square(x::Real) = x^2
+# `ChainRulesCore.rrule(::typeof(square), x)` is defined as usual.
+square(x::TrackedReal) = track_rrule(square, x)
+```
+
 ## `truncated_ad_safe`
 
 AD-safe `truncated(dist, lower, upper)`.
@@ -812,7 +957,9 @@ stock methods.
 
 The result type depends only on whether each bound is `nothing`, never on its
 value, so the call infers: with no bounds the result is `dist` itself, and with
-any bound it is a `Truncated`. A bound exactly at the support edge is
+any bound it is a `Truncated`. On a compiled ReverseDiff tape with the point
+as an input, take the log density from [`logpdf_ad_safe`](@ref): the stock
+`logpdf` keeps the side of the window where the tape was recorded. A bound exactly at the support edge is
 treated as adding no mass, so its derivative is `0`. That is the derivative
 from outside
 the support. For a density that is positive at the edge, such as a `Uniform`,

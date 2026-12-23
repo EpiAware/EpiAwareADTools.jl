@@ -11,14 +11,12 @@ The package's other shared primitives (the tape-strip pair and the AD-safe evalu
 ```julia
 using EpiAwareADTools
 
-# Σ_{k≥0} exp(-k), a geometric series with ratio exp(-1); the exact closed
-# form is 1 / (1 - exp(-1)), so log of that is the reference value.
-result = logsumexp_stream(k -> -Float64(k))
-result.value ≈ log(1 / (1 - exp(-1))), result.converged
+# log(Σ_{k≥0} exp(-k))
+logsumexp_stream(k -> -Float64(k))
 ```
 
 ```ansi
-(true, true)
+(value = 0.4586751453870818, terms_used = 36, converged = true)
 ```
 
 It returns `(value, terms_used, converged)`. When `max_terms` is reached without stabilising, the default (`strict = true`) raises a descriptive error rather than silently returning a partial sum; `strict = false` instead returns the partial result with `converged = false`.

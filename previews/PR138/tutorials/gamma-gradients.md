@@ -1,139 +1,107 @@
 # Differentiating a Gamma CDF and quantile
 
-This tutorial differentiates a Gamma CDF and a Gamma quantile in the distribution parameters. It runs the same functions on every supported backend and checks each gradient against finite differences. The stock `Distributions.jl` functions do not differentiate in the Gamma shape, so the calls go through [`cdf_ad_safe`](/lib/public#EpiAwareADTools.cdf_ad_safe) and [`quantile_ad_safe`](/lib/public#EpiAwareADTools.quantile_ad_safe).
+This tutorial differentiates a Gamma CDF and a Gamma quantile in the distribution parameters. The stock `Distributions.jl` functions do not differentiate in the Gamma shape, so the calls go through [`cdf_ad_safe`](/lib/public#EpiAwareADTools.cdf_ad_safe) and [`quantile_ad_safe`](/lib/public#EpiAwareADTools.quantile_ad_safe).
 
 ## Packages used
+
+CairoMakie and AlgebraOfGraphics are used for plotting only.
 
 ```julia
 using EpiAwareADTools
 using Distributions
-using ADFixtures
+using ForwardDiff: ForwardDiff
 import DifferentiationInterface as DI
+using DifferentiationInterface: AutoForwardDiff
+using CairoMakie, AlgebraOfGraphics
 ```
 
-`ADFixtures` is this package's registry of test backends. It loads ForwardDiff, ReverseDiff, Mooncake and Enzyme and lists them as `(; name, backend)` pairs, which is the set the gradient tests and the [AD backend comparison](/benchmarks/ad-comparison#ad-comparison) run.
+## The gradient of a CDF
+
+The function takes the parameters `[shape, scale]` and a point `x`.
 
 ```julia
-backends = ADFixtures.backends()
-[b.name for b in backends]
-```
-
-```
-7-element Vector{String}:
- "ForwardDiff"
- "ReverseDiff (tape)"
- "ReverseDiff (compiled)"
- "Mooncake reverse"
- "Mooncake forward"
- "Enzyme reverse"
- "Enzyme forward"
-```
-
-## The functions
-
-Both functions take the parameter vector `θ = [shape, scale]` and return a scalar. The CDF is evaluated at `x = 3.0`, and the quantile at `p = 0.75`.
-
-```julia
-cdf_fn(θ) = cdf_ad_safe(Gamma(θ[1], θ[2]), 3.0)
-quantile_fn(θ) = quantile_ad_safe(Gamma(θ[1], θ[2]), 0.75)
+gamma_cdf(θ, x) = cdf_ad_safe(Gamma(θ[1], θ[2]), x)
 θ = [2.0, 1.5]
-cdf_fn(θ), quantile_fn(θ)
+cdf_gradient(x) = DI.gradient(θ -> gamma_cdf(θ, x), AutoForwardDiff(), θ)
+cdf_gradient(3.0)
 ```
 
 ```
-(0.5939941502901619, 4.038951793334544)
+2-element Vector{Float64}:
+ -0.2940046907462307
+ -0.3608940886309671
 ```
 
-On plain floats the hooks agree with the stock functions.
+A larger shape or scale makes values longer, so both derivatives are negative.
 
 ```julia
-cdf_fn(θ) ≈ cdf(Gamma(2.0, 1.5), 3.0),
-    quantile_fn(θ) ≈ quantile(Gamma(2.0, 1.5), 0.75)
-```
-
-```
-(true, true)
-```
-
-## A reference gradient
-
-A central finite difference needs no AD backend, so it is an independent check.
-
-```julia
-function central_difference(f, θ; h = 1.0e-6)
-    return map(eachindex(θ)) do i
-        up = copy(θ)
-        down = copy(θ)
-        up[i] += h
-        down[i] -= h
-        (f(up) - f(down)) / 2h
-    end
-end
-
-fd_cdf = central_difference(cdf_fn, θ)
-fd_quantile = central_difference(quantile_fn, θ)
-fd_cdf, fd_quantile
-```
-
-```
-([-0.2940046907040639, -0.36089408855799476], [1.8843007603130957, 2.692634528678184])
-```
-
-## Gradients on every backend
-
-One call per backend and function. The gradient of each is a vector, `[∂/∂shape, ∂/∂scale]`.
-
-```julia
-results = map(backends) do b
-    g_cdf = DI.gradient(cdf_fn, b.backend, θ)
-    g_quantile = DI.gradient(quantile_fn, b.backend, θ)
-    (;
-        backend = b.name,
-        cdf_gradient = round.(g_cdf; digits = 6),
-        quantile_gradient = round.(g_quantile; digits = 6),
-        cdf_error = maximum(abs, g_cdf .- fd_cdf),
-        quantile_error = maximum(abs, g_quantile .- fd_quantile),
+function draw_gradient(gradient, xs; xlabel, ylabel)
+    gradients = gradient.(xs)
+    curves = (
+        x = repeat(xs, 2),
+        value = [first.(gradients); last.(gradients)],
+        parameter = repeat(["shape", "scale"]; inner = length(xs)),
+    )
+    return draw(
+        data(curves) *
+            mapping(
+            :x => xlabel, :value => ylabel,
+            color = :parameter => "Parameter"
+        ) *
+            visual(Lines, linewidth = 2);
+        figure = (size = (600, 350),)
     )
 end
-results
+
+draw_gradient(
+    cdf_gradient, collect(0.1:0.1:12.0);
+    xlabel = "x", ylabel = "Derivative of the CDF"
+)
 ```
 
-```
-7-element Vector{@NamedTuple{backend::String, cdf_gradient::Vector{Float64}, quantile_gradient::Vector{Float64}, cdf_error::Float64, quantile_error::Float64}}:
- (backend = "ForwardDiff", cdf_gradient = [-0.294005, -0.360894], quantile_gradient = [1.884301, 2.692635], cdf_error = 7.297235038450367e-11, quantile_error = 1.1858904747086285e-8)
- (backend = "ReverseDiff (tape)", cdf_gradient = [-0.294005, -0.360894], quantile_gradient = [1.884301, 2.692635], cdf_error = 7.297235038450367e-11, quantile_error = 1.1858904747086285e-8)
- (backend = "ReverseDiff (compiled)", cdf_gradient = [-0.294005, -0.360894], quantile_gradient = [1.884301, 2.692635], cdf_error = 7.297235038450367e-11, quantile_error = 1.1858904747086285e-8)
- (backend = "Mooncake reverse", cdf_gradient = [-0.294005, -0.360894], quantile_gradient = [1.884301, 2.692635], cdf_error = 7.297235038450367e-11, quantile_error = 1.1858904747086285e-8)
- (backend = "Mooncake forward", cdf_gradient = [-0.294005, -0.360894], quantile_gradient = [1.884301, 2.692635], cdf_error = 7.297235038450367e-11, quantile_error = 1.1858904747086285e-8)
- (backend = "Enzyme reverse", cdf_gradient = [-0.294005, -0.360894], quantile_gradient = [1.884301, 2.692635], cdf_error = 7.297235038450367e-11, quantile_error = 1.1858904747086285e-8)
- (backend = "Enzyme forward", cdf_gradient = [-0.294005, -0.360894], quantile_gradient = [1.884301, 2.692635], cdf_error = 7.297235038450367e-11, quantile_error = 1.1858904747086285e-8)
-```
-
-Every backend returns the same gradient, and the largest difference from the finite-difference reference is at the level of the finite-difference error itself.
+## The gradient of a quantile
 
 ```julia
-maximum(r -> max(r.cdf_error, r.quantile_error), results) < 1.0e-6
+gamma_quantile(θ, p) = quantile_ad_safe(Gamma(θ[1], θ[2]), p)
+function quantile_gradient(p)
+    return DI.gradient(θ -> gamma_quantile(θ, p), AutoForwardDiff(), θ)
+end
+
+draw_gradient(
+    quantile_gradient, collect(0.01:0.01:0.99);
+    xlabel = "Probability", ylabel = "Derivative of the quantile"
+)
 ```
 
-```
-true
-```
-
-## The quantile in its probability
-
-A quantile also depends on the probability `p`. `quantile_ad_safe` differentiates in `p` as well: the derivative of the quantile is the reciprocal of the density at that quantile.
+`quantile_ad_safe` also differentiates in the probability.
 
 ```julia
-d = Gamma(2.0, 1.5)
-q = quantile(d, 0.75)
-dq_dp = DI.derivative(p -> quantile_ad_safe(d, p), backends[1].backend, 0.75)
-dq_dp, 1 / pdf(d, q)
+DI.derivative(p -> gamma_quantile(θ, p), AutoForwardDiff(), 0.75)
 ```
 
 ```
-(8.228300920761829, 8.228300920761829)
+8.228300920761829
 ```
+
+## Choosing a backend
+
+ForwardDiff, ReverseDiff, Mooncake and Enzyme are supported. To change backend, load its package and pass its type.
+
+```julia
+using DifferentiationInterface: AutoMooncake
+import Mooncake
+
+DI.gradient(θ -> gamma_cdf(θ, 3.0), AutoMooncake(), θ)
+```
+
+```
+2-element Vector{Float64}:
+ -0.2940046907462307
+ -0.3608940886309671
+```
+
+The [AD backend comparison](/benchmarks/ad-comparison#ad-comparison) shows how fast each one is.
 
 ## Where the hooks help
 
-The CDF in the shape parameter is the gap the hooks fill: `SpecialFunctions.gamma_inc` leaves that derivative unimplemented. The [Gamma-CDF derivative](/tools/gamma-cdf#gamma-cdf) page describes the analytic partials that supply it. The quantile in the parameters is the second gap, because `gamma_inc_inv` carries no parameter derivative. The [AD-safe quantiles](/tools/ad-safe-hooks#quantile-hooks) section describes the two Newton steps from a non-differentiable primal quantile that supply it.
+In `SpecialFunctions.jl`, neither `gamma_inc` nor `gamma_inc_inv` has a derivative in the shape. The [Gamma-CDF derivative](/tools/gamma-cdf#gamma-cdf) page describes how the first is computed, and the [AD-safe quantiles](/tools/ad-safe-hooks#quantile-hooks) section the second.
