@@ -57,7 +57,7 @@ julia> EpiAwareADTools.primal(3.0)
 # introspection the tape-strip and gamma methods need. All module-scope
 # using/import live in this file; the extensions import the
 # package's own internals from here.
-using Distributions: Distributions, Gamma, Beta,
+using Distributions: Distributions, Exponential, Gamma, Beta,
     Normal, LogNormal, Weibull, TDist, Skellam, Erlang, InverseGamma, Chi,
     Chisq,
     BetaPrime, FDist, Continuous, Truncated, UnivariateDistribution,

@@ -1,7 +1,7 @@
 module EpiAwareADToolsEnzymeForwardDiffExt
 
 using EpiAwareADTools: EpiAwareADTools, _ruled, _fields, _from_fields,
-    Constant, _unwrap
+    Constant, _unwrap, _value_and_columns
 using Enzyme: Enzyme, Active, Annotation, Const, Duplicated
 using Enzyme.EnzymeRules: EnzymeRules, AugmentedReturn, RevConfig
 using ForwardDiff: ForwardDiff
@@ -41,9 +41,6 @@ function _rebuild_args(values, used, a::Duplicated{<:AbstractArray}, rest...)
     return (x, _rebuild_args(values, used + n, rest...)...)
 end
 
-_strip(y::Real) = ForwardDiff.value(y)
-_strip(y::AbstractArray) = map(ForwardDiff.value, y)
-
 # `f` and its Jacobian in the inputs, from one pass.
 function _value_and_jacobian(f::F, dist::Annotation, args::A) where {F, A}
     R = Base.promote_op(
@@ -58,8 +55,11 @@ function _value_and_jacobian(f::F, dist::Annotation, args::A) where {F, A}
         out[] = y
         return y isa Real ? [y] : vec(y)
     end
-    J = ForwardDiff.jacobian(call, θ)::Matrix{Float64}
-    return _strip(out[])::R, J
+    y, J = _value_and_columns(
+        ForwardDiff, call, out, θ, length(_inputs(dist)),
+        last(_rebuild(θ, dist, args))
+    )
+    return y::R, J
 end
 
 function EnzymeRules.augmented_primal(

@@ -12,7 +12,9 @@ range, are made again too. Plain and forward-mode calls are `f(dist, args...)`.
 
 `f` returns a number or a vector of numbers. A function with captured values,
 whether `f` or one held by `dist`, is not reached by the pass, so such a call
-is differentiated as if `forward_differentiated` were not there.
+is differentiated as if `forward_differentiated` were not there. A compiled
+ReverseDiff tape cannot replay it, and says so, if `dist` holds such a function
+or `f` captured numbers on the tape.
 
 # Arguments
 - `f`: the function, which must accept `ForwardDiff.Dual` parameters.
@@ -33,12 +35,21 @@ julia> forward_differentiated(masses, LogNormal(1.0, 0.5), 1:3) ==
 true
 ```
 """
-function forward_differentiated(f::F, dist, args...) where {F}
+function forward_differentiated(
+        f::F, dist, args::Vararg{Any, N}
+    ) where {F, N}
     # A number captured by a function, in `f` or held by the law, is not one
     # of the law's numbers, so no rule would give it a derivative. Such a call
     # is differentiated as usual.
-    (_captures(typeof(f)) || _captures(typeof(dist))) &&
-        return f(dist, map(_unwrap, args)...)
+    if _captures(typeof(f)) || _captures(typeof(dist))
+        y = f(dist, map(_unwrap, args)...)
+        # A replay would repeat the branches of the recording, with these
+        # captured numbers or this law.
+        stale = _holds_tape(f) ||
+            _captures(typeof(dist)) && _holds_tape((dist, args))
+        stale && _refuse_replay(y)
+        return y
+    end
     _holds_tape((dist, args)) &&
         return _on_tape(f, dist, map(_unwrap, args)...)
     # A law held in plain bits has a few scalar fields. Others, such as one
@@ -80,8 +91,12 @@ _unwrap(x::Constant) = x.value
 # from ReverseDiff reaches it.
 _on_tape(args...) = error("a ReverseDiff value without ReverseDiff loaded")
 
+# The ReverseDiff extension adds the method for results on a tape, which makes a
+# replay of that tape an error.
+_refuse_replay(y) = nothing
+
 # The function the Enzyme and Mooncake rules are written for.
-@noinline function _ruled(f::F, dist, args...) where {F}
+@noinline function _ruled(f::F, dist, args::Vararg{Any, N}) where {F, N}
     return f(dist, map(_unwrap, args)...)
 end
 
@@ -107,7 +122,12 @@ _holds_tape(::AbstractArray{<:Union{AbstractFloat, Integer}}) = false
 function _holds_tape(x::AbstractArray{T}) where {T}
     return !_plain_bits(T) && any(_holds_tape, x)::Bool
 end
-_holds_tape(x::Tuple) = any(_holds_tape, x)::Bool
+# Not `any`, which Mooncake crashes on for mixed types under coverage.
+_holds_tape(x::AbstractDict) = any(_holds_tape, values(x))::Bool
+_holds_tape(::Tuple{}) = false
+function _holds_tape(x::Tuple)
+    return _holds_tape(first(x))::Bool || _holds_tape(Base.tail(x))::Bool
+end
 _holds_tape(::Union{Nothing, Type, AbstractString, Symbol}) = false
 @generated function _holds_tape(x::T) where {T}
     checks = [:(_holds_tape(getfield(x, $i))) for i in 1:fieldcount(T)]
@@ -120,6 +140,38 @@ function _all_bits(@nospecialize(T))
     T isa Union && return _all_bits(T.a) && _all_bits(T.b)
     return isbitstype(T)
 end
+
+# The value of `call` at `θ` and its Jacobian, for the reverse rules. `call`
+# returns a vector and leaves the result itself in `out`. The first `n` of `θ`
+# are the law's numbers and `args` the plain arguments.
+#
+# One ForwardDiff pass carries every input, but ForwardDiff settles a comparison
+# of equal values by their partials, so a point equal to a constant of the law,
+# such as a bound, can fall on the wrong side of it. Where an argument equals a
+# number of the law, or the pass disagrees with the plain value, each input is
+# differentiated on its own instead.
+function _value_and_columns(
+        forward::M, call::F, out, θ::Vector{Float64}, n::Int, args::A
+    ) where {M, F, A}
+    call(θ)
+    y = out[]
+    if !_among(view(θ, 1:n), args)
+        J = forward.jacobian(call, θ)::Matrix{Float64}
+        same(a, b) = isapprox(forward.value(a), b; rtol = 1.0e-10, nans = true)
+        all(splat(same), zip(out[], y)) && return y, J
+    end
+    config = forward.JacobianConfig(call, θ, forward.Chunk{1}())
+    return y, forward.jacobian(call, θ, config)::Matrix{Float64}
+end
+
+# Whether any number in `x` equals one of `numbers`.
+_among(numbers, x::Real) = x in numbers
+_among(numbers, x::AbstractArray) = any(v -> _among(numbers, v), x)
+_among(numbers, ::Tuple{}) = false
+function _among(numbers, x::Tuple)
+    return _among(numbers, first(x)) || _among(numbers, Base.tail(x))
+end
+_among(numbers, x) = false
 
 # The floats in a law's fields, which are what a reverse rule differentiates:
 # unlike its `params`, they are what the backend holds cotangents for.

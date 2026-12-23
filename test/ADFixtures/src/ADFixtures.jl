@@ -24,14 +24,15 @@ backends (ReverseDiff, Mooncake reverse, Enzyme reverse) to ~1e-6.
 __precompile__(false)
 
 using EpiAwareADTools
-using EpiAwareADTools: primal_distribution, nondifferentiable, fixed_draw
+using EpiAwareADTools: primal_distribution, nondifferentiable, fixed_draw,
+    forward_differentiated
 using EpiAwareADTools: matrix_exp, matrix_exp_scaled, psd_sqrt
 using EpiAwareADTools: _gamma_cdf, _beta_cdf, _t_cdf
 using Distributions: Distributions, Gamma, Beta, LogNormal, Weibull,
     Exponential, Normal, TDist, Skellam, Binomial, Poisson,
     NegativeBinomial, Erlang, InverseGamma, Chi,
     Chisq, BetaPrime, FDist, AffineDistribution, MixtureModel, truncated,
-    logcdf, logpdf, cdf, quantile
+    Uniform, logcdf, logpdf, pdf, cdf, quantile
 # Loads `EpiAwareADToolsSurvivalDistributionsExt`, whose GeneralizedGamma hook
 # methods the survival scenarios below differentiate.
 import SurvivalDistributions as SD
@@ -261,6 +262,31 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     function _push_fd!(name, f, θ₀, contexts)
         ref = with_reference ? _fd_gradient(f, θ₀, contexts) : nothing
         return _push!(name, f, θ₀, contexts; reference = ref)
+    end
+
+    # A point equal to a constant of the law, such as a bound, which the
+    # reverse rules of `forward_differentiated` must not differentiate.
+    for (name, law, x) in (
+            ("lower bound", θ -> Uniform(0.5, θ[1] + 1.0), 0.5),
+            ("upper bound", θ -> Uniform(θ[1] - 0.5, 2.0), 2.0),
+            (
+                "computed upper bound",
+                θ -> Uniform(θ[1] - 0.5, 0.5 + 1.0), 1.5,
+            ),
+            (
+                "lower truncation",
+                θ -> truncated(LogNormal(θ[1], 1.0), 0.5, 6.0), 0.5,
+            ),
+            (
+                "upper truncation",
+                θ -> truncated(LogNormal(θ[1], 1.0), 0.5, 6.0), 6.0,
+            ),
+        )
+        _push_fd!(
+            "forward_differentiated on a constant $name",
+            (θ, o) -> sum(y -> forward_differentiated(pdf, law(θ), y), o),
+            [1.0], (Constant([x]),)
+        )
     end
 
     # `psd_sqrt` of `B B'`, for a full-rank `B` and a rank-deficient one, so
@@ -1164,6 +1190,15 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             "$name $law",
             (θ, o) -> sum(x -> hook(make(θ), x), o),
             θ₀, (Constant(obs_trunc),)
+        )
+    end
+
+    # Constant counts, so the support is a mixed `(Int, Float64)` tuple.
+    for (law, make, θ₀) in counts
+        _push_fd!(
+            "logpdf_ad_safe $law",
+            (θ, o) -> sum(x -> logpdf_ad_safe(make(θ), x), o),
+            θ₀, (Constant([1.0, 2.0, 5.0]),)
         )
     end
 

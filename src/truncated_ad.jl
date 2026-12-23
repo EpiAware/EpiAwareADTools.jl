@@ -141,7 +141,8 @@ function _below_edge(dist, lower::Real)
     return !_is_taped(lower) && primal(lower) <= minimum(dist)
 end
 function _above_edge(dist, upper::Real)
-    return !_is_taped(upper) && primal(upper) >= maximum(dist)
+    return !_is_taped(upper) && primal(upper) >= maximum(dist) &&
+        _proper(dist)
 end
 
 # `log P(X < lower)`, `log P(X ≤ upper)`, `log P(X ≥ lower)` and
@@ -218,11 +219,12 @@ function _truncated_logtails(d::Truncated, x::Real)
     stored = primal(d.loglcdf) < -log(2) && isfinite(primal(d.logtp)) &&
         !(_is_taped(x) || _is_taped(d.logtp))
     if stored
-        # A point below the truncated median needs one tail evaluation.
+        # Most points need one tail evaluation. The complement of the CDF
+        # below keeps six digits or more until the CDF is within 1e-6 of 1.
         logF = _call(logcdf_ad_safe, dist, x)
         inside = isnothing(lower) ? logF : _logsubexp(logF, d.loglcdf)
         lo = inside - d.logtp
-        primal(lo) < -log(2) &&
+        primal(lo) < log1p(-oftype(float(primal(lo)), 1.0e-6)) &&
             return _as_type(T, lo), _as_type(T, log1p(-exp(lo)))
         loglcdf, logtp = d.loglcdf, d.logtp
     else
@@ -281,8 +283,43 @@ end
 function logccdf_ad_safe(d::Truncated, x::Real)
     return last(_call(_truncated_logtails, d, x))
 end
-cdf_ad_safe(d::Truncated, x::Real) = exp(logcdf_ad_safe(d, x))
-ccdf_ad_safe(d::Truncated, x::Real) = exp(logccdf_ad_safe(d, x))
+# Whether `(F(x) - lcdf) / tp` from the stored mass is accurate at `x`: strictly
+# inside a window that starts below the median and holds more than 1e-6. The
+# bounds are compared by value, as a dual compares by its partials too. With
+# the point or anything in the law on a compiled tape, the log route is taken,
+# which chooses again on replay.
+function _linear_mass(d::Truncated, x::Real)
+    (_is_taped(x) || _is_taped(d.lcdf) || _is_taped(d.tp)) && return false
+    (_is_taped(d.lower) || _is_taped(d.upper)) && return false
+    _holds_tape(d.untruncated) && return false
+    primal(d.lcdf) < 0.5 && primal(d.tp) > 1.0e-6 || return false
+    !isnothing(d.lower) && primal(x) <= primal(d.lower) && return false
+    return isnothing(d.upper) || primal(x) < primal(d.upper)
+end
+
+function _truncated_cdf(d::Truncated, x::Real)
+    T = float(promote_type(typeof(d.lcdf), typeof(d.tp), typeof(x)))
+    F = _call(cdf_ad_safe, d.untruncated, x)
+    return _as_type(T, (F - d.lcdf) / d.tp)
+end
+
+function cdf_ad_safe(d::Truncated, x::Real)
+    _linear_mass(d, x) && return _truncated_cdf(d, x)
+    return _cdf_from_log(d, x)
+end
+
+# `1 - F` is good to 1e-6 relative down to a survival of 1e-6.
+function ccdf_ad_safe(d::Truncated, x::Real)
+    if _linear_mass(d, x)
+        q = 1 - _truncated_cdf(d, x)
+        primal(q) > 1.0e-6 && return q
+    end
+    return _ccdf_from_log(d, x)
+end
+
+# Out of line, as Enzyme otherwise pays for the log route when it is not taken.
+@noinline _cdf_from_log(d, x) = exp(logcdf_ad_safe(d, x))
+@noinline _ccdf_from_log(d, x) = exp(logccdf_ad_safe(d, x))
 
 # The stock `logpdf` of a `Truncated` checks the window where a compiled tape
 # records, so the side is chosen here instead.

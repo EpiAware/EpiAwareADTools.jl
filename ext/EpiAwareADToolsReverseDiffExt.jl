@@ -3,7 +3,8 @@ module EpiAwareADToolsReverseDiffExt
 import EpiAwareADTools: primal, track_rrule, primal_distribution,
     _primal_quantile, _replayed, _is_taped, _held_on_tape,
     _holds_tape,
-    _on_tape, _parameters, _with_parameters, _gamma_cdf, _gamma_logccdf,
+    _on_tape, _parameters, _with_parameters,
+    _value_and_columns, _refuse_replay, _gamma_cdf, _gamma_logccdf,
     _beta_cdf, _skellam_cdf, _gamma_logcdf, _beta_logcdf, _beta_logccdf,
     matrix_exp, matrix_expm1, psd_sqrt
 using ChainRulesCore: ChainRulesCore
@@ -102,6 +103,38 @@ end
     return nothing
 end
 
+# A node for a call that a replay cannot make again.
+struct _Unreplayable end
+
+_refuse_replay(y::Union{TrackedReal, TrackedArray}) =
+    _refuse_on(ReverseDiff.tape(y))
+_refuse_replay(y::AbstractArray{<:TrackedReal}) =
+    _refuse_on(ReverseDiff.tape(y...))
+
+function _refuse_on(tp)
+    ReverseDiff.record!(
+        tp, ReverseDiff.SpecialInstruction, _Unreplayable(), (), nothing
+    )
+    return nothing
+end
+
+@noinline function ReverseDiff.special_forward_exec!(
+        ::ReverseDiff.SpecialInstruction{_Unreplayable}
+    )
+    throw(
+        ArgumentError(
+            "`forward_differentiated` cannot replay a compiled tape through a \
+            function with captured values, as that would repeat the recording. \
+            Hold the values as numbers of the law, which `map_params` visits, \
+            or use `AutoReverseDiff(compile = false)`."
+        )
+    )
+end
+
+ReverseDiff.special_reverse_exec!(
+    ::ReverseDiff.SpecialInstruction{_Unreplayable}
+) = nothing
+
 # The node `_replayed` records: the function and, by ForwardDiff, its
 # derivatives are worked out again from the current values on every pass.
 struct _Retraced{F}
@@ -165,8 +198,7 @@ _value(x::Union{TrackedReal, TrackedArray}) = ReverseDiff.value(x)
 _value(x::AbstractArray{<:TrackedReal}) = map(ReverseDiff.value, x)
 
 # `_value` of each leaf: the law's parameters first, then each taped argument.
-function _evaluate(node::_Forward, values)
-    n = length(_parameters(node.law))
+function _arguments(node::_Forward, values, n)
     used = Ref(n)
     args = map(node.args, node.slots) do arg, taped
         taped || return arg
@@ -175,6 +207,12 @@ function _evaluate(node::_Forward, values)
         used[] += length(arg)
         return reshape(values[first:used[]], size(arg))
     end
+    return args
+end
+
+function _evaluate(node::_Forward, values)
+    n = length(_parameters(node.law))
+    args = _arguments(node, values, n)
     return node.f(_with_parameters(node.law, values[1:n]), args...)
 end
 
@@ -186,10 +224,12 @@ function _forward!(node::_Forward, values::Vector{Float64})
         out[] = y
         return y isa Real ? [y] : vec(y)
     end
-    node.jacobian[] = ReverseDiff.ForwardDiff.jacobian(call, values)
-    y = out[]
-    primal_of(d) = Float64(ReverseDiff.ForwardDiff.value(d))
-    return y isa Real ? primal_of(y) : map(primal_of, y)
+    n = length(_parameters(node.law))
+    y, node.jacobian[] = _value_and_columns(
+        ReverseDiff.ForwardDiff, call, out, values, n,
+        _arguments(node, values, n)
+    )
+    return y isa Real ? Float64(y) : map(Float64, y)
 end
 
 _leaves!(out, x::TrackedReal) = push!(out, x)
@@ -230,12 +270,15 @@ function _on_tape(f::F, dist, args...) where {F}
         return nothing
     end
     foreach(add, params)
+    # A replay rebuilds the law from new numbers. Rebuilding one that holds
+    # tape numbers would record its constructor on a finished tape.
+    plain = _with_parameters(dist, values)
     foreach(args, slots) do arg, taped
         taped || return nothing
         arg isa Real ? add(arg) : foreach(i -> add(arg[i]), eachindex(arg))
     end
     node = _Forward(
-        f, dist, map(_value, args), slots, Ref{Matrix{Float64}}()
+        f, plain, map(_value, args), slots, Ref{Matrix{Float64}}()
     )
     value = _forward!(node, values)
     leaves = Tuple(inputs)

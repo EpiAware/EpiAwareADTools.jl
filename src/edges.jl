@@ -14,14 +14,24 @@ _massless(::Distributions.Censored) = false
 _massless(d::Distributions.AffineDistribution) = _massless(d.ρ)
 _massless(d::MixtureModel) = all(_massless, components(d))
 
-# `-1` below the support, and at its lower edge where there is no mass there,
-# `1` at or above the upper edge and `0` otherwise.
+# Whether all of a law's mass is at or below its upper edge. A law from another
+# package may keep some at `Inf`, for an event that never occurs.
+_proper(::D) where {D} = Base.typename(D).module === Distributions
+_proper(d::Truncated) = _proper(d.untruncated)
+_proper(d::Distributions.Censored) = _proper(d.uncensored)
+_proper(d::Distributions.AffineDistribution) = _proper(d.ρ)
+_proper(d::Distributions.OrderStatistic) = _proper(d.dist)
+_proper(d::MixtureModel) = all(_proper, components(d))
+
+# `-1` below the support, and at its lower edge where there is no mass there.
+# `1` at or above the upper edge of a law with no mass beyond it, and `0`
+# otherwise.
 function _side(d::D, u::Real) where {D}
     Base.promote_op(minimum, D) === Union{} && return 0
     lower, upper = primal(minimum(d)), primal(maximum(d))
     x = primal(u)
     isnan(x) && return 0
-    x >= upper && return 1
+    x >= upper && _proper(d) && return 1
     x < lower && return -1
     return x == lower && _massless(d) ? -1 : 0
 end
@@ -46,18 +56,37 @@ _edge_type(d, ::Integer) = float(safe_partype(d))
 # A count has no derivative in the point, and a dual is never an integer.
 _point(d, v) = _is_discrete(d) ? primal(v) : v
 
+# A law over the whole line is flat only at infinity, so it needs no look at
+# its support.
+_whole_line(d) = false
+function _whole_line(
+        ::Union{
+            Normal, Distributions.Laplace, Distributions.Logistic,
+            Distributions.Cauchy, Distributions.Gumbel,
+        }
+    )
+    return true
+end
+
+@inline function _on_whole_line(f::F, below, above, d, v::Real) where {F}
+    isinf(primal(v)) || return f(d, v)
+    T = _edge_type(d, v)
+    return _off(T, primal(v) < 0, below, above)
+end
+
 # `f(d, v)` inside the support, and the constants `below` and `above` off it.
-function _within(f::F, below, above, d, v::Real) where {F}
+@inline function _within(f::F, below, above, d, v::Real) where {F}
+    _whole_line(d) && return _on_whole_line(f, below, above, d, v)
     side = _side(d, v)
     side == 0 && return f(d, _point(d, v))
     T = _edge_type(d, v)
-    return convert(T, side < 0 ? below : above)::T
+    return _off(T, side < 0, below, above)
 end
 
-_cdf_at(d, v) = _within(cdf, 0, 1, d, v)
-_ccdf_at(d, v) = _within(ccdf, 1, 0, d, v)
-_logcdf_at(d, v) = _within(logcdf, -Inf, 0, d, v)
-_logccdf_at(d, v) = _within(logccdf, 0, -Inf, d, v)
+@inline _cdf_at(d, v) = _within(cdf, 0, 1, d, v)
+@inline _ccdf_at(d, v) = _within(ccdf, 1, 0, d, v)
+@inline _logcdf_at(d, v) = _within(logcdf, -Inf, 0, d, v)
+@inline _logccdf_at(d, v) = _within(logccdf, 0, -Inf, d, v)
 
 # Whether `x`, within the bounds of a discrete law, is one of its points.
 # `insupport` takes only integers for a shifted count.
@@ -86,7 +115,9 @@ end
 # A density can be finite and depend on the parameters at a finite edge. Where
 # it is zero or infinite there, or the point is infinite or off the support, it
 # is a constant.
-function _density_at(f::F, at_infinity, d, v::Real) where {F}
+@inline function _density_at(f::F, at_infinity, d, v::Real) where {F}
+    _whole_line(d) &&
+        return _on_whole_line(f, at_infinity, at_infinity, d, v)
     T = _edge_type(d, v)
     if isinf(primal(v)) || _outside(d, v)
         return convert(T, at_infinity)::T
@@ -99,8 +130,8 @@ function _density_at(f::F, at_infinity, d, v::Real) where {F}
     r = f(d, _point(d, v))
     return primal(r) == y ? r : convert(T, y)::T
 end
-_pdf_at(d, v) = _density_at(pdf, 0, d, v)
-_logpdf_at(d, v) = _density_at(logpdf, -Inf, d, v)
+@inline _pdf_at(d, v) = _density_at(pdf, 0, d, v)
+@inline _logpdf_at(d, v) = _density_at(logpdf, -Inf, d, v)
 
 function _at_finite_edge(d::D, v::Real) where {D}
     Base.promote_op(minimum, D) === Union{} && return false
@@ -117,7 +148,7 @@ end
 
 # Whether a replay of a compiled tape can put `u` on another side of the
 # support, which takes a tracked point or a tracked bound.
-function _side_can_move(d::D, u::Real) where {D}
+@inline function _side_can_move(d::D, u::Real) where {D}
     _is_taped(u) && return true
     Base.promote_op(minimum, D) === Union{} && return false
     return _holds_tape((minimum(d), maximum(d)))
@@ -125,7 +156,7 @@ end
 
 # On a compiled tape the side is chosen again on each replay, so where it can
 # move the call is one node. `g` must capture nothing for that.
-function _edged(g::G, d, u::Real) where {G}
+@inline function _edged(g::G, d, u::Real) where {G}
     d isa UnivariateDistribution && _rebuilds(d) && _side_can_move(d, u) &&
         return forward_differentiated(g, d, u)
     return g(d, u)

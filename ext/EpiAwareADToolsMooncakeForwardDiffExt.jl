@@ -1,7 +1,8 @@
 module EpiAwareADToolsMooncakeForwardDiffExt
 
 using Distributions: Distribution
-using EpiAwareADTools: _ruled, _fields, _from_fields, Constant, _unwrap
+using EpiAwareADTools: _ruled, _fields, _from_fields, Constant, _unwrap,
+    _value_and_columns
 using ForwardDiff: ForwardDiff
 using Mooncake: Mooncake, CoDual, NoRData, NoTangent
 
@@ -11,9 +12,6 @@ using Mooncake: Mooncake, CoDual, NoRData, NoTangent
 # differentiates `f` itself.
 const _Scalar = Union{Base.IEEEFloat, Integer}
 const _Arg = Union{_Scalar, Nothing, AbstractArray{<:Integer}, Constant}
-
-_strip(y::Real) = ForwardDiff.value(y)
-_strip(y::AbstractArray) = map(ForwardDiff.value, y)
 
 _extra(a::AbstractFloat) = (a,)
 _extra(a) = ()
@@ -67,9 +65,11 @@ function _value_and_jacobian(f::F, dist::D, args::A) where {F, D, A}
         out[] = y
         return y isa Real ? [y] : vec(y)
     end
-    J = ForwardDiff.jacobian(call, θ)::Matrix{Float64}
+    y, J = _value_and_columns(
+        ForwardDiff, call, out, θ, n, map(_unwrap, args)
+    )
     R = Base.promote_op(f, D, map(a -> typeof(_unwrap(a)), args)...)
-    return _strip(out[])::R, J, n
+    return y::R, J, n
 end
 
 function Mooncake.rrule!!(
