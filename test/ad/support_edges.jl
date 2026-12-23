@@ -218,6 +218,59 @@ end
     @test ccdf_ad_safe(Gamma(1.0, 1.0), 200.0) ≈ exp(-200)
 end
 
+@testitem "a law of a user's own with mass at infinity" tags = [:ad] begin
+    using EpiAwareADTools, Distributions, ForwardDiff
+
+    # An event that happens with probability `p`, and otherwise never.
+    struct Thinned{T, D <: UnivariateDistribution} <:
+        ContinuousUnivariateDistribution
+        p::T
+        inner::D
+    end
+    Distributions.cdf(d::Thinned, v::Real) = d.p * cdf(d.inner, v)
+    Distributions.ccdf(d::Thinned, v::Real) = 1 - cdf(d, v)
+    Distributions.logcdf(d::Thinned, v::Real) = log(cdf(d, v))
+    Distributions.logccdf(d::Thinned, v::Real) = log(ccdf(d, v))
+    Distributions.pdf(d::Thinned, v::Real) = d.p * pdf(d.inner, v)
+    Distributions.logpdf(d::Thinned, v::Real) = log(pdf(d, v))
+    Base.minimum(d::Thinned) = minimum(d.inner)
+    Base.maximum(d::Thinned) = maximum(d.inner)
+
+    unbounded = Thinned(0.2, Gamma(3.0, 2.0))
+    bounded = Thinned(0.2, Uniform(0.0, 5.0))
+    hooks = (
+        cdf_ad_safe => cdf, ccdf_ad_safe => ccdf,
+        logcdf_ad_safe => logcdf, logccdf_ad_safe => logccdf,
+    )
+    laws = [
+        unbounded, bounded,
+        truncated(unbounded; lower = 1.0), truncated(bounded; upper = 4.0),
+        censored(unbounded; lower = 1.0), censored(bounded; upper = 4.0),
+        2.0 * unbounded + 1.5, 2.0 * bounded + 1.5,
+    ]
+    for d in laws, x in (min(maximum(d), 100.0), Inf), (hook, stock) in hooks
+
+        @test hook(d, x) ≈ stock(d, x)
+    end
+    @test logccdf_ad_safe(unbounded, Inf) ≈ log(0.8)
+    @test cdf_ad_safe(bounded, 5.0) ≈ 0.2
+    @test cdf_ad_safe(Gamma(3.0, 2.0), Inf) == 1
+    @test ccdf_ad_safe(Uniform(0.0, 5.0), 5.0) == 0
+
+    # An upper bound at the top of the support still leaves mass beyond it.
+    for (d, upper) in ((unbounded, Inf), (bounded, 5.0))
+        t = truncated_ad_safe(d, nothing, upper)
+        @test cdf(t, 2.0) ≈ cdf(truncated(d; upper), 2.0)
+    end
+
+    for x in (5.0, Inf)
+        g = ForwardDiff.derivative(
+            p -> logccdf_ad_safe(Thinned(p, Uniform(0.0, 5.0)), x), 0.2
+        )
+        @test g ≈ -1.25
+    end
+end
+
 # Laws with mass, or none, at an edge of the support, and types of a user's own.
 @testsnippet EdgeLaws begin
     using EpiAwareADTools, Distributions

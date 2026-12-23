@@ -14,14 +14,24 @@ _massless(::Distributions.Censored) = false
 _massless(d::Distributions.AffineDistribution) = _massless(d.ρ)
 _massless(d::MixtureModel) = all(_massless, components(d))
 
-# `-1` below the support, and at its lower edge where there is no mass there,
-# `1` at or above the upper edge and `0` otherwise.
+# Whether all of a law's mass is at or below its upper edge. A law from another
+# package may keep some at `Inf`, for an event that never occurs.
+_proper(::D) where {D} = Base.typename(D).module === Distributions
+_proper(d::Truncated) = _proper(d.untruncated)
+_proper(d::Distributions.Censored) = _proper(d.uncensored)
+_proper(d::Distributions.AffineDistribution) = _proper(d.ρ)
+_proper(d::Distributions.OrderStatistic) = _proper(d.dist)
+_proper(d::MixtureModel) = all(_proper, components(d))
+
+# `-1` below the support, and at its lower edge where there is no mass there.
+# `1` at or above the upper edge of a law with no mass beyond it, and `0`
+# otherwise.
 function _side(d::D, u::Real) where {D}
     Base.promote_op(minimum, D) === Union{} && return 0
     lower, upper = primal(minimum(d)), primal(maximum(d))
     x = primal(u)
     isnan(x) && return 0
-    x >= upper && return 1
+    x >= upper && _proper(d) && return 1
     x < lower && return -1
     return x == lower && _massless(d) ? -1 : 0
 end
@@ -46,12 +56,36 @@ _edge_type(d, ::Integer) = float(safe_partype(d))
 # A count has no derivative in the point, and a dual is never an integer.
 _point(d, v) = _is_discrete(d) ? primal(v) : v
 
+# A law over the whole line is flat only at infinity, and `0` is inside it. So
+# `f` can come before the branch, which Enzyme otherwise pays for, at a cost of
+# some 5 ns a call.
+_whole_line(d) = false
+function _whole_line(
+        ::Union{
+            Normal, Distributions.Laplace, Distributions.Logistic,
+            Distributions.Cauchy, Distributions.Gumbel,
+        }
+    )
+    return true
+end
+
+function _on_whole_line(f::F, below, above, d, v::Real) where {F}
+    inside = !isinf(primal(v))
+    y = f(d, ifelse(inside, v, zero(v)))
+    T = _edge_type(d, v)
+    inside && return y
+    primal(v) < 0 && return convert(T, below)::T
+    return convert(T, above)::T
+end
+
 # `f(d, v)` inside the support, and the constants `below` and `above` off it.
 function _within(f::F, below, above, d, v::Real) where {F}
+    _whole_line(d) && return _on_whole_line(f, below, above, d, v)
     side = _side(d, v)
     side == 0 && return f(d, _point(d, v))
     T = _edge_type(d, v)
-    return convert(T, side < 0 ? below : above)::T
+    side < 0 && return convert(T, below)::T
+    return convert(T, above)::T
 end
 
 _cdf_at(d, v) = _within(cdf, 0, 1, d, v)
@@ -87,6 +121,8 @@ end
 # it is zero or infinite there, or the point is infinite or off the support, it
 # is a constant.
 function _density_at(f::F, at_infinity, d, v::Real) where {F}
+    _whole_line(d) &&
+        return _on_whole_line(f, at_infinity, at_infinity, d, v)
     T = _edge_type(d, v)
     if isinf(primal(v)) || _outside(d, v)
         return convert(T, at_infinity)::T

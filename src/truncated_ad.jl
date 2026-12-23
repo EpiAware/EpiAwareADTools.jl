@@ -141,7 +141,8 @@ function _below_edge(dist, lower::Real)
     return !_is_taped(lower) && primal(lower) <= minimum(dist)
 end
 function _above_edge(dist, upper::Real)
-    return !_is_taped(upper) && primal(upper) >= maximum(dist)
+    return !_is_taped(upper) && primal(upper) >= maximum(dist) &&
+        _proper(dist)
 end
 
 # `log P(X < lower)`, `log P(X ≤ upper)`, `log P(X ≥ lower)` and

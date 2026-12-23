@@ -1167,6 +1167,15 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         )
     end
 
+    # Constant counts, so the support is a mixed `(Int, Float64)` tuple.
+    for (law, make, θ₀) in counts
+        _push_fd!(
+            "logpdf_ad_safe $law",
+            (θ, o) -> sum(x -> logpdf_ad_safe(make(θ), x), o),
+            θ₀, (Constant([1.0, 2.0, 5.0]),)
+        )
+    end
+
     # The Gamma survival where the CDF rounds to 1.
     _push_fd!(
         "ccdf_ad_safe Gamma upper tail",

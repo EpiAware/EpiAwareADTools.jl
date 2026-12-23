@@ -703,12 +703,15 @@ function _log_density(dist, t::Real)
     T = _boundary_type(dist, t)
     build, ps = _rebuild(dist)
     function call(v, p::Vararg{Real, M}) where {M}
-        primal(v) == 0 && return _logpdf_at_zero(build(p...), v)
-        primal(v) < 0 && return oftype(float(+(v, p...)), -Inf)
-        primal(v) == Inf && return oftype(float(+(p...)), -Inf)
         d = build(p...)
-        _no_density(d, v) && return oftype(float(+(v, p...)), -Inf)
-        return logpdf(d, v)
+        # The density is worked out before the edges are looked at, as Enzyme
+        # pays for a branch that decides whether to work it out. Off the
+        # support it is taken at `1` and dropped.
+        inside = !(primal(v) <= 0) & (primal(v) != Inf)
+        lp = logpdf(d, ifelse(inside, v, one(v)))
+        inside && !_no_density(d, v) && return lp
+        primal(v) == 0 && return oftype(lp, _logpdf_at_zero(d, v))
+        return oftype(lp, -Inf)
     end
     out = _replayed(call, t, ps...)
     return _as_float(T, out)

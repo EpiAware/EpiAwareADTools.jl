@@ -17,7 +17,11 @@ function _on_line(
     ) where {F, N}
     function call(x, q::Vararg{Real, M}) where {M}
         isinf(primal(x)) || return f(x, q...)
-        return oftype(float(+(q...)), primal(x) < 0 ? below : above)
+        # Two returns, as `below` and `above` may differ in type, and Enzyme
+        # cannot analyse the union of the two.
+        T = typeof(float(+(q...)))
+        primal(x) < 0 && return convert(T, below)::T
+        return convert(T, above)::T
     end
     return _replayed(call, v, p...)
 end
@@ -29,9 +33,13 @@ function _on_support(
         f::F, below, above, v::Real, p::Vararg{Real, N}
     ) where {F, N}
     function call(x, q::Vararg{Real, M}) where {M}
-        primal(x) <= 0 && return oftype(float(+(x, q...)), below)
-        primal(x) == Inf && return oftype(float(+(q...)), above)
-        return f(x, q...)
+        # `f` comes before the branch, at `1` off the support, as Enzyme pays
+        # for a branch that decides whether to work it out.
+        inside = !(primal(x) <= 0) & (primal(x) != Inf)
+        y = f(ifelse(inside, x, one(x)), q...)
+        inside && return y
+        primal(x) <= 0 && return oftype(y, below)
+        return oftype(y, above)
     end
     return _replayed(call, v, p...)
 end
