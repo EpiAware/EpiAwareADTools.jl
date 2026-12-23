@@ -102,12 +102,23 @@ end
 # for concrete types the answer is known when compiling.
 _holds_tape(x::Real) = _is_taped(x)
 _holds_tape(::AbstractArray{<:Union{AbstractFloat, Integer}}) = false
-_holds_tape(x::AbstractArray) = any(_holds_tape, x)
-_holds_tape(x::Tuple) = any(_holds_tape, x)
+# A number on a tape is not held in plain bits, so elements that are, such as
+# the components of a mixture, are ruled out by their type.
+function _holds_tape(x::AbstractArray{T}) where {T}
+    return !_plain_bits(T) && any(_holds_tape, x)::Bool
+end
+_holds_tape(x::Tuple) = any(_holds_tape, x)::Bool
 _holds_tape(::Union{Nothing, Type, AbstractString, Symbol}) = false
 @generated function _holds_tape(x::T) where {T}
     checks = [:(_holds_tape(getfield(x, $i))) for i in 1:fieldcount(T)]
     return foldr((a, b) -> :($a || $b), checks; init = false)
+end
+
+# Whether every type `T` covers, a union included, is held in plain bits.
+@generated _plain_bits(::Type{T}) where {T} = _all_bits(T)
+function _all_bits(@nospecialize(T))
+    T isa Union && return _all_bits(T.a) && _all_bits(T.b)
+    return isbitstype(T)
 end
 
 # The floats in a law's fields, which are what a reverse rule differentiates:
