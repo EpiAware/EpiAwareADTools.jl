@@ -82,11 +82,15 @@ end
 # a constant. A compiled tape takes the general route, which looks again.
 @inline function logpdf_ad_safe(d::_CountLaw, x::Real)
     _holds_tape((d, x)) && return _edged(_logpdf_at, d, x)
+    # Enzyme differentiates the stock call at infinity to `NaN`.
+    isinf(_plain(x)) && return convert(_edge_type(d, x), -Inf)
     r = logpdf(d, x)
     return isinf(_plain(r)) ? oftype(r, -Inf) : r
 end
 @inline function pdf_ad_safe(d::_CountLaw, x::Real)
     _holds_tape((d, x)) && return _edged(_pdf_at, d, x)
+    # Enzyme differentiates the stock call at infinity to `NaN`.
+    isinf(_plain(x)) && return convert(_edge_type(d, x), 0)
     r = pdf(d, x)
     return iszero(primal(r)) ? zero(r) : r
 end
