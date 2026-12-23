@@ -707,6 +707,14 @@ julia> round(pdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
 pdf_ad_safe(dist, t::Real) = _edged(_pdf_at, dist, t)
 
 # From the log density, which gives the limits at the edges of the support.
+function pdf_ad_safe(dist::Exponential, t::Real)
+    return _replayed(t, scale(dist)) do v, θ
+        primal(v) < 0 || primal(v) == Inf ||
+            return pdf(Exponential(θ; check_args = false), v)
+        return zero(float(v + θ))
+    end
+end
+
 function pdf_ad_safe(dist::Beta, t::Real)
     return _replayed(_density_exp, logpdf_ad_safe(dist, t))
 end
@@ -743,14 +751,11 @@ function _log_density(dist, t::Real)
     build, ps = _rebuild(dist)
     function call(v, p::Vararg{Real, M}) where {M}
         d = build(p...)
-        # The density is worked out before the edges are looked at, as Enzyme
-        # pays for a branch that decides whether to work it out. Off the
-        # support it is taken at `1` and dropped.
-        inside = !(primal(v) <= 0) & (primal(v) != Inf)
-        lp = logpdf(d, ifelse(inside, v, one(v)))
-        inside && !_no_density(d, v) && return lp
-        primal(v) == 0 && return oftype(lp, _logpdf_at_zero(d, v))
-        return oftype(lp, -Inf)
+        primal(v) <= 0 || primal(v) == Inf || _no_density(d, v) ||
+            return logpdf(d, v)
+        S = typeof(float(v + +(p...)))
+        primal(v) == 0 && return convert(S, _logpdf_at_zero(d, v))::S
+        return convert(S, -Inf)::S
     end
     out = _replayed(call, t, ps...)
     return _as_float(T, out)

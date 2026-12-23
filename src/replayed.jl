@@ -10,6 +10,12 @@ _replayed(f::F, args::Vararg{Any, N}) where {F, N} = f(args...)
 # Whether `x` is a number on a ReverseDiff tape.
 _is_taped(x) = false
 
+# The constant off the support. Both are converted and then selected, as Enzyme
+# cannot analyse a union of their types, and pays for a second branch.
+@inline function _off(::Type{T}, is_below, below, above) where {T}
+    return ifelse(is_below, convert(T, below), convert(T, above))::T
+end
+
 # `f(v, p...)` for a finite `v`, with the constants `below` and `above` at
 # minus and plus infinity.
 function _on_line(
@@ -17,11 +23,8 @@ function _on_line(
     ) where {F, N}
     function call(x, q::Vararg{Real, M}) where {M}
         isinf(primal(x)) || return f(x, q...)
-        # Two returns, as `below` and `above` may differ in type, and Enzyme
-        # cannot analyse the union of the two.
         T = typeof(float(+(q...)))
-        primal(x) < 0 && return convert(T, below)::T
-        return convert(T, above)::T
+        return _off(T, primal(x) < 0, below, above)
     end
     return _replayed(call, v, p...)
 end
@@ -34,11 +37,8 @@ function _on_support(
     ) where {F, N}
     function call(x, q::Vararg{Real, M}) where {M}
         primal(x) <= 0 || primal(x) == Inf || return f(x, q...)
-        # Two returns, as `below` and `above` may differ in type, and Enzyme
-        # cannot analyse the union of the two.
         T = typeof(float(x + +(q...)))
-        primal(x) <= 0 && return convert(T, below)::T
-        return convert(T, above)::T
+        return _off(T, primal(x) <= 0, below, above)
     end
     return _replayed(call, v, p...)
 end
