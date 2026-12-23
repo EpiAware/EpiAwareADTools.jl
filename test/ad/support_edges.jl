@@ -120,3 +120,213 @@ end
         end
     end
 end
+
+@testsnippet OutsideSupport begin
+    using EpiAwareADTools, Distributions
+
+    # The families whose stock formulas are not flat off the support. Each law
+    # and hook compiles afresh on each backend, so the list is kept short.
+    const OUTSIDE_LAWS = [
+        ("Exponential", θ -> Exponential(θ[1]), [1.3]),
+        ("Uniform", θ -> Uniform(θ[1], θ[2]), [0.5, 2.0]),
+        ("Frechet", θ -> Frechet(θ[1], θ[2]), [2.0, 3.0]),
+        ("LogLogistic", θ -> LogLogistic(θ[1], θ[2]), [3.0, 2.0]),
+        ("LogUniform", θ -> LogUniform(θ[1], θ[2]), [1.0, 3.0]),
+        ("Triangular", θ -> TriangularDist(θ[1], θ[2]), [1.0, 3.0]),
+        ("Geometric", θ -> Geometric(θ[1]), [0.3]),
+        ("affine", θ -> θ[1] + Gamma(θ[2], 1.0), [1.0, 2.0]),
+    ]
+
+    # Points strictly off the support, and for a count also between its
+    # points, where only the density is off it.
+    function outside(d, hook)
+        x = Float64[minimum(d) - 0.7, maximum(d) + 0.7]
+        filter!(isfinite, x)
+        density = hook === pdf_ad_safe || hook === logpdf_ad_safe
+        density && d isa DiscreteUnivariateDistribution && push!(x, 1.5)
+        return x
+    end
+end
+
+@testitem "hooks are flat off the support" tags = [
+    :ad, :forwarddiff, :reversediff_tape, :mooncake_reverse, :enzyme_reverse,
+    :mooncake_forward, :enzyme_forward,
+] setup = [SupportEdges, OutsideSupport] begin
+    using ADTypes, ForwardDiff, ReverseDiff, Enzyme, Mooncake
+    import DifferentiationInterface as DI
+
+    backends = (
+        AutoForwardDiff(), AutoReverseDiff(),
+        AutoMooncake(; config = nothing),
+        AutoMooncakeForward(; config = nothing),
+        AutoEnzyme(; mode = Enzyme.Reverse, function_annotation = Enzyme.Const),
+        AutoEnzyme(; mode = Enzyme.Forward, function_annotation = Enzyme.Const),
+    )
+    for (name, law, θ) in OUTSIDE_LAWS, (hook, stock) in HOOKS
+        for x in outside(law(θ), hook)
+            # Stock gives `NaN` or throws for a few of these.
+            want = try
+                stock(law(θ), x)
+            catch
+                NaN
+            end
+            got = hook(law(θ), x)
+            @test !isnan(got)
+            isnan(want) || @test got ≈ want atol = 1.0e-12
+            f = p -> hook(law(p), x)
+            for backend in backends
+                got = DI.gradient(f, backend, θ)
+                ok = all(iszero, got)
+                ok || @info "not flat" name hook x backend got
+                @test ok
+            end
+        end
+    end
+end
+
+@testitem "gamma hooks at a scale that has underflowed" tags = [
+    :ad, :forwarddiff, :reversediff_tape,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
+
+    hooks = (
+        cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe,
+        pdf_ad_safe, logpdf_ad_safe,
+    )
+    # `exp(u)` is zero, subnormal and tiny. No value is `NaN`, and no step
+    # throws, so that a sampler can reject it.
+    for hook in hooks, u in (-3000.0, -720.0, -46.0), k in (0.5, 2.0),
+            x in (3.0, 1.0e300)
+
+        f = v -> hook(Gamma(k, exp(v[1]); check_args = false), x)
+        @test !isnan(f([u]))
+        @test !any(isnan, ForwardDiff.gradient(f, [u]))
+        @test !any(isnan, ReverseDiff.gradient(f, [u]))
+    end
+
+    # In the far tail `∂ log Q / ∂ log θ` tends to `x / θ`.
+    for k in (0.5, 2.0, 7.0), θ in (1.0e-20, 1.0e-6)
+        d = ForwardDiff.derivative(s -> logccdf_ad_safe(Gamma(k, s), 3.0), θ)
+        @test d * θ^2 / 3.0 ≈ 1 rtol = 1.0e-5
+    end
+end
+
+@testitem "gamma survival far into the right tail" tags = [:ad] begin
+    using EpiAwareADTools, Distributions
+
+    @test ccdf_ad_safe(Gamma(2.0, 1.0), 60.0) ≈ 5.341471565244884e-25
+    @test ccdf_ad_safe(Gamma(1.0, 1.0), 200.0) ≈ exp(-200)
+end
+
+# Laws with mass, or none, at an edge of the support, and types of a user's own.
+@testsnippet EdgeLaws begin
+    using EpiAwareADTools, Distributions
+
+    # A count that subtypes nothing in `Distributions`.
+    struct DuckCount{T}
+        d::Poisson{T}
+        low::Int
+    end
+    # A continuous law with mass at both ends.
+    struct DuckBounded end
+    # A continuous law over the whole line.
+    struct DuckLine
+        d::Normal{Float64}
+    end
+    for f in (:cdf, :ccdf, :logcdf, :logccdf, :pdf, :logpdf)
+        @eval Distributions.$f(x::DuckCount, v::Real) = $f(x.d + x.low, v)
+        @eval Distributions.$f(x::DuckLine, v::Real) = $f(x.d, v)
+        @eval function Distributions.$f(::DuckBounded, v::Real)
+            inner = censored(Uniform(); lower = 0.25, upper = 0.75)
+            return $f(inner, v < 0.5 ? v + 0.25 : v - 0.25)
+        end
+    end
+    # A discrete law of a user's own, on the half integers.
+    struct DuckHalves <: DiscreteUnivariateDistribution end
+    Distributions.pdf(::DuckHalves, v::Real) = v in (0.5, 1.5) ? 0.5 : 0.0
+    Distributions.logpdf(d::DuckHalves, v::Real) = log(pdf(d, v))
+    Base.minimum(::DuckHalves) = 0.5
+    Base.maximum(::DuckHalves) = 1.5
+    Base.minimum(d::DuckCount) = d.low
+    Base.maximum(::DuckCount) = Inf
+    Base.minimum(::DuckLine) = -Inf
+    Base.maximum(::DuckLine) = Inf
+    Base.minimum(::DuckBounded) = 0.0
+    Base.maximum(::DuckBounded) = 1.0
+
+    const N = Normal(0.3, 1.2)
+    const G = Gamma(2.0, 1.0)
+    const EDGE_LAWS = [
+        censored(N; lower = 0.0), censored(N; upper = 1.0),
+        censored(N; lower = 0.0, upper = 1.0),
+        censored(G; lower = 1.0), censored(G; upper = 3.0),
+        censored(G; lower = 1.0, upper = 3.0),
+        censored(Poisson(3.0); lower = 1, upper = 5),
+        censored(Poisson(3.0); lower = 1.5, upper = 4.5),
+        censored(Uniform(); lower = 0.0, upper = 1.0),
+        censored(LogNormal(); lower = 0.5, upper = 2.0),
+        MixtureModel([Dirac(0), Poisson(3.0)], [0.3, 0.7]),
+        MixtureModel([Dirac(5), Binomial(5, 0.3)], [0.3, 0.7]),
+        MixtureModel(
+            [censored(N; lower = 0.0), censored(G; lower = 0.0)], [0.4, 0.6]
+        ),
+        1.5 + Poisson(3.0), -2.0 * Poisson(3.0), -2 * Binomial(5, 0.3) + 4,
+        truncated(1.5 + Poisson(3.0); upper = 6.0),
+        truncated(Poisson(3.0); lower = 1, upper = 5),
+        truncated(Poisson(3.0); lower = 2),
+        truncated(censored(N; lower = 0.0); upper = 2.0),
+        truncated(censored(N; lower = 0.0, upper = 2.0); lower = -1.0),
+        truncated(censored(N; lower = 0.0); lower = 0.0, upper = 2.0),
+        censored(truncated(N; lower = 0.0, upper = 3.0); lower = 1.0),
+        1.0 + 2.0 * censored(N; lower = 0.0),
+        OrderStatistic(Poisson(3.0), 3, 2), Binomial(4, 0.4), Dirac(1.0),
+        DiscreteNonParametric([1.0, 2.5], [0.4, 0.6]),
+        Categorical([0.2, 0.8]), DiscreteUniform(2, 4), Geometric(0.3),
+        DuckCount(Poisson(3.0), 0), DuckCount(Poisson(3.0), 2),
+        DuckLine(N), DuckBounded(),
+    ]
+    const CDFS = (
+        cdf_ad_safe => cdf, ccdf_ad_safe => ccdf, logcdf_ad_safe => logcdf,
+        logccdf_ad_safe => logccdf,
+    )
+    const DENSITIES = (pdf_ad_safe => pdf, logpdf_ad_safe => logpdf)
+
+    # `Distributions` is wrong in two places. A truncated count loses its
+    # lowest point from `ccdf`, and rounding leaves a tail above the top of
+    # some laws.
+    function truth(stock, d, x)
+        if d isa Truncated{<:DiscreteUnivariateDistribution} &&
+                x == minimum(d)
+            stock === ccdf && return 1 - pdf(d, x)
+            stock === logccdf && return log1p(-pdf(d, x))
+        end
+        x == maximum(d) && stock === logccdf && return -Inf
+        return stock(d, x)
+    end
+end
+
+@testitem "hooks keep the mass at each end of the support" tags = [
+    :ad, :forwarddiff,
+] setup = [EdgeLaws] begin
+    for d in EDGE_LAWS, (hook, stock) in (CDFS..., DENSITIES...)
+        for x in (minimum(d), maximum(d))
+            isfinite(x) || continue
+            want = truth(stock, d, x)
+            isnan(want) && continue
+            got = hook(d, x)
+            ok = got == want || isapprox(got, want; atol = 1.0e-12)
+            ok || @info "edge" d hook x got want
+            @test ok
+        end
+    end
+    # A count shifted off the integers has its density at its own points.
+    for d in (1.5 + Poisson(3.0), truncated(1.5 + Poisson(3.0); upper = 6.0))
+        @test pdf_ad_safe(d, 3.5) == pdf(d, 3.5) > 0
+        @test logpdf_ad_safe(d, 3.5) == logpdf(d, 3.5)
+        @test pdf_ad_safe(d, 3.0) == 0
+    end
+    for x in (0.5, 1.0, 1.5)
+        @test pdf_ad_safe(DuckHalves(), x) == pdf(DuckHalves(), x)
+        @test logpdf_ad_safe(DuckHalves(), x) == logpdf(DuckHalves(), x)
+    end
+end

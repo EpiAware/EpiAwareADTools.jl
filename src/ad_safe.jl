@@ -667,11 +667,7 @@ julia> round(pdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
 """
 pdf_ad_safe(dist, t::Real) = _edged(_pdf_at, dist, t)
 
-# The stock `pdf(::Beta)` routes through `StatsFuns.betapdf`, which computes
-# `exp(xlogy(α-1, x) + xlog1py(β-1, -x) - logbeta(α, β))`. Enzyme's rule for
-# the first argument of `LogExpFunctions.xlog1py` is wrong (1.5 instead of
-# ≈0.807 for a `Beta(2,1)` density at `x=0.5`), so the density is taken from
-# `logpdf_ad_safe`, which uses `log`/`log1p` directly.
+# From the log density, which gives the limits at the edges of the support.
 function pdf_ad_safe(dist::Beta, t::Real)
     return _replayed(_density_exp, logpdf_ad_safe(dist, t))
 end
@@ -697,6 +693,10 @@ _constructor(::FDist) = (a...) -> FDist(a...; check_args = false)
 _constructor(::LogNormal) = (a...) -> LogNormal(a...; check_args = false)
 _constructor(::Weibull) = (a...) -> Weibull(a...; check_args = false)
 
+# A scale that has underflowed leaves no density at a positive point.
+_no_density(d, v) = false
+_no_density(d::Union{Gamma, Erlang}, v) = _beyond_scale(d.θ, v)
+
 # The log density of a positive-support family, with its limit at zero. The
 # side of zero is chosen again each time a compiled tape is replayed.
 function _log_density(dist, t::Real)
@@ -706,7 +706,9 @@ function _log_density(dist, t::Real)
         primal(v) == 0 && return _logpdf_at_zero(build(p...), v)
         primal(v) < 0 && return oftype(float(+(v, p...)), -Inf)
         primal(v) == Inf && return oftype(float(+(p...)), -Inf)
-        logpdf(build(p...), v)
+        d = build(p...)
+        _no_density(d, v) && return oftype(float(+(v, p...)), -Inf)
+        logpdf(d, v)
     end
     return _as_float(T, out)
 end
@@ -787,9 +789,8 @@ AD-safe `logpdf(dist, t)`, the log-density companion to [`pdf_ad_safe`](@ref).
 Generic dispatch falls through to `Distributions.logpdf`. Methods exist where the
 stock log-density breaks under the supported AD backends or leaks `NaN`
 partials:
-- `Beta` evaluates `(α - 1) log t + (β - 1) log1p(-t) - logbeta(α, β)` directly,
-  so it never reaches the `xlog1py` rule that Enzyme differentiates wrongly in
-  its first argument.
+- `Beta` evaluates `(α - 1) log t + (β - 1) log1p(-t) - logbeta(α, β)` inside
+  the support and returns `-Inf` outside it.
 - The positive-support families (`Gamma`, `Erlang`, `InverseGamma`, `Chi`,
   `Chisq`, `BetaPrime`, `FDist`, `LogNormal`, `Weibull`) return a typed `-Inf`
   below zero rather than throwing or producing `NaN` partials.
@@ -837,7 +838,10 @@ function logpdf_ad_safe(
         dist::Distributions.ContinuousAffineDistribution, t::Real
     )
     z = _standardise(dist, t)
-    return logpdf_ad_safe(dist.ρ, z) - log(abs(dist.σ))
+    lp = logpdf_ad_safe(dist.ρ, z)
+    # The Jacobian term has a derivative, and a density of zero has none.
+    primal(lp) == -Inf && return oftype(float(lp - dist.σ), -Inf)
+    return lp - log(abs(dist.σ))
 end
 
 function logpdf_ad_safe(dist::UnivariateMixture, t::Real)

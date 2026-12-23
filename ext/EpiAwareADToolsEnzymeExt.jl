@@ -13,6 +13,7 @@ using Enzyme: Enzyme, BatchDuplicated, Const, Duplicated
 using Enzyme.EnzymeRules: EnzymeRules, AugmentedReturn, FwdConfig,
     RevConfigWidth, needs_primal, needs_shadow
 using LinearAlgebra: dot
+using LogExpFunctions: xlog1py
 using SpecialFunctions: gamma, gamma_inc, digamma
 
 # `primal` is a tape-strip returning a non-differentiable primal value, so it is
@@ -48,21 +49,6 @@ EnzymeRules.@easy_rule(
     (dk, dθ, dx)
 )
 
-# Rule for `SpecialFunctions.gamma_inc`, which the stock `Gamma` CDFs call.
-# Enzyme differentiating its series and continued fraction gives a zero shape
-# derivative above the mean, with no error. `Q = 1 - P`, and `ind` only picks
-# the accuracy.
-EnzymeRules.@easy_rule(
-    gamma_inc(a::Real, x::Real, ind::Integer),
-    @setup(
-        _vp = _gamma_cdf_value_and_partials(a, one(a), x),
-        da = _vp[2],
-        dx = _vp[4],
-    ),
-    (da, dx, @Constant),
-    (-da, -dx, @Constant)
-)
-
 # `EnzymeRules.@easy_rule` for `_gamma_logccdf`, the `_gamma_cdf` rule's
 # log-space survival counterpart. The analytical (dk, dθ, dx) come from
 # `_gamma_logccdf_value_and_partials` in `src/gamma_ad.jl`, the same
@@ -79,16 +65,7 @@ EnzymeRules.@easy_rule(
     (dk, dθ, dx)
 )
 
-# Rule for `SpecialFunctions.gamma`, derivative `d/dx Γ(x) = Γ(x) ψ(x)` (`Ω`
-# binds to the primal `Γ(x)`; same formula as the ChainRules `gamma`
-# frule/rrule that Mooncake/ReverseDiff pick up). Enzyme's own
-# `EnzymeSpecialFunctionsExt` ships no `gamma` rule and instead mis-lowers
-# `gamma(x)` to the `loggamma` known-op, returning `ψ(x)` — wrong by a factor
-# of `Γ(x)` in both modes (an upstream Enzyme bug). The
-# `_gamma_cdf_value_and_partials` helper calls `pdf(Gamma(...))`, which uses
-# `gamma` outside the `_gamma_cdf` rule, so this keeps the shape partial
-# correct.
-EnzymeRules.@easy_rule(gamma(x::Real), (Ω * digamma(x),))
+include("enzyme_upstream_rules.jl")
 
 # `EnzymeRules.@easy_rule` for the log-space CDFs `_gamma_logcdf`,
 # `_beta_logcdf` and `_beta_logccdf`, with the partials from the matching

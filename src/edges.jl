@@ -2,8 +2,20 @@
 # the support often gives `NaN` derivatives, such as `Inf` times zero. The edge
 # values do not depend on the parameters, so they are returned as constants.
 
-# `-1` at or below the lower edge of the support, `1` at or above the upper
-# one and `0` inside. A count has mass at its lower edge.
+# Whether a law is known to have no mass at its lower edge. A count and a
+# censored law have some, and so may a law from another package, which is then
+# asked for its own value there.
+_massless(d) = false
+function _massless(::D) where {D <: ContinuousUnivariateDistribution}
+    return Base.typename(D).module === Distributions
+end
+_massless(d::Truncated) = _massless(d.untruncated)
+_massless(::Distributions.Censored) = false
+_massless(d::Distributions.AffineDistribution) = _massless(d.ρ)
+_massless(d::MixtureModel) = all(_massless, components(d))
+
+# `-1` below the support, and at its lower edge where there is no mass there,
+# `1` at or above the upper edge and `0` otherwise.
 function _side(d::D, u::Real) where {D}
     Base.promote_op(minimum, D) === Union{} && return 0
     lower, upper = primal(minimum(d)), primal(maximum(d))
@@ -11,7 +23,7 @@ function _side(d::D, u::Real) where {D}
     isnan(x) && return 0
     x >= upper && return 1
     x < lower && return -1
-    return x == lower && !_is_discrete(d) ? -1 : 0
+    return x == lower && _massless(d) ? -1 : 0
 end
 _is_discrete(d) = false
 _is_discrete(::DiscreteUnivariateDistribution) = true
@@ -47,11 +59,38 @@ _ccdf_at(d, v) = _within(ccdf, 1, 0, d, v)
 _logcdf_at(d, v) = _within(logcdf, -Inf, 0, d, v)
 _logccdf_at(d, v) = _within(logccdf, 0, -Inf, d, v)
 
+# Whether `x`, within the bounds of a discrete law, is one of its points.
+# `insupport` takes only integers for a shifted count.
+_on_points(d, x) = Distributions.insupport(d, x)
+function _on_points(d::Distributions.AffineDistribution, x)
+    return _on_points(d.ρ, (x - primal(d.μ)) / primal(d.σ))
+end
+_on_points(d::Truncated, x) = _on_points(d.untruncated, x)
+function _on_points(d::Distributions.Censored, x)
+    at(bound) = bound !== nothing && x == primal(bound)
+    return at(d.lower) || at(d.upper) || _on_points(d.uncensored, x)
+end
+
+# Whether `v` is off the support altogether, rather than on an edge. A
+# discrete law has no density between its points.
+function _outside(d::D, v::Real) where {D}
+    Base.promote_op(minimum, D) === Union{} && return false
+    x = primal(v)
+    isnan(x) && return false
+    (x < primal(minimum(d)) || x > primal(maximum(d))) && return true
+    # Another package's discrete law may have points `insupport` does not know.
+    (_is_discrete(d) && _rebuilds(d)) || return false
+    return !_on_points(primal_distribution(d), x)
+end
+
 # A density can be finite and depend on the parameters at a finite edge. Where
-# it is zero or infinite there, or the point is infinite, it is a constant.
+# it is zero or infinite there, or the point is infinite or off the support, it
+# is a constant.
 function _density_at(f::F, at_infinity, d, v::Real) where {F}
     T = _edge_type(d, v)
-    isinf(primal(v)) && return convert(T, at_infinity)::T
+    if isinf(primal(v)) || _outside(d, v)
+        return convert(T, at_infinity)::T
+    end
     (_rebuilds(d) && _at_finite_edge(d, v)) || return f(d, _point(d, v))
     y = f(primal_distribution(d), primal(v))
     (isinf(y) || y == at_infinity) && return convert(T, y)::T

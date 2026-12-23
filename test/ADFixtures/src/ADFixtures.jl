@@ -191,6 +191,15 @@ function _gamma_beta_mixture(θ)
     return MixtureModel(components, [θ[4], 1 - θ[4]])
 end
 
+# The law is a type parameter, so that Julia 1.12 infers through it.
+function _hooks_at_zero(::Type{L}) where {L}
+    return (θ, o) -> sum(o) do x
+        d = L(θ[1], θ[2])
+        cdf_ad_safe(d, x) + ccdf_ad_safe(d, x) * 2 +
+            exp(logcdf_ad_safe(d, x)) * 3 + exp(logccdf_ad_safe(d, x)) * 5
+    end
+end
+
 # A log value clamped to `-1e6`, so a `-Inf` output below a support edge becomes
 # a constant and the scenario stays finite-difference checkable. A `NaN`
 # gradient from the guarded point would still reach the sum.
@@ -317,13 +326,7 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             "InverseGamma" => InverseGamma,
         )
         _push!(
-            "CDF hooks $name at zero",
-            (θ, o) -> sum(o) do x
-                d = law(θ[1], θ[2])
-                cdf_ad_safe(d, x) + ccdf_ad_safe(d, x) * 2 +
-                    exp(logcdf_ad_safe(d, x)) * 3 +
-                    exp(logccdf_ad_safe(d, x)) * 5
-            end,
+            "CDF hooks $name at zero", _hooks_at_zero(law),
             [1.5, 0.75], (Constant([0.0, 2.0]),)
         )
     end
