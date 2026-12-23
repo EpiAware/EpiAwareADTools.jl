@@ -109,6 +109,11 @@ _holds_tape(::AbstractArray{<:Union{AbstractFloat, Integer}}) = false
 function _holds_tape(x::AbstractArray{T}) where {T}
     return !_plain_bits(T) && any(_holds_tape, x)::Bool
 end
+# Not `any`, which Mooncake crashes on for mixed types under coverage.
+_holds_tape(::Tuple{}) = false
+function _holds_tape(x::Tuple)
+    return _holds_tape(first(x))::Bool || _holds_tape(Base.tail(x))::Bool
+end
 _holds_tape(::Union{Nothing, Type, AbstractString, Symbol}) = false
 @generated function _holds_tape(x::T) where {T}
     checks = [:(_holds_tape(getfield(x, $i))) for i in 1:fieldcount(T)]
