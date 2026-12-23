@@ -3,7 +3,8 @@ module EpiAwareADToolsReverseDiffExt
 import EpiAwareADTools: primal, track_rrule, primal_distribution,
     _primal_quantile, _replayed, _is_taped, _held_on_tape,
     _holds_tape,
-    _on_tape, _parameters, _with_parameters, _gamma_cdf, _gamma_logccdf,
+    _on_tape, _parameters, _with_parameters,
+    _value_and_columns, _gamma_cdf, _gamma_logccdf,
     _beta_cdf, _skellam_cdf, _gamma_logcdf, _beta_logcdf, _beta_logccdf,
     matrix_exp, matrix_expm1, psd_sqrt
 using ChainRulesCore: ChainRulesCore
@@ -186,10 +187,10 @@ function _forward!(node::_Forward, values::Vector{Float64})
         out[] = y
         return y isa Real ? [y] : vec(y)
     end
-    node.jacobian[] = ReverseDiff.ForwardDiff.jacobian(call, values)
-    y = out[]
-    primal_of(d) = Float64(ReverseDiff.ForwardDiff.value(d))
-    return y isa Real ? primal_of(y) : map(primal_of, y)
+    y, node.jacobian[] = _value_and_columns(
+        ReverseDiff.ForwardDiff, call, out, values
+    )
+    return y isa Real ? Float64(y) : map(Float64, y)
 end
 
 _leaves!(out, x::TrackedReal) = push!(out, x)
@@ -230,12 +231,15 @@ function _on_tape(f::F, dist, args...) where {F}
         return nothing
     end
     foreach(add, params)
+    # A replay rebuilds the law from new numbers. Rebuilding one that holds
+    # tape numbers would record its constructor on a finished tape.
+    plain = _with_parameters(dist, values)
     foreach(args, slots) do arg, taped
         taped || return nothing
         arg isa Real ? add(arg) : foreach(i -> add(arg[i]), eachindex(arg))
     end
     node = _Forward(
-        f, dist, map(_value, args), slots, Ref{Matrix{Float64}}()
+        f, plain, map(_value, args), slots, Ref{Matrix{Float64}}()
     )
     value = _forward!(node, values)
     leaves = Tuple(inputs)

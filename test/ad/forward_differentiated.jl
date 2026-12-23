@@ -218,3 +218,25 @@ end
         end
     end
 end
+
+@testitem "a compiled tape replays a law whose constructor computes" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using EpiAwareADTools, Distributions, ReverseDiff
+    using EpiAwareADTools: forward_differentiated
+    import EpiAwareADTools: map_params
+
+    struct Summed{T <: Real} <: ContinuousUnivariateDistribution
+        a::T
+        b::T
+        total::T
+    end
+    Summed(a, b) = Summed(promote(a, b, a + b)...)
+    map_params(g, d::Summed) = Summed(g(d.a), g(d.b))
+    Distributions.cdf(d::Summed, x::Real) = 1 - exp(-x / d.total)
+
+    f(p) = forward_differentiated((d, t) -> cdf(d, t), Summed(p[1], p[2]), 2.0)
+    tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, [1.0, 2.0]))
+    g = ReverseDiff.gradient!(zeros(2), tape, [2.0, 3.0])
+    @test g ≈ fill(-2 / 25 * exp(-2 / 5), 2)
+end

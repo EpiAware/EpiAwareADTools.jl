@@ -127,6 +127,20 @@ function _all_bits(@nospecialize(T))
     return isbitstype(T)
 end
 
+# The value of `call` at `θ` and its Jacobian, for the reverse rules. `call`
+# returns a vector and leaves the result itself in `out`. The value comes from
+# the plain numbers and each input is differentiated on its own. ForwardDiff
+# settles a comparison of equal values by their partials, so a point equal to a
+# constant, such as a bound, would otherwise fall on the wrong side of it.
+function _value_and_columns(
+        forward::M, call::F, out, θ::Vector{Float64}
+    ) where {M, F}
+    call(θ)
+    y = out[]
+    config = forward.JacobianConfig(call, θ, forward.Chunk{1}())
+    return y, forward.jacobian(call, θ, config)::Matrix{Float64}
+end
+
 # The floats in a law's fields, which are what a reverse rule differentiates:
 # unlike its `params`, they are what the backend holds cotangents for.
 _fields!(out, x::AbstractFloat) = push!(out, x)
