@@ -1,7 +1,7 @@
-# The value and gradient of the hooks, summed over 50 points, for each law a
-# hook treats specially. The `AD gradients` group times the test scenarios,
-# which do not cover every pair. The common delay laws have an entry per hook;
-# each other law has one summing all six, to keep the suite short.
+# The value and gradient of all six hooks, summed over 50 points, for each law
+# a hook treats specially. The `AD gradients` group times the test scenarios,
+# which do not cover every law. One entry a law keeps the suite short, as each
+# entry compiles its gradients afresh.
 
 using ADTypes: AutoEnzyme, AutoForwardDiff, AutoMooncake
 import DifferentiationInterface as DI
@@ -66,27 +66,21 @@ let positive = collect(range(0.5, 20.0; length = 50)),
         "Mooncake reverse" => AutoMooncake(; config = nothing),
         "ForwardDiff" => AutoForwardDiff(),
     )
-    common = ("LogNormal", "Gamma", "Weibull", "Normal", "Exponential")
     for (name, law, θ, xs) in laws
-        calls = name in common ?
-            [("$name $(nameof(hook))", (hook,)) for hook in hooks] :
-            [("$name all hooks", hooks)]
-        for (label, called) in calls
-            f = _sum_of_hooks(law, called)
-            group = BenchmarkGroup()
-            SUITE["Hook gradients"][label] = group
-            group["value"] = @benchmarkable $f($θ, $xs) seconds = 0.2
-            for (backend_name, backend) in backends
-                data = DI.Constant(xs)
-                prep = try
-                    DI.prepare_gradient(f, backend, θ, data)
-                catch
-                    continue
-                end
-                group[backend_name] = @benchmarkable DI.gradient(
-                    $f, $prep, $backend, $θ, $data
-                ) seconds = 0.2
+        f = _sum_of_hooks(law, hooks)
+        group = BenchmarkGroup()
+        SUITE["Hook gradients"][name] = group
+        group["value"] = @benchmarkable $f($θ, $xs) seconds = 0.2
+        for (backend_name, backend) in backends
+            data = DI.Constant(xs)
+            prep = try
+                DI.prepare_gradient(f, backend, θ, data)
+            catch
+                continue
             end
+            group[backend_name] = @benchmarkable DI.gradient(
+                $f, $prep, $backend, $θ, $data
+            ) seconds = 0.2
         end
     end
 end
