@@ -149,6 +149,10 @@ function _gamma_cdf(k::Real, θ::Real, x::Real)
     return first(gamma_inc(kp, zp))
 end
 
+# Whether `x / θ` overflows, as at an infinite `x` or a scale that has
+# underflowed. The law is then all below `x`, and no partial is left.
+_beyond_scale(θ::Real, x::Real) = primal(x) > 0 && isinf(primal(x) / primal(θ))
+
 @doc """
 Primal value and analytical partials `(Ω, dk, dθ, dx)` for
 [`_gamma_cdf`](@ref). Shared by every per-backend AD extension so the
@@ -162,7 +166,7 @@ The non-positive-`x` branch returns zeros for the primal and all three
 partials, matching `_gamma_cdf`'s early-return behaviour.
 """
 function _gamma_cdf_value_and_partials(k::Real, θ::Real, x::Real)
-    if primal(x) == Inf
+    if _beyond_scale(θ, x)
         T = float(promote_type(typeof(k), typeof(θ), typeof(x)))
         z = zero(T)
         return (one(T), z, z, z)
@@ -287,7 +291,7 @@ The `x <= 0` branch returns the same constant `(0, 0, 0, 0)`
 `log(Q(k, 0)) = log(1) = 0`.
 """
 function _gamma_logccdf_value_and_partials(k::Real, θ::Real, x::Real)
-    if primal(x) == Inf
+    if _beyond_scale(θ, x)
         T = float(promote_type(typeof(k), typeof(θ), typeof(x)))
         z = zero(T)
         return (T(-Inf), z, z, z)
@@ -299,7 +303,13 @@ function _gamma_logccdf_value_and_partials(k::Real, θ::Real, x::Real)
     end
     z = x / θ
     Ω, Q = _gamma_logQ_pair(k, θ, x)
-    r = exp(logpdf(Gamma(k, θ), x) - Ω)
+    # Where `Q` underflows, the log density and `Ω` are large and close, so the
+    # hazard comes from the series that gave `Ω`.
+    r = if primal(Q) < floatmin(typeof(primal(Q)))
+        inv(θ * first(_upper_gamma_tail_series(promote(float(k), z)...)))
+    else
+        exp(logpdf(Gamma(k, θ), x) - Ω)
+    end
     dx = -r
     dθ = (x / θ) * r
     if _use_dlogQ_tail(k, z, Q)
@@ -347,7 +357,7 @@ function _dlogQ_da_maxiters(a::Real, z::Real)
     zp = primal(z)
     n = sqrt(72 * ap + (zp - ap)^2) + 100
     isfinite(n) || return 2500
-    return clamp(ceil(Int, n), 2500, 1_000_000)
+    return ceil(Int, clamp(n, 2500, 1_000_000))
 end
 
 # `S` and `∂S/∂a` in the asymptotic `Γ(a, z) = z^(a-1) e^(-z) S`.

@@ -120,3 +120,100 @@ end
         end
     end
 end
+
+@testsnippet OutsideSupport begin
+    using EpiAwareADTools, Distributions
+
+    # The families whose stock formulas are not flat off the support. Each law
+    # and hook compiles afresh on each backend, so the list is kept short.
+    const OUTSIDE_LAWS = [
+        ("Exponential", θ -> Exponential(θ[1]), [1.3]),
+        ("Uniform", θ -> Uniform(θ[1], θ[2]), [0.5, 2.0]),
+        ("Frechet", θ -> Frechet(θ[1], θ[2]), [2.0, 3.0]),
+        ("LogLogistic", θ -> LogLogistic(θ[1], θ[2]), [3.0, 2.0]),
+        ("LogUniform", θ -> LogUniform(θ[1], θ[2]), [1.0, 3.0]),
+        ("Triangular", θ -> TriangularDist(θ[1], θ[2]), [1.0, 3.0]),
+        ("Geometric", θ -> Geometric(θ[1]), [0.3]),
+        ("affine", θ -> θ[1] + Gamma(θ[2], 1.0), [1.0, 2.0]),
+    ]
+
+    # Points strictly off the support, and for a count also between its
+    # points, where only the density is off it.
+    function outside(d, hook)
+        x = Float64[minimum(d) - 0.7, maximum(d) + 0.7]
+        filter!(isfinite, x)
+        density = hook === pdf_ad_safe || hook === logpdf_ad_safe
+        density && d isa DiscreteUnivariateDistribution && push!(x, 1.5)
+        return x
+    end
+end
+
+@testitem "hooks are flat off the support" tags = [
+    :ad, :forwarddiff, :reversediff_tape, :mooncake_reverse, :enzyme_reverse,
+    :mooncake_forward, :enzyme_forward,
+] setup = [SupportEdges, OutsideSupport] begin
+    using ADTypes, ForwardDiff, ReverseDiff, Enzyme, Mooncake
+    import DifferentiationInterface as DI
+
+    backends = (
+        AutoForwardDiff(), AutoReverseDiff(),
+        AutoMooncake(; config = nothing),
+        AutoMooncakeForward(; config = nothing),
+        AutoEnzyme(; mode = Enzyme.Reverse, function_annotation = Enzyme.Const),
+        AutoEnzyme(; mode = Enzyme.Forward, function_annotation = Enzyme.Const),
+    )
+    for (name, law, θ) in OUTSIDE_LAWS, (hook, stock) in HOOKS
+        for x in outside(law(θ), hook)
+            # Stock gives `NaN` or throws for a few of these.
+            want = try
+                stock(law(θ), x)
+            catch
+                NaN
+            end
+            got = hook(law(θ), x)
+            @test !isnan(got)
+            isnan(want) || @test got ≈ want atol = 1.0e-12
+            f = p -> hook(law(p), x)
+            for backend in backends
+                got = DI.gradient(f, backend, θ)
+                ok = all(iszero, got)
+                ok || @info "not flat" name hook x backend got
+                @test ok
+            end
+        end
+    end
+end
+
+@testitem "gamma hooks at a scale that has underflowed" tags = [
+    :ad, :forwarddiff, :reversediff_tape,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
+
+    hooks = (
+        cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe,
+        pdf_ad_safe, logpdf_ad_safe,
+    )
+    # `exp(u)` is zero, subnormal and tiny. No value is `NaN`, and no step
+    # throws, so that a sampler can reject it.
+    for hook in hooks, u in (-3000.0, -720.0, -46.0), k in (0.5, 2.0),
+            x in (3.0, 1.0e300)
+
+        f = v -> hook(Gamma(k, exp(v[1]); check_args = false), x)
+        @test !isnan(f([u]))
+        @test !any(isnan, ForwardDiff.gradient(f, [u]))
+        @test !any(isnan, ReverseDiff.gradient(f, [u]))
+    end
+
+    # In the far tail `∂ log Q / ∂ log θ` tends to `x / θ`.
+    for k in (0.5, 2.0, 7.0), θ in (1.0e-20, 1.0e-6)
+        d = ForwardDiff.derivative(s -> logccdf_ad_safe(Gamma(k, s), 3.0), θ)
+        @test d * θ^2 / 3.0 ≈ 1 rtol = 1.0e-5
+    end
+end
+
+@testitem "gamma survival far into the right tail" tags = [:ad] begin
+    using EpiAwareADTools, Distributions
+
+    @test ccdf_ad_safe(Gamma(2.0, 1.0), 60.0) ≈ 5.341471565244884e-25
+    @test ccdf_ad_safe(Gamma(1.0, 1.0), 200.0) ≈ exp(-200)
+end

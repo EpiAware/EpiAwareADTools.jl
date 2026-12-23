@@ -47,11 +47,26 @@ _ccdf_at(d, v) = _within(ccdf, 1, 0, d, v)
 _logcdf_at(d, v) = _within(logcdf, -Inf, 0, d, v)
 _logccdf_at(d, v) = _within(logccdf, 0, -Inf, d, v)
 
+# Whether `v` is off the support altogether, rather than on an edge. A
+# discrete law has no density between its points.
+function _outside(d::D, v::Real) where {D}
+    Base.promote_op(minimum, D) === Union{} && return false
+    x = primal(v)
+    isnan(x) && return false
+    (x < primal(minimum(d)) || x > primal(maximum(d))) && return true
+    _is_discrete(d) || return false
+    law = _rebuilds(d) ? primal_distribution(d) : d
+    return !Distributions.insupport(law, x)
+end
+
 # A density can be finite and depend on the parameters at a finite edge. Where
-# it is zero or infinite there, or the point is infinite, it is a constant.
+# it is zero or infinite there, or the point is infinite or off the support, it
+# is a constant.
 function _density_at(f::F, at_infinity, d, v::Real) where {F}
     T = _edge_type(d, v)
-    isinf(primal(v)) && return convert(T, at_infinity)::T
+    if isinf(primal(v)) || _outside(d, v)
+        return convert(T, at_infinity)::T
+    end
     (_rebuilds(d) && _at_finite_edge(d, v)) || return f(d, _point(d, v))
     y = f(primal_distribution(d), primal(v))
     (isinf(y) || y == at_infinity) && return convert(T, y)::T
