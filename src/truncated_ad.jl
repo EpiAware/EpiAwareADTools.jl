@@ -220,11 +220,11 @@ function _truncated_logtails(d::Truncated, x::Real)
         !(_is_taped(x) || _is_taped(d.logtp))
     if stored
         # Most points need one tail evaluation. The complement of the CDF
-        # below loses digits only as the CDF nears 1, two of them at most here.
+        # below keeps six digits or more until the CDF is within 1e-6 of 1.
         logF = _call(logcdf_ad_safe, dist, x)
         inside = isnothing(lower) ? logF : _logsubexp(logF, d.loglcdf)
         lo = inside - d.logtp
-        primal(lo) < log(oftype(float(primal(lo)), 0.99)) &&
+        primal(lo) < log1p(-oftype(float(primal(lo)), 1.0e-6)) &&
             return _as_type(T, lo), _as_type(T, log1p(-exp(lo)))
         loglcdf, logtp = d.loglcdf, d.logtp
     else

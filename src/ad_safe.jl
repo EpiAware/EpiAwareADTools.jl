@@ -543,14 +543,18 @@ julia> round(ccdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
 """
 ccdf_ad_safe(dist, u::Real) = _edged(_ccdf_at, dist, u)
 
-# The survival comes from the log survival, not from `1 - F`, which is 0 once
-# `F` rounds to 1.
+# `1 - F` is good to 1e-6 relative out to `x = θ (k + 4√k + 8)`, past which the
+# log survival keeps the digits. The route is chosen before either is computed,
+# as Enzyme pays for a choice made afterwards.
 function ccdf_ad_safe(dist::Gamma, u::Real)
     T = _boundary_type(dist, u)
     # An infinite point is chosen like a support edge, so a replay sees it.
     return _as_type(
         T, _on_support(1, 0, u, shape(dist), scale(dist)) do v, k, θ
-            exp(_gamma_logccdf(k, θ, v))
+            kp = primal(k)
+            primal(v) < primal(θ) * (kp + 4 * sqrt(kp) + 8) &&
+                return 1 - _gamma_cdf(k, θ, v)
+            return exp(_gamma_logccdf(k, θ, v))
         end
     )
 end
@@ -637,6 +641,41 @@ function ccdf_ad_safe(dist::Skellam, u::Real)
     isnothing(k) && return 1 - edge
     k < 0 && return 1 - _skellam_cdf(dist.μ1, dist.μ2, k)
     return _skellam_cdf(dist.μ2, dist.μ1, -k - 1)
+end
+
+# The `Exponential` hooks are written out, as the general ones are several times
+# slower to differentiate.
+function cdf_ad_safe(dist::Exponential, u::Real)
+    return _on_support(0, 1, u, scale(dist)) do v, θ
+        cdf(Exponential(θ; check_args = false), v)
+    end
+end
+
+function ccdf_ad_safe(dist::Exponential, u::Real)
+    return _on_support(1, 0, u, scale(dist)) do v, θ
+        ccdf(Exponential(θ; check_args = false), v)
+    end
+end
+
+function logcdf_ad_safe(dist::Exponential, u::Real)
+    return _on_support(-Inf, 0, u, scale(dist)) do v, θ
+        logcdf(Exponential(θ; check_args = false), v)
+    end
+end
+
+function logccdf_ad_safe(dist::Exponential, u::Real)
+    return _on_support(0, -Inf, u, scale(dist)) do v, θ
+        logccdf(Exponential(θ; check_args = false), v)
+    end
+end
+
+# The density is finite at zero, so only a negative or infinite point is off it.
+function logpdf_ad_safe(dist::Exponential, t::Real)
+    return _replayed(t, scale(dist)) do v, θ
+        primal(v) < 0 || primal(v) == Inf ||
+            return logpdf(Exponential(θ; check_args = false), v)
+        return oftype(float(v + θ), -Inf)
+    end
 end
 
 @doc """
