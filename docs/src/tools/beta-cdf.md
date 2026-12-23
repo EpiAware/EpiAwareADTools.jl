@@ -52,9 +52,8 @@ The guard there returns the constant `1/2` plus a term linear in `x` carrying th
 That guard tests [`primal`](@ref) rather than the argument itself.
 ForwardDiff's `==` and `iszero` compare a `Dual`'s partials as well, so a seeded zero tests unequal to `0`.
 
-`ad_safe.jl`'s `pdf_ad_safe(::Beta)` override is a separate, narrower fix in the same family.
-It routes around a confirmed-wrong Enzyme rule for `LogExpFunctions.xlog1py`'s first argument, which is the stock `pdf(::Beta)` path.
-It computes the density directly from `log` and `log1p`, rather than reaching for `_beta_cdf`.
+Stock `Beta` densities call `LogExpFunctions.xlog1py`, which Enzyme gets wrong without a rule.
+The Enzyme extension adds that rule, so plain `pdf` and `logpdf` differentiate correctly once `EpiAwareADTools` is loaded.
 
 This machinery is internal.
 Consumers reach it through the [AD-safe hooks](@ref ad-safe-hooks); the
