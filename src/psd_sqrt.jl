@@ -12,8 +12,11 @@ very different scales are all kept. The order never changes, so ``S`` is a
 smooth function of `Σ` wherever the rank does not change. The reverse and
 forward rules hold the rank of the primal fixed.
 
+With nearly duplicate variables the relative error in ``S S^\top`` is around
+``10^{-4}``, and can reach a few percent when several are nearly duplicates.
+
 `Σ` is read as `(Σ + Σ') / 2`. A `Σ` with an entry that is not finite, or one
-that is not positive semi-definite, is an `ArgumentError`.
+that is not positive semi-definite to within rounding, is an `ArgumentError`.
 
 # Arguments
 - `Σ`: a symmetric positive semi-definite matrix.
@@ -36,19 +39,19 @@ psd_sqrt(Σ::AbstractMatrix) = first(_psd_factor(Σ))
 function _psd_factor(Σ)
     n = LinearAlgebra.checksquare(Σ)
     T = float(eltype(Σ))
-    ε = sqrt(eps(float(typeof(primal(zero(T))))))
+    P = float(typeof(primal(zero(T))))
+    ε = sqrt(eps(P))
     all(v -> isfinite(primal(v)), Σ) ||
         _not_psd("has entries that are not finite")
-    vmax = maximum(i -> abs(primal(Σ[i, i])), 1:n; init = zero(ε))
+    vmax = maximum(i -> abs(primal(Σ[i, i])), 1:n; init = zero(P))
     L = zeros(T, n, n)
     kept = Int[]
+    # Set by a pivot or residual that rounding alone would not give.
+    doubtful = false
     for j in 1:n
         d = Σ[j, j] - sum(k -> abs2(L[j, k]), 1:(j - 1); init = zero(T))
-        variance = max(primal(Σ[j, j]), zero(ε))
-        # Rounding leaves a small negative pivot after nearly equal variables,
-        # so only a clearly negative one is an error.
-        primal(d) < -(sqrt(ε) * variance + ε * vmax) &&
-            _not_psd("is not positive semi-definite")
+        variance = max(primal(Σ[j, j]), zero(P))
+        doubtful |= primal(d) < -10n * eps(P) * variance
         keep = primal(d) > ε * variance
         keep && (push!(kept, j); L[j, j] = sqrt(d))
         for i in (j + 1):n
@@ -58,14 +61,34 @@ function _psd_factor(Σ)
                 L[i, j] = r / L[j, j]
             else
                 # Cauchy-Schwarz bounds what is left beside a zero pivot.
-                bound = ε * variance * max(primal(Σ[i, i]), zero(ε)) +
-                    abs2(ε * vmax)
-                abs2(primal(r)) <= bound ||
-                    _not_psd("is not positive semi-definite")
+                bound = ε * variance * max(primal(Σ[i, i]), zero(P))
+                doubtful |= abs2(primal(r)) > bound
             end
         end
     end
+    doubtful && !_is_psd(Σ, vmax) && _not_psd("is not positive semi-definite")
     return L, kept
+end
+
+# Rounding in an unpivoted factor can leave a clearly negative pivot for a
+# valid matrix with nearly dependent variables, so the doubt is settled by the
+# smallest eigenvalue of the matrix scaled to unit variances. A variance at
+# rounding level is scaled by that level instead, and one that far below zero,
+# relative to the largest, is read as zero.
+function _is_psd(Σ, vmax)
+    n = size(Σ, 1)
+    P = typeof(vmax)
+    floor = max(n * eps(P) * vmax, floatmin(P))
+    s = [sqrt(max(primal(Σ[i, i]), floor)) for i in 1:n]
+    C = [
+        Float64((primal(Σ[i, j]) + primal(Σ[j, i])) / 2 / s[i] / s[j])
+            for i in 1:n, j in 1:n
+    ]
+    for i in 1:n
+        -sqrt(eps(P)) * vmax <= primal(Σ[i, i]) < 0 && (C[i, i] = 0.0)
+    end
+    all(isfinite, C) || return false
+    return LinearAlgebra.eigmin(LinearAlgebra.Symmetric(C)) >= -sqrt(eps(P))
 end
 
 @noinline _not_psd(why) = throw(ArgumentError("psd_sqrt: the matrix $why"))

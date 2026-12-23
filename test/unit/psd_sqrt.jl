@@ -60,3 +60,36 @@ end
         @test_throws ArgumentError psd_sqrt(bad)
     end
 end
+
+@testitem "psd_sqrt tells nearly duplicate variables from bad matrices" begin
+    using EpiAwareADTools: psd_sqrt
+    using LinearAlgebra: diag
+
+    # Valid matrices with several nearly duplicate variables on mixed scales,
+    # where rounding leaves negative pivots.
+    for seed in 1:400, n in (3, 5, 8)
+        r = 1 + mod(seed, n)
+        B = [sin(seed * i + 7j + i * j) for i in 1:n, j in 1:r]
+        B .*= [10.0^(mod(seed * i, 9) - 5) for i in 1:n]
+        for (a, b) in ((1, 2), (2, n), (1, 3))
+            gap = 10.0^-(2 + mod(seed + b, 12))
+            B[b, :] = B[a, :] .+ gap .* B[b, :]
+        end
+        Σ = B * permutedims(B)
+        S = psd_sqrt(Σ)
+        d = sqrt.(diag(Σ))
+        @test maximum(abs.(S * permutedims(S) - Σ) ./ (d * d')) < 0.05
+    end
+
+    # Not positive semi-definite, including among small variances only.
+    for bad in (
+            [1.0 0.0 0.0; 0.0 1.0e-12 2.0e-12; 0.0 2.0e-12 1.0e-12],
+            [1.0 1.001; 1.001 1.0],
+            [1.0 0.0; 0.0 -1.0e-6],
+            [4.0 0.0 1.0; 0.0 0.0 1.0; 1.0 1.0 1.0],
+        )
+        @test_throws ArgumentError psd_sqrt(bad)
+    end
+    # A variance that rounding has left just below zero.
+    @test psd_sqrt([1.0 0.0; 0.0 -1.0e-17]) == [1.0 0.0; 0.0 0.0]
+end
