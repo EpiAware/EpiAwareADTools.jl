@@ -1,7 +1,9 @@
 module EpiAwareADToolsReverseDiffExt
 
 import EpiAwareADTools: primal, track_rrule, primal_distribution,
-    _primal_quantile, _replayed, _is_taped, _gamma_cdf, _gamma_logccdf,
+    _primal_quantile, _replayed, _is_taped, _held_on_tape,
+    _holds_tape,
+    _on_tape, _parameters, _with_parameters, _gamma_cdf, _gamma_logccdf,
     _beta_cdf, _skellam_cdf, _gamma_logcdf, _beta_logcdf, _beta_logccdf,
     matrix_exp, matrix_expm1, psd_sqrt
 using ChainRulesCore: ChainRulesCore
@@ -15,6 +17,8 @@ using Distributions: Distributions, Distribution, params, quantile
 primal(x::TrackedReal) = primal(ReverseDiff.value(x))
 
 _is_taped(::TrackedReal) = true
+# Iterating a `TrackedArray` to look for tracked numbers would record on it.
+_holds_tape(::TrackedArray) = true
 
 # The function of a tape instruction recorded by `track_rrule`.
 struct _Replayed{F}
@@ -135,6 +139,291 @@ end
     foreach(
         (x, ∂) -> ReverseDiff._add_to_deriv!(x, seed * ∂),
         instruction.input, Tuple(partials)
+    )
+    ReverseDiff.unseed!(instruction.output)
+    return nothing
+end
+
+# A whole call as one node. The value and Jacobian come from one `ForwardDiff`
+# pass over the law's parameters and the tracked arguments, on every replay.
+# `law` and `args` are kept only for their shape; `slots` says which arguments
+# take their values from the tape.
+struct _Forward{F, D, A, S}
+    f::F
+    law::D
+    args::A
+    slots::S
+    jacobian::Base.RefValue{Matrix{Float64}}
+end
+
+const _TapedArg = Union{
+    TrackedReal, TrackedArray, AbstractArray{<:TrackedReal},
+}
+
+_value(x) = x
+_value(x::Union{TrackedReal, TrackedArray}) = ReverseDiff.value(x)
+_value(x::AbstractArray{<:TrackedReal}) = map(ReverseDiff.value, x)
+
+# `_value` of each leaf: the law's parameters first, then each taped argument.
+function _evaluate(node::_Forward, values)
+    n = length(_parameters(node.law))
+    used = Ref(n)
+    args = map(node.args, node.slots) do arg, taped
+        taped || return arg
+        arg isa Real && return values[used[] += 1]
+        first = used[] + 1
+        used[] += length(arg)
+        return reshape(values[first:used[]], size(arg))
+    end
+    return node.f(_with_parameters(node.law, values[1:n]), args...)
+end
+
+# The value, with the Jacobian stored for the reverse pass.
+function _forward!(node::_Forward, values::Vector{Float64})
+    out = Ref{Any}()
+    function call(v)
+        y = _evaluate(node, v)
+        out[] = y
+        return y isa Real ? [y] : vec(y)
+    end
+    node.jacobian[] = ReverseDiff.ForwardDiff.jacobian(call, values)
+    y = out[]
+    primal_of(d) = Float64(ReverseDiff.ForwardDiff.value(d))
+    return y isa Real ? primal_of(y) : map(primal_of, y)
+end
+
+_leaves!(out, x::TrackedReal) = push!(out, x)
+_leaves!(out, x::AbstractArray) = append!(out, x)
+
+_current(x::TrackedReal) = (ReverseDiff.pull_value!(x); ReverseDiff.value(x))
+_current(x) = (ReverseDiff.pull_value!(x); ReverseDiff.value(x))
+
+# The values of the inputs as they are now, plain law parameters staying put.
+function _input_values(node::_Forward, inputs, constants)
+    values = Vector{Float64}(undef, length(constants))
+    used = 0
+    for (i, c) in enumerate(constants)
+        if c === nothing
+            values[i] = _current(inputs[used += 1])
+        else
+            values[i] = c
+        end
+    end
+    return values
+end
+
+function _on_tape(f::F, dist, args...) where {F}
+    params = _parameters(dist)
+    slots = map(a -> a isa _TapedArg, args)
+    inputs = Any[]
+    constants = Union{Nothing, Float64}[]
+    values = Float64[]
+    function add(x)
+        if x isa TrackedReal
+            push!(inputs, x)
+            push!(constants, nothing)
+            push!(values, ReverseDiff.value(x))
+        else
+            push!(constants, Float64(x))
+            push!(values, Float64(x))
+        end
+        return nothing
+    end
+    foreach(add, params)
+    foreach(args, slots) do arg, taped
+        taped || return nothing
+        arg isa Real ? add(arg) : foreach(i -> add(arg[i]), eachindex(arg))
+    end
+    node = _Forward(
+        f, dist, map(_value, args), slots, Ref{Matrix{Float64}}()
+    )
+    value = _forward!(node, values)
+    leaves = Tuple(inputs)
+    tp = ReverseDiff.tape(leaves...)
+    output = ReverseDiff.track(value, tp)
+    ReverseDiff.record!(
+        tp, ReverseDiff.SpecialInstruction, (node, constants), leaves, output
+    )
+    return output
+end
+
+@noinline function ReverseDiff.special_forward_exec!(
+        instruction::ReverseDiff.SpecialInstruction{<:Tuple{_Forward, Any}}
+    )
+    node, constants = instruction.func
+    values = _input_values(node, instruction.input, constants)
+    ReverseDiff.value!(instruction.output, _forward!(node, values))
+    return nothing
+end
+
+@noinline function ReverseDiff.special_reverse_exec!(
+        instruction::ReverseDiff.SpecialInstruction{<:Tuple{_Forward, Any}}
+    )
+    node, constants = instruction.func
+    seed = ReverseDiff.deriv(instruction.output)
+    s = seed isa Real ? [seed] : vec(seed)
+    gradient = transpose(node.jacobian[]) * s
+    used = 0
+    for (i, c) in enumerate(constants)
+        c === nothing || continue
+        ReverseDiff._add_to_deriv!(instruction.input[used += 1], gradient[i])
+    end
+    ReverseDiff.unseed!(instruction.output)
+    return nothing
+end
+
+# A function held out of differentiation, recorded as one node so that it is
+# worked out again on each replay. It passes no derivative back.
+
+# The tape objects in `x`, following fields and so captured values.
+_tape_leaves!(out, x::Union{TrackedReal, TrackedArray}) = push!(out, x)
+_tape_leaves!(out, x::AbstractArray{<:Union{AbstractFloat, Integer}}) = out
+function _tape_leaves!(out, x::AbstractArray)
+    foreach(i -> isassigned(x, i) && _tape_leaves!(out, x[i]), eachindex(x))
+    return out
+end
+_tape_leaves!(out, x::Union{Type, Module, AbstractString, Symbol}) = out
+function _tape_leaves!(out, x::T) where {T}
+    for i in 1:fieldcount(T)
+        isdefined(x, i) && _tape_leaves!(out, getfield(x, i))
+    end
+    return out
+end
+
+# `x` with each tape object replaced by its current value.
+_values(x::Union{TrackedReal, TrackedArray}) = ReverseDiff.value(x)
+_values(x::AbstractArray{<:Union{AbstractFloat, Integer}}) = x
+_values(x::AbstractArray) = map(_values, x)
+_values(x::Union{Tuple, NamedTuple}) = map(_values, x)
+_values(x::Core.Box) = Core.Box(_values(x.contents))
+_values(x::Union{Type, Module, AbstractString, Symbol}) = x
+@generated function _values(x::T) where {T}
+    fieldcount(T) == 0 && return :x
+    fields = [:(_values(getfield(x, $i))) for i in 1:fieldcount(T)]
+    return :(_rebuild(x, ($(fields...),)))
+end
+
+# `x` rebuilt around new field values, which change its type parameters.
+function _rebuild(x::T, fields::Tuple) where {T}
+    all(i -> fields[i] === getfield(x, i), eachindex(fields)) && return x
+    R = T.name.wrapper{map(_value_type, T.parameters)...}
+    return _new(R, fields)
+end
+@generated function _new(::Type{R}, fields::Tuple) where {R}
+    n = fieldcount(R)
+    return Expr(:new, R, [:(getfield(fields, $i)) for i in 1:n]...)
+end
+
+_value_type(p) = p
+function _value_type(::Type{T}) where {T}
+    T <: TrackedReal && return ReverseDiff.valtype(T)
+    T <: TrackedArray && return T.parameters[4]
+    (T isa DataType && !isempty(T.parameters)) || return T
+    return T.name.wrapper{map(_value_type, T.parameters)...}
+end
+
+# A result split into its floats, which a replay recomputes, and everything
+# else, which is fixed in the tape.
+function _split!(floats, fixed, x::AbstractFloat)
+    push!(floats, x)
+    return nothing
+end
+function _split!(floats, fixed, x::AbstractArray{<:AbstractFloat})
+    append!(floats, x)
+    return nothing
+end
+function _split!(floats, fixed, x::Union{Tuple, NamedTuple})
+    foreach(v -> _split!(floats, fixed, v), x)
+    return nothing
+end
+function _split!(floats, fixed, x)
+    push!(fixed, x)
+    return nothing
+end
+
+function _split(x)
+    floats, fixed = Float64[], Any[]
+    _split!(floats, fixed, x)
+    return floats, fixed
+end
+
+# `template` with its floats taken in order from `values`.
+_join(template::AbstractFloat, values, used) = values[used[] += 1]
+function _join(template::AbstractArray{<:AbstractFloat}, values, used)
+    first = used[] + 1
+    used[] += length(template)
+    return reshape(values[first:used[]], size(template))
+end
+function _join(template::Union{Tuple, NamedTuple}, values, used)
+    return map(v -> _join(v, values, used), template)
+end
+_join(template, values, used) = template
+
+# `f`, its arguments and the recording's result.
+struct _Held{F, C, A, R}
+    f::F
+    accept::C
+    args::A
+    recorded::R
+end
+
+_held_value(f, args) = _values(f)(map(_values, args)...)
+
+_shape(x::AbstractArray) = size(x)
+_shape(x::Union{Tuple, NamedTuple}) = map(_shape, x)
+_shape(x) = nothing
+
+function _held_on_tape(f::F, accept::C, args::A) where {F, C, A}
+    leaves = _tape_leaves!(Any[], (f, args))
+    # A number indexed from a tracked array is only brought up to date when
+    # asked.
+    foreach(ReverseDiff.pull_value!, leaves)
+    value = _held_value(f, args)
+    value isa AbstractArray && (value = copy(value))
+    taped = findfirst(ReverseDiff.hastape, leaves)
+    # Nothing that can be replayed.
+    isnothing(taped) && return value
+    tp = ReverseDiff.tape(leaves[taped])
+    floats, _ = _split(value)
+    output = ReverseDiff.track(floats, tp)
+    node = _Held(f, accept, args, value)
+    ReverseDiff.record!(
+        tp, ReverseDiff.SpecialInstruction, node, Tuple(leaves), output
+    )
+    return _join(value, output, Ref(0))
+end
+
+@noinline function ReverseDiff.special_forward_exec!(
+        instruction::ReverseDiff.SpecialInstruction{<:_Held}
+    )
+    foreach(ReverseDiff.pull_value!, instruction.input)
+    node = instruction.func
+    value = _held_value(node.f, node.args)
+    floats, fixed = _split(value)
+    _, recorded = _split(node.recorded)
+    _shape(value) == _shape(node.recorded) || _changed(
+        node, "the size", _shape(node.recorded), _shape(value)
+    )
+    for (old, new) in zip(recorded, fixed)
+        node.accept(old, new) || _changed(node, "a result", old, new)
+    end
+    ReverseDiff.value!(instruction.output, floats)
+    return nothing
+end
+
+@noinline function _changed(node, what, old, new)
+    throw(
+        ArgumentError(
+            "$what of `nondifferentiable($(node.f))` changed from $old to " *
+                "$new on a replayed ReverseDiff tape, which cannot follow " *
+                "it. Record the tape again, or pass `accept` to " *
+                "`nondifferentiable` if the recorded value still serves."
+        )
+    )
+end
+
+@noinline function ReverseDiff.special_reverse_exec!(
+        instruction::ReverseDiff.SpecialInstruction{<:_Held}
     )
     ReverseDiff.unseed!(instruction.output)
     return nothing

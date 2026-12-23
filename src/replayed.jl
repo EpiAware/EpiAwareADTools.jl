@@ -7,6 +7,18 @@ _replayed(f::F, args...) where {F} = f(args...)
 # Whether `x` is a number on a ReverseDiff tape.
 _is_taped(x) = false
 
+# `f(v, p...)` for a finite `v`, with the constants `below` and `above` at
+# minus and plus infinity.
+function _on_line(
+        f::F, below, above, v::Real, p::Vararg{Real, N}
+    ) where {F, N}
+    function call(x, q...)
+        isinf(primal(x)) || return f(x, q...)
+        return oftype(float(+(q...)), primal(x) < 0 ? below : above)
+    end
+    return _replayed(call, v, p...)
+end
+
 # `f(v, p...)` for a finite `v > 0`, the constant `below` for `v <= 0` and
 # `above` at infinity, with the choice made again on every replay. The
 # constants carry no derivative, where `f` would often give `Inf` times `0`.

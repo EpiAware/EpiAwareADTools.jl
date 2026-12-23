@@ -1,0 +1,93 @@
+# Hooks with no rule of their own call the stock function, which at the edge of
+# the support often gives `NaN` derivatives, such as `Inf` times zero. The edge
+# values do not depend on the parameters, so they are returned as constants.
+
+# `-1` at or below the lower edge of the support, `1` at or above the upper
+# one and `0` inside. A count has mass at its lower edge.
+function _side(d::D, u::Real) where {D}
+    Base.promote_op(minimum, D) === Union{} && return 0
+    lower, upper = primal(minimum(d)), primal(maximum(d))
+    x = primal(u)
+    isnan(x) && return 0
+    x >= upper && return 1
+    x < lower && return -1
+    return x == lower && !_is_discrete(d) ? -1 : 0
+end
+_is_discrete(d) = false
+_is_discrete(::DiscreteUnivariateDistribution) = true
+
+# Whether `map_params` rebuilds a law. The hooks also meet laws from other
+# packages, which may not have a method for it.
+_rebuilds(::D) where {D} = Base.typename(D).module === Distributions
+_rebuilds(d::Truncated) = _rebuilds(d.untruncated)
+_rebuilds(d::Distributions.Censored) = _rebuilds(d.uncensored)
+_rebuilds(d::Distributions.AffineDistribution) = _rebuilds(d.ρ)
+_rebuilds(d::MixtureModel) = all(_rebuilds, components(d))
+_rebuilds(::Distributions.OrderStatistic) = false
+_rebuilds(::Distributions.DiscreteNonParametric) = false
+
+# The type of a constant edge value. An integer point does not widen it, as it
+# does not widen the stock value.
+_edge_type(d, v::Real) = _boundary_type(d, v)
+_edge_type(d, ::Integer) = float(safe_partype(d))
+
+# A count has no derivative in the point, and a dual is never an integer.
+_point(d, v) = _is_discrete(d) ? primal(v) : v
+
+# `f(d, v)` inside the support, and the constants `below` and `above` off it.
+function _within(f::F, below, above, d, v::Real) where {F}
+    side = _side(d, v)
+    side == 0 && return f(d, _point(d, v))
+    T = _edge_type(d, v)
+    return convert(T, side < 0 ? below : above)::T
+end
+
+_cdf_at(d, v) = _within(cdf, 0, 1, d, v)
+_ccdf_at(d, v) = _within(ccdf, 1, 0, d, v)
+_logcdf_at(d, v) = _within(logcdf, -Inf, 0, d, v)
+_logccdf_at(d, v) = _within(logccdf, 0, -Inf, d, v)
+
+# A density can be finite and depend on the parameters at a finite edge. Where
+# it is zero or infinite there, or the point is infinite, it is a constant.
+function _density_at(f::F, at_infinity, d, v::Real) where {F}
+    T = _edge_type(d, v)
+    isinf(primal(v)) && return convert(T, at_infinity)::T
+    (_rebuilds(d) && _at_finite_edge(d, v)) || return f(d, _point(d, v))
+    y = f(primal_distribution(d), primal(v))
+    (isinf(y) || y == at_infinity) && return convert(T, y)::T
+    # A dual point compares with an edge by its derivative too, so the two can
+    # disagree about which side it is on.
+    r = f(d, _point(d, v))
+    return primal(r) == y ? r : convert(T, y)::T
+end
+_pdf_at(d, v) = _density_at(pdf, 0, d, v)
+_logpdf_at(d, v) = _density_at(logpdf, -Inf, d, v)
+
+function _at_finite_edge(d::D, v::Real) where {D}
+    Base.promote_op(minimum, D) === Union{} && return false
+    x = primal(v)
+    return x == primal(minimum(d)) || x == primal(maximum(d))
+end
+
+# The standardised point of a location-scale law. An infinite point has no
+# derivative, where `(u - μ) / σ` would give `Inf` times zero.
+function _standardise(d, u::Real)
+    isinf(primal(u)) && return primal(u) * sign(primal(d.σ))
+    return (u - d.μ) / d.σ
+end
+
+# Whether a replay of a compiled tape can put `u` on another side of the
+# support, which takes a tracked point or a tracked bound.
+function _side_can_move(d::D, u::Real) where {D}
+    _is_taped(u) && return true
+    Base.promote_op(minimum, D) === Union{} && return false
+    return _holds_tape((minimum(d), maximum(d)))
+end
+
+# On a compiled tape the side is chosen again on each replay, so where it can
+# move the call is one node. `g` must capture nothing for that.
+function _edged(g::G, d, u::Real) where {G}
+    d isa UnivariateDistribution && _rebuilds(d) && _side_can_move(d, u) &&
+        return forward_differentiated(g, d, u)
+    return g(d, u)
+end

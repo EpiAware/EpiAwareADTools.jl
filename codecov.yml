@@ -63,12 +63,14 @@ flags:
       - src
       - ext/EpiAwareADToolsEnzymeChainRulesCoreExt.jl
       - ext/EpiAwareADToolsEnzymeExt.jl
+      - ext/EpiAwareADToolsEnzymeForwardDiffExt.jl
     carryforward: true
   ad-enzyme-reverse:
     paths:
       - src
       - ext/EpiAwareADToolsEnzymeChainRulesCoreExt.jl
       - ext/EpiAwareADToolsEnzymeExt.jl
+      - ext/EpiAwareADToolsEnzymeForwardDiffExt.jl
     carryforward: true
   ad-mooncake-reverse:
     paths:

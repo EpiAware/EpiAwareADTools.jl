@@ -106,7 +106,7 @@ end
         sprint(showerror, err)
     end
     @test occursin("Categorical", msg)
-    @test occursin("primal_distribution", msg)
+    @test occursin("map_params", msg)
 end
 
 @testitem "primal_distribution rebuilds a duck-typed leaf" begin
@@ -140,7 +140,7 @@ end
         sprint(showerror, err)
     end
     @test occursin("DuckNoParams", msg)
-    @test occursin("primal_distribution", msg)
+    @test occursin("map_params", msg)
 end
 
 @testitem "primal_distribution rebuilds AffineDistribution and MixtureModel" begin
