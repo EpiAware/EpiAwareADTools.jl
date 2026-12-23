@@ -276,3 +276,56 @@ end
     @test ReverseDiff.gradient!(zeros(2), tape, q[1:2]) ≈
         ForwardDiff.gradient(data, q[1:2])
 end
+
+@testitem "a compiled tape leaves a law's fixed numbers out" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
+    using EpiAwareADTools: forward_differentiated
+    import EpiAwareADTools: map_params
+
+    # A multiplier `c`, fixed here, that is taken through a log.
+    struct Weighted{D, T <: Real} <: ContinuousUnivariateDistribution
+        d::D
+        c::T
+    end
+    map_params(g, m::Weighted) = Weighted(map_params(g, m.d), g(m.c))
+    mass(m, x) =
+        exp(log(m.c)) * cdf(m.d, x) + exp(log1p(-m.c)) * ccdf(m.d, x)
+
+    p, q = [1.5, 2.0], [0.8, 3.0]
+    for c in (0.0, 1.0)
+        f(θ) = forward_differentiated(
+            mass, Weighted(Weibull(θ[1], θ[2]), c), 0.25
+        )
+        want(θ) = ForwardDiff.gradient(
+            w -> c == 0 ? ccdf(Weibull(w[1], w[2]), 0.25) :
+                cdf(Weibull(w[1], w[2]), 0.25), θ
+        )
+        @test ReverseDiff.gradient(f, p) ≈ want(p)
+        tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, p))
+        for θ in (p, q)
+            @test ReverseDiff.gradient!(zeros(2), tape, θ) ≈ want(θ)
+        end
+    end
+
+    # A constant promoted to the type of the fitted numbers is fixed too.
+    fitted(θ) = forward_differentiated(
+        (d, x) -> cdf(d, x), Normal(θ[1], 1.0), 0.3
+    )
+    tape = ReverseDiff.compile(ReverseDiff.GradientTape(fitted, [0.1]))
+    @test ReverseDiff.gradient!(zeros(1), tape, [0.5]) ≈
+        [-pdf(Normal(0.5, 1.0), 0.3)]
+
+    # A law with array parameters, some of them fixed.
+    mixed(θ) = forward_differentiated(
+        (d, x) -> cdf(d, x),
+        MixtureModel([Normal(θ[1], 1.0), Normal(2.0, θ[2])], [0.4, 0.6]), 0.3
+    )
+    tape = ReverseDiff.compile(ReverseDiff.GradientTape(mixed, [0.1, 1.0]))
+    stock(θ) = cdf(
+        MixtureModel([Normal(θ[1], 1.0), Normal(2.0, θ[2])], [0.4, 0.6]), 0.3
+    )
+    @test ReverseDiff.gradient!(zeros(2), tape, [0.5, 1.5]) ≈
+        ForwardDiff.gradient(stock, [0.5, 1.5])
+end
