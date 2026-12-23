@@ -4,7 +4,7 @@ import EpiAwareADTools: primal, track_rrule, primal_distribution,
     _primal_quantile, _replayed, _is_taped, _held_on_tape,
     _holds_tape,
     _on_tape, _parameters, _with_parameters,
-    _value_and_columns, _gamma_cdf, _gamma_logccdf,
+    _value_and_columns, _refuse_replay, _gamma_cdf, _gamma_logccdf,
     _beta_cdf, _skellam_cdf, _gamma_logcdf, _beta_logcdf, _beta_logccdf,
     matrix_exp, matrix_expm1, psd_sqrt
 using ChainRulesCore: ChainRulesCore
@@ -102,6 +102,38 @@ end
     ReverseDiff.unseed!(instruction.output)
     return nothing
 end
+
+# A node for a call that a replay cannot make again.
+struct _Unreplayable end
+
+_refuse_replay(y::Union{TrackedReal, TrackedArray}) =
+    _refuse_on(ReverseDiff.tape(y))
+_refuse_replay(y::AbstractArray{<:TrackedReal}) =
+    _refuse_on(ReverseDiff.tape(y...))
+
+function _refuse_on(tp)
+    ReverseDiff.record!(
+        tp, ReverseDiff.SpecialInstruction, _Unreplayable(), (), nothing
+    )
+    return nothing
+end
+
+@noinline function ReverseDiff.special_forward_exec!(
+        ::ReverseDiff.SpecialInstruction{_Unreplayable}
+    )
+    throw(
+        ArgumentError(
+            "`forward_differentiated` cannot replay a compiled tape through a \
+            function with captured values, as that would repeat the recording. \
+            Hold the values as numbers of the law, which `map_params` visits, \
+            or use `AutoReverseDiff(compile = false)`."
+        )
+    )
+end
+
+ReverseDiff.special_reverse_exec!(
+    ::ReverseDiff.SpecialInstruction{_Unreplayable}
+) = nothing
 
 # The node `_replayed` records: the function and, by ForwardDiff, its
 # derivatives are worked out again from the current values on every pass.

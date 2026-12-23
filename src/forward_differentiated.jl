@@ -12,7 +12,9 @@ range, are made again too. Plain and forward-mode calls are `f(dist, args...)`.
 
 `f` returns a number or a vector of numbers. A function with captured values,
 whether `f` or one held by `dist`, is not reached by the pass, so such a call
-is differentiated as if `forward_differentiated` were not there.
+is differentiated as if `forward_differentiated` were not there. A compiled
+ReverseDiff tape cannot replay it, and says so, if `dist` holds such a function
+or `f` captured numbers on the tape.
 
 # Arguments
 - `f`: the function, which must accept `ForwardDiff.Dual` parameters.
@@ -39,8 +41,15 @@ function forward_differentiated(
     # A number captured by a function, in `f` or held by the law, is not one
     # of the law's numbers, so no rule would give it a derivative. Such a call
     # is differentiated as usual.
-    (_captures(typeof(f)) || _captures(typeof(dist))) &&
-        return f(dist, map(_unwrap, args)...)
+    if _captures(typeof(f)) || _captures(typeof(dist))
+        y = f(dist, map(_unwrap, args)...)
+        # A replay would repeat the branches of the recording, with these
+        # captured numbers or this law.
+        stale = _holds_tape(f) ||
+            _captures(typeof(dist)) && _holds_tape((dist, args))
+        stale && _refuse_replay(y)
+        return y
+    end
     _holds_tape((dist, args)) &&
         return _on_tape(f, dist, map(_unwrap, args)...)
     # A law held in plain bits has a few scalar fields. Others, such as one
@@ -82,6 +91,10 @@ _unwrap(x::Constant) = x.value
 # from ReverseDiff reaches it.
 _on_tape(args...) = error("a ReverseDiff value without ReverseDiff loaded")
 
+# The ReverseDiff extension adds the method for results on a tape, which makes a
+# replay of that tape an error.
+_refuse_replay(y) = nothing
+
 # The function the Enzyme and Mooncake rules are written for.
 @noinline function _ruled(f::F, dist, args::Vararg{Any, N}) where {F, N}
     return f(dist, map(_unwrap, args)...)
@@ -110,6 +123,7 @@ function _holds_tape(x::AbstractArray{T}) where {T}
     return !_plain_bits(T) && any(_holds_tape, x)::Bool
 end
 # Not `any`, which Mooncake crashes on for mixed types under coverage.
+_holds_tape(x::AbstractDict) = any(_holds_tape, values(x))::Bool
 _holds_tape(::Tuple{}) = false
 function _holds_tape(x::Tuple)
     return _holds_tape(first(x))::Bool || _holds_tape(Base.tail(x))::Bool

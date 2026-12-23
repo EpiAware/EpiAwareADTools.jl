@@ -240,3 +240,39 @@ end
     g = ReverseDiff.gradient!(zeros(2), tape, [2.0, 3.0])
     @test g ≈ fill(-2 / 25 * exp(-2 / 5), 2)
 end
+
+@testitem "a compiled tape refuses to replay captured values" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
+    using EpiAwareADTools: forward_differentiated
+
+    # A law whose survival is raised by a fitted effect it holds as a function.
+    struct Modified{D, F} <: ContinuousUnivariateDistribution
+        d::D
+        effect::F
+    end
+    Distributions.cdf(m::Modified, x::Real) =
+        1 - ccdf(m.d, x)^exp(m.effect(x))
+
+    modified(p) = Modified(LogNormal(p[1], p[2]), t -> p[3] * t)
+    held(p) = forward_differentiated(cdf, modified(p), 2.0)
+    captured(p) = forward_differentiated(
+        (d, x) -> p[3] * cdf(d, x), LogNormal(p[1], p[2]), 2.0
+    )
+    p, q = [2.0, 1.0, 0.5], [0.8, 0.4, 0.2]
+    for f in (held, captured)
+        @test ReverseDiff.gradient(f, q) ≈ ForwardDiff.gradient(f, q)
+        tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, p))
+        @test_throws "map_params" ReverseDiff.gradient!(zeros(3), tape, q)
+    end
+
+    # Captured data is not on the tape, and the call replays.
+    weights = [0.5, 2.0]
+    data(p) = forward_differentiated(
+        (d, x) -> weights[1] * cdf(d, x), LogNormal(p[1], p[2]), 2.0
+    )
+    tape = ReverseDiff.compile(ReverseDiff.GradientTape(data, p[1:2]))
+    @test ReverseDiff.gradient!(zeros(2), tape, q[1:2]) ≈
+        ForwardDiff.gradient(data, q[1:2])
+end
