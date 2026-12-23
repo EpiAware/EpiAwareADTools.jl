@@ -59,6 +59,18 @@ _ccdf_at(d, v) = _within(ccdf, 1, 0, d, v)
 _logcdf_at(d, v) = _within(logcdf, -Inf, 0, d, v)
 _logccdf_at(d, v) = _within(logccdf, 0, -Inf, d, v)
 
+# Whether `x`, within the bounds of a discrete law, is one of its points.
+# `insupport` takes only integers for a shifted count.
+_on_points(d, x) = Distributions.insupport(d, x)
+function _on_points(d::Distributions.AffineDistribution, x)
+    return _on_points(d.ρ, (x - primal(d.μ)) / primal(d.σ))
+end
+_on_points(d::Truncated, x) = _on_points(d.untruncated, x)
+function _on_points(d::Distributions.Censored, x)
+    at(bound) = bound !== nothing && x == primal(bound)
+    return at(d.lower) || at(d.upper) || _on_points(d.uncensored, x)
+end
+
 # Whether `v` is off the support altogether, rather than on an edge. A
 # discrete law has no density between its points.
 function _outside(d::D, v::Real) where {D}
@@ -66,9 +78,9 @@ function _outside(d::D, v::Real) where {D}
     x = primal(v)
     isnan(x) && return false
     (x < primal(minimum(d)) || x > primal(maximum(d))) && return true
-    _is_discrete(d) || return false
-    law = _rebuilds(d) ? primal_distribution(d) : d
-    return !Distributions.insupport(law, x)
+    # Another package's discrete law may have points `insupport` does not know.
+    (_is_discrete(d) && _rebuilds(d)) || return false
+    return !_on_points(primal_distribution(d), x)
 end
 
 # A density can be finite and depend on the parameters at a finite edge. Where

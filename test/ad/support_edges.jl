@@ -218,40 +218,115 @@ end
     @test ccdf_ad_safe(Gamma(1.0, 1.0), 200.0) ≈ exp(-200)
 end
 
-# A count that subtypes nothing in `Distributions`.
-@testsnippet DuckCount begin
+# Laws with mass, or none, at an edge of the support, and types of a user's own.
+@testsnippet EdgeLaws begin
     using EpiAwareADTools, Distributions
 
-    struct DuckPoisson{T}
+    # A count that subtypes nothing in `Distributions`.
+    struct DuckCount{T}
         d::Poisson{T}
+        low::Int
     end
-    Distributions.cdf(x::DuckPoisson, v::Real) = cdf(x.d, v)
-    Distributions.ccdf(x::DuckPoisson, v::Real) = ccdf(x.d, v)
-    Distributions.logcdf(x::DuckPoisson, v::Real) = logcdf(x.d, v)
-    Distributions.logccdf(x::DuckPoisson, v::Real) = logccdf(x.d, v)
-    Base.minimum(::DuckPoisson) = 0
-    Base.maximum(::DuckPoisson) = Inf
-end
+    # A continuous law with mass at both ends.
+    struct DuckBounded end
+    # A continuous law over the whole line.
+    struct DuckLine
+        d::Normal{Float64}
+    end
+    for f in (:cdf, :ccdf, :logcdf, :logccdf, :pdf, :logpdf)
+        @eval Distributions.$f(x::DuckCount, v::Real) = $f(x.d + x.low, v)
+        @eval Distributions.$f(x::DuckLine, v::Real) = $f(x.d, v)
+        @eval function Distributions.$f(::DuckBounded, v::Real)
+            inner = censored(Uniform(); lower = 0.25, upper = 0.75)
+            return $f(inner, v < 0.5 ? v + 0.25 : v - 0.25)
+        end
+    end
+    # A discrete law of a user's own, on the half integers.
+    struct DuckHalves <: DiscreteUnivariateDistribution end
+    Distributions.pdf(::DuckHalves, v::Real) = v in (0.5, 1.5) ? 0.5 : 0.0
+    Distributions.logpdf(d::DuckHalves, v::Real) = log(pdf(d, v))
+    Base.minimum(::DuckHalves) = 0.5
+    Base.maximum(::DuckHalves) = 1.5
+    Base.minimum(d::DuckCount) = d.low
+    Base.maximum(::DuckCount) = Inf
+    Base.minimum(::DuckLine) = -Inf
+    Base.maximum(::DuckLine) = Inf
+    Base.minimum(::DuckBounded) = 0.0
+    Base.maximum(::DuckBounded) = 1.0
 
-@testitem "hooks keep the mass at the lower edge" tags = [
-    :ad, :forwarddiff,
-] setup = [DuckCount] begin
-    hooks = (
+    const N = Normal(0.3, 1.2)
+    const G = Gamma(2.0, 1.0)
+    const EDGE_LAWS = [
+        censored(N; lower = 0.0), censored(N; upper = 1.0),
+        censored(N; lower = 0.0, upper = 1.0),
+        censored(G; lower = 1.0), censored(G; upper = 3.0),
+        censored(G; lower = 1.0, upper = 3.0),
+        censored(Poisson(3.0); lower = 1, upper = 5),
+        censored(Poisson(3.0); lower = 1.5, upper = 4.5),
+        censored(Uniform(); lower = 0.0, upper = 1.0),
+        censored(LogNormal(); lower = 0.5, upper = 2.0),
+        MixtureModel([Dirac(0), Poisson(3.0)], [0.3, 0.7]),
+        MixtureModel([Dirac(5), Binomial(5, 0.3)], [0.3, 0.7]),
+        MixtureModel(
+            [censored(N; lower = 0.0), censored(G; lower = 0.0)], [0.4, 0.6]
+        ),
+        1.5 + Poisson(3.0), -2.0 * Poisson(3.0), -2 * Binomial(5, 0.3) + 4,
+        truncated(1.5 + Poisson(3.0); upper = 6.0),
+        truncated(Poisson(3.0); lower = 1, upper = 5),
+        truncated(Poisson(3.0); lower = 2),
+        truncated(censored(N; lower = 0.0); upper = 2.0),
+        truncated(censored(N; lower = 0.0, upper = 2.0); lower = -1.0),
+        truncated(censored(N; lower = 0.0); lower = 0.0, upper = 2.0),
+        censored(truncated(N; lower = 0.0, upper = 3.0); lower = 1.0),
+        1.0 + 2.0 * censored(N; lower = 0.0),
+        OrderStatistic(Poisson(3.0), 3, 2), Binomial(4, 0.4), Dirac(1.0),
+        DiscreteNonParametric([1.0, 2.5], [0.4, 0.6]),
+        Categorical([0.2, 0.8]), DiscreteUniform(2, 4), Geometric(0.3),
+        DuckCount(Poisson(3.0), 0), DuckCount(Poisson(3.0), 2),
+        DuckLine(N), DuckBounded(),
+    ]
+    const CDFS = (
         cdf_ad_safe => cdf, ccdf_ad_safe => ccdf, logcdf_ad_safe => logcdf,
         logccdf_ad_safe => logccdf,
     )
-    laws = (
-        DuckPoisson(Poisson(3.0)),
-        censored(Normal(0.0, 1.0); lower = 0.0),
-        censored(Gamma(2.0, 1.0); lower = 1.0, upper = 4.0),
-        truncated(censored(Normal(0.0, 1.0); lower = 0.0); upper = 2.0),
-        1.0 + 2.0 * censored(Normal(0.0, 1.0); lower = 0.0),
-        MixtureModel([censored(Normal(0.0, 1.0); lower = 0.0), Normal()]),
-        Poisson(3.0),
-    )
-    for d in laws, (hook, stock) in hooks
-        x = minimum(d)
-        isfinite(x) || continue
-        @test hook(d, x) ≈ stock(d, x)
+    const DENSITIES = (pdf_ad_safe => pdf, logpdf_ad_safe => logpdf)
+
+    # `Distributions` is wrong in two places. A truncated count loses its
+    # lowest point from `ccdf`, and rounding leaves a tail above the top of
+    # some laws.
+    function truth(stock, d, x)
+        if d isa Truncated{<:DiscreteUnivariateDistribution} &&
+                x == minimum(d)
+            stock === ccdf && return 1 - pdf(d, x)
+            stock === logccdf && return log1p(-pdf(d, x))
+        end
+        x == maximum(d) && stock === logccdf && return -Inf
+        return stock(d, x)
+    end
+end
+
+@testitem "hooks keep the mass at each end of the support" tags = [
+    :ad, :forwarddiff,
+] setup = [EdgeLaws] begin
+    for d in EDGE_LAWS, (hook, stock) in (CDFS..., DENSITIES...)
+        for x in (minimum(d), maximum(d))
+            isfinite(x) || continue
+            want = truth(stock, d, x)
+            isnan(want) && continue
+            got = hook(d, x)
+            ok = got == want || isapprox(got, want; atol = 1.0e-12)
+            ok || @info "edge" d hook x got want
+            @test ok
+        end
+    end
+    # A count shifted off the integers has its density at its own points.
+    for d in (1.5 + Poisson(3.0), truncated(1.5 + Poisson(3.0); upper = 6.0))
+        @test pdf_ad_safe(d, 3.5) == pdf(d, 3.5) > 0
+        @test logpdf_ad_safe(d, 3.5) == logpdf(d, 3.5)
+        @test pdf_ad_safe(d, 3.0) == 0
+    end
+    for x in (0.5, 1.0, 1.5)
+        @test pdf_ad_safe(DuckHalves(), x) == pdf(DuckHalves(), x)
+        @test logpdf_ad_safe(DuckHalves(), x) == logpdf(DuckHalves(), x)
     end
 end
