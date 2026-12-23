@@ -217,3 +217,41 @@ end
     @test ccdf_ad_safe(Gamma(2.0, 1.0), 60.0) ≈ 5.341471565244884e-25
     @test ccdf_ad_safe(Gamma(1.0, 1.0), 200.0) ≈ exp(-200)
 end
+
+# A count that subtypes nothing in `Distributions`.
+@testsnippet DuckCount begin
+    using EpiAwareADTools, Distributions
+
+    struct DuckPoisson{T}
+        d::Poisson{T}
+    end
+    Distributions.cdf(x::DuckPoisson, v::Real) = cdf(x.d, v)
+    Distributions.ccdf(x::DuckPoisson, v::Real) = ccdf(x.d, v)
+    Distributions.logcdf(x::DuckPoisson, v::Real) = logcdf(x.d, v)
+    Distributions.logccdf(x::DuckPoisson, v::Real) = logccdf(x.d, v)
+    Base.minimum(::DuckPoisson) = 0
+    Base.maximum(::DuckPoisson) = Inf
+end
+
+@testitem "hooks keep the mass at the lower edge" tags = [
+    :ad, :forwarddiff,
+] setup = [DuckCount] begin
+    hooks = (
+        cdf_ad_safe => cdf, ccdf_ad_safe => ccdf, logcdf_ad_safe => logcdf,
+        logccdf_ad_safe => logccdf,
+    )
+    laws = (
+        DuckPoisson(Poisson(3.0)),
+        censored(Normal(0.0, 1.0); lower = 0.0),
+        censored(Gamma(2.0, 1.0); lower = 1.0, upper = 4.0),
+        truncated(censored(Normal(0.0, 1.0); lower = 0.0); upper = 2.0),
+        1.0 + 2.0 * censored(Normal(0.0, 1.0); lower = 0.0),
+        MixtureModel([censored(Normal(0.0, 1.0); lower = 0.0), Normal()]),
+        Poisson(3.0),
+    )
+    for d in laws, (hook, stock) in hooks
+        x = minimum(d)
+        isfinite(x) || continue
+        @test hook(d, x) ≈ stock(d, x)
+    end
+end

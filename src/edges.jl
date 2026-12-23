@@ -2,8 +2,20 @@
 # the support often gives `NaN` derivatives, such as `Inf` times zero. The edge
 # values do not depend on the parameters, so they are returned as constants.
 
-# `-1` at or below the lower edge of the support, `1` at or above the upper
-# one and `0` inside. A count has mass at its lower edge.
+# Whether a law is known to have no mass at its lower edge. A count and a
+# censored law have some, and so may a law from another package, which is then
+# asked for its own value there.
+_massless(d) = false
+function _massless(::D) where {D <: ContinuousUnivariateDistribution}
+    return Base.typename(D).module === Distributions
+end
+_massless(d::Truncated) = _massless(d.untruncated)
+_massless(::Distributions.Censored) = false
+_massless(d::Distributions.AffineDistribution) = _massless(d.ρ)
+_massless(d::MixtureModel) = all(_massless, components(d))
+
+# `-1` below the support, and at its lower edge where there is no mass there,
+# `1` at or above the upper edge and `0` otherwise.
 function _side(d::D, u::Real) where {D}
     Base.promote_op(minimum, D) === Union{} && return 0
     lower, upper = primal(minimum(d)), primal(maximum(d))
@@ -11,7 +23,7 @@ function _side(d::D, u::Real) where {D}
     isnan(x) && return 0
     x >= upper && return 1
     x < lower && return -1
-    return x == lower && !_is_discrete(d) ? -1 : 0
+    return x == lower && _massless(d) ? -1 : 0
 end
 _is_discrete(d) = false
 _is_discrete(::DiscreteUnivariateDistribution) = true
