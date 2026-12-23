@@ -458,8 +458,14 @@ end
 
 # One rule call on the tape for the matrix functions, not the value-dependent
 # loops inside them.
-matrix_exp(A::TrackedArray) = track_rrule(matrix_exp, A)
-matrix_expm1(A::TrackedArray) = track_rrule(matrix_expm1, A)
-psd_sqrt(Σ::TrackedArray) = track_rrule(psd_sqrt, Σ)
+# A matrix written from parameters is a plain `Matrix` of tracked numbers, and
+# is stacked into one tracked array so that it meets the same rule.
+for f in (:matrix_exp, :matrix_expm1, :psd_sqrt)
+    @eval $f(A::TrackedArray{<:Any, <:Any, 2}) = track_rrule($f, A)
+    @eval function $f(A::AbstractMatrix{<:TrackedReal})
+        isempty(A) && return zeros(Float64, size(A))
+        return $f(reshape(vcat(vec(A)...), size(A)))
+    end
+end
 
 end

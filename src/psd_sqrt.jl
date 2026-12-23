@@ -1,20 +1,19 @@
 @doc raw"""
     psd_sqrt(Σ)
 
-A square root ``S`` of the positive semi-definite matrix `Σ`,
-``S S^\top = \Sigma``: the pivoted Cholesky factor of `Σ` put back in the
-original order.
+The lower triangular square root ``S`` of a positive semi-definite matrix
+`Σ`, ``S S^\top = \Sigma``: its Cholesky factor, in the given order, with a
+zero column wherever a variable is a linear combination of those before it.
 
-Unlike `cholesky`, it handles a singular `Σ`, such as the filtered
-covariance of a state that is observed exactly. Pivoted Cholesky calls
-LAPACK's `pstrf`, which Enzyme and Mooncake cannot differentiate, so each
-backend gets a rule. The rules hold the pivot order and the numerical rank
-of the primal fixed and differentiate the factor of the leading full-rank
-block, which is the derivative wherever the rank does not change.
+Unlike `cholesky`, it handles a singular `Σ`, such as the filtered covariance
+of a state that is observed exactly. A pivot counts as zero when it is below
+``\sqrt{\varepsilon}`` times the variance of its own variable, so variables on
+very different scales are all kept. The order never changes, so ``S`` is a
+smooth function of `Σ` wherever the rank does not change. The reverse and
+forward rules hold the rank of the primal fixed.
 
-Stands in for a pivoted Cholesky rule in LinearAlgebra's AD support; delete
-it once Enzyme and Mooncake differentiate `cholesky(::Symmetric,
-RowMaximum())` directly.
+`Σ` is read as `(Σ + Σ') / 2`. A `Σ` with an entry that is not finite, or one
+that is not positive semi-definite, is an `ArgumentError`.
 
 # Arguments
 - `Σ`: a symmetric positive semi-definite matrix.
@@ -31,37 +30,45 @@ S * S' ≈ Σ
 true
 ```
 """
-function psd_sqrt(Σ::AbstractMatrix)
-    L, p, r = _pivoted_factor(Σ)
-    return L[invperm(p), :]
+psd_sqrt(Σ::AbstractMatrix) = first(_psd_factor(Σ))
+
+# The factor and the columns of it that are not zero.
+function _psd_factor(Σ)
+    n = LinearAlgebra.checksquare(Σ)
+    T = float(eltype(Σ))
+    ε = sqrt(eps(float(typeof(primal(zero(T))))))
+    all(v -> isfinite(primal(v)), Σ) ||
+        _not_psd("has entries that are not finite")
+    vmax = maximum(i -> abs(primal(Σ[i, i])), 1:n; init = zero(ε))
+    L = zeros(T, n, n)
+    kept = Int[]
+    for j in 1:n
+        d = Σ[j, j] - sum(k -> abs2(L[j, k]), 1:(j - 1); init = zero(T))
+        variance = max(primal(Σ[j, j]), zero(ε))
+        # Rounding leaves a small negative pivot after nearly equal variables,
+        # so only a clearly negative one is an error.
+        primal(d) < -(sqrt(ε) * variance + ε * vmax) &&
+            _not_psd("is not positive semi-definite")
+        keep = primal(d) > ε * variance
+        keep && (push!(kept, j); L[j, j] = sqrt(d))
+        for i in (j + 1):n
+            r = (Σ[i, j] + Σ[j, i]) / 2 -
+                sum(k -> L[i, k] * L[j, k], 1:(j - 1); init = zero(T))
+            if keep
+                L[i, j] = r / L[j, j]
+            else
+                # Cauchy-Schwarz bounds what is left beside a zero pivot.
+                bound = ε * variance * max(primal(Σ[i, i]), zero(ε)) +
+                    abs2(ε * vmax)
+                abs2(primal(r)) <= bound ||
+                    _not_psd("is not positive semi-definite")
+            end
+        end
+    end
+    return L, kept
 end
 
-# The pivoted Cholesky factor with the columns past the numerical rank set
-# to zero, the pivot order and the rank. The rank counts pivots above
-# `√ε` times the largest variance, so a pivot at round-off level, which
-# would put a near-zero diagonal into the rules, is left out.
-function _pivoted_factor(Σ)
-    tol = sqrt(eps(float(real(eltype(Σ))))) *
-        maximum(i -> abs(Σ[i, i]), axes(Σ, 1))
-    U, p, r = _pivoted_cholesky(Σ, tol)
-    n = size(Σ, 1)
-    L = [j <= r && j <= i ? U[j, i] : zero(eltype(U)) for i in 1:n, j in 1:n]
-    return L, p, r
-end
-
-# The upper pivoted Cholesky factor, its pivots and its rank. For real BLAS
-# element types this calls LAPACK directly, because building a
-# `CholeskyPivoted` trips an Enzyme compiler error
-# (`retrieve_ir_for_inlining`) once SentinelArrays is loaded, as DataFrames
-# does, even though `psd_sqrt` has a rule.
-function _pivoted_cholesky(Σ::StridedMatrix{<:Union{Float32, Float64}}, tol)
-    U, p, r, _ = LAPACK.pstrf!('U', copy(Σ), tol)
-    return U, p, r
-end
-function _pivoted_cholesky(Σ, tol)
-    C = cholesky(Symmetric(Σ), RowMaximum(); tol, check = false)
-    return C.U, C.p, C.rank
-end
+@noinline _not_psd(why) = throw(ArgumentError("psd_sqrt: the matrix $why"))
 
 # `tril(X)` with its diagonal halved.
 _half_tril(X) = [
@@ -69,30 +76,34 @@ _half_tril(X) = [
         for i in axes(X, 1), j in axes(X, 2)
 ]
 
+# The rules work with the kept variables first, where the factor's leading
+# block is square and full rank. `p` puts them there.
+function _psd_blocks(Σ)
+    L, kept = _psd_factor(Σ)
+    n = size(Σ, 1)
+    r = length(kept)
+    p = vcat(kept, setdiff(1:n, kept))
+    return L[kept, kept], L[p[(r + 1):n], kept], p, kept, r, n
+end
+
 # The tangent of `psd_sqrt` at `Σ` along the symmetric `ΔΣ`.
 function _psd_sqrt_pushforward(Σ, ΔΣ)
-    L, p, r = _pivoted_factor(Σ)
-    n = size(Σ, 1)
+    L11, L21, p, kept, r, n = _psd_blocks(Σ)
     ΔA = ((ΔΣ + ΔΣ') / 2)[p, p]
-    L11 = L[1:r, 1:r]
-    L21 = L[(r + 1):n, 1:r]
     ΔL11 = L11 * _half_tril(L11 \ ΔA[1:r, 1:r] / L11')
     ΔL21 = (ΔA[(r + 1):n, 1:r] - L21 * ΔL11') / L11'
-    ΔL = zeros(promote_type(eltype(ΔL11), eltype(Σ)), n, n)
-    ΔL[1:r, 1:r] = ΔL11
-    ΔL[(r + 1):n, 1:r] = ΔL21
-    return ΔL[invperm(p), :]
+    ΔS = zeros(promote_type(eltype(ΔL11), eltype(Σ)), n, n)
+    ΔS[kept, kept] = ΔL11
+    ΔS[p[(r + 1):n], kept] = ΔL21
+    return ΔS
 end
 
 # The cotangent of `Σ` from the cotangent `S̄` of `psd_sqrt(Σ)`, symmetric.
 function _psd_sqrt_pullback(Σ, S̄)
-    L, p, r = _pivoted_factor(Σ)
-    n = size(Σ, 1)
-    L̄ = S̄[p, :]
-    L11 = L[1:r, 1:r]
-    L21 = L[(r + 1):n, 1:r]
-    L̄11 = L̄[1:r, 1:r] - L11' \ (L̄[(r + 1):n, 1:r]' * L21)
-    Ā21 = L̄[(r + 1):n, 1:r] / L11
+    L11, L21, p, kept, r, n = _psd_blocks(Σ)
+    S̄21 = S̄[p[(r + 1):n], kept]
+    L̄11 = S̄[kept, kept] - L11' \ (S̄21' * L21)
+    Ā21 = S̄21 / L11
     X = L11' \ _half_tril(L11' * tril(L̄11)) / L11
     Ā11 = (X + X') / 2
     Ā = zeros(promote_type(eltype(Ā11), eltype(Σ)), n, n)

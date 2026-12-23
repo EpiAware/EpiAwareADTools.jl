@@ -1,17 +1,15 @@
 @testitem "psd_sqrt is a square root with matching rules" begin
     using EpiAwareADTools: psd_sqrt, _psd_sqrt_pushforward, _psd_sqrt_pullback,
-        _pivoted_factor
+        _psd_factor
     using LinearAlgebra: cholesky, Symmetric
 
-    # A positive definite matrix gives the same factor as `cholesky` up to
-    # the order of its columns.
+    # A positive definite matrix gives the factor of `cholesky`.
     A = [4.0 2.0 0.4; 2.0 3.0 0.5; 0.4 0.5 2.0]
     S = psd_sqrt(A)
-    @test S * permutedims(S) ≈ A
+    @test S ≈ cholesky(Symmetric(A)).L
 
-    # Along a path that keeps the rank and the pivot order, the forward rule
-    # matches central differences and the reverse rule is its adjoint. The
-    # rows of `B` have distinct scales, so the pivots are far from ties.
+    # Along a path that keeps the rank, the forward rule matches central
+    # differences and the reverse rule is its adjoint.
     for (n, r) in ((3, 3), (4, 3), (5, 2))
         B = [i + 0.3 * sin(i + 2j) for i in 1:n, j in 1:r]
         C = [cos(2i - j) for i in 1:n, j in 1:r]
@@ -19,8 +17,7 @@
         ΔΣ = B * permutedims(C) + C * permutedims(B)
         @test psd_sqrt(Σ(0)) * permutedims(psd_sqrt(Σ(0))) ≈ Σ(0)
         h = 1.0e-6
-        pivots = [_pivoted_factor(Σ(t))[2:3] for t in (-h, 0.0, h)]
-        @test allequal(pivots)
+        @test allequal(last(_psd_factor(Σ(t))) for t in (-h, 0.0, h))
         fd = (psd_sqrt(Σ(h)) - psd_sqrt(Σ(-h))) / (2h)
         jv = _psd_sqrt_pushforward(Σ(0), ΔΣ)
         @test maximum(abs.(fd - jv)) < 1.0e-6
@@ -29,18 +26,37 @@
     end
 end
 
-@testitem "psd_sqrt's LAPACK factor matches the generic one" begin
-    using EpiAwareADTools: _pivoted_cholesky
-    using LinearAlgebra: tril, triu
+@testitem "psd_sqrt keeps a fixed order" begin
+    using EpiAwareADTools: psd_sqrt
+    using LinearAlgebra: Diagonal, istril
 
-    # BLAS element types call `LAPACK.pstrf!` directly; any other matrix
-    # goes through `cholesky`. Both give the same factor, pivots and rank.
-    B = [i + 0.3 * sin(i + 2j) for i in 1:4, j in 1:2]
-    for Σ in ([4.0 2.0 0.4; 2.0 3.0 0.5; 0.4 0.5 2.0], B * permutedims(B))
-        U, p, r = _pivoted_cholesky(Σ, 1.0e-10)
-        Ug, pg, rg = _pivoted_cholesky(big.(Σ), 1.0e-10)
-        @test p == pg
-        @test r == rg
-        @test triu(U)[1:r, :] ≈ Ug[1:r, :]
+    # Two equal variances, and a perturbation on either side of them.
+    Σ(t) = [1.0 0.3; 0.3 1.0 + t]
+    S = psd_sqrt(Σ(0.0))
+    @test istril(S)
+    for t in (-6.0e-12, 6.0e-12)
+        @test psd_sqrt(Σ(t)) ≈ S atol = 1.0e-10
+    end
+
+    # A singular covariance, and small changes on either side of it.
+    B = [1.0 0.0; 2.0 0.0; 0.5 1.0]
+    for t in (-6.0e-12, 0.0, 6.0e-12)
+        A = B * permutedims(B) * (1 + t)
+        R = psd_sqrt(A)
+        @test R * permutedims(R) ≈ A
+        @test all(iszero, R[:, 2])
+    end
+
+    # Variances on very different scales are all kept.
+    D = Diagonal([1.0, 1.0e-9, 1.0e-18])
+    @test psd_sqrt(Matrix(D)) ≈ sqrt.(D)
+    @test psd_sqrt([1.0 0.0; 0.0 0.0]) == [1.0 0.0; 0.0 0.0]
+    @test psd_sqrt(zeros(0, 0)) == zeros(0, 0)
+
+    for bad in (
+            [NaN 0.0; 0.0 1.0], [1.0 Inf; Inf 1.0], [1.0 2.0; 2.0 1.0],
+            [0.0 1.0; 1.0 0.0], [1.0 0.0; 0.0 -1.0],
+        )
+        @test_throws ArgumentError psd_sqrt(bad)
     end
 end

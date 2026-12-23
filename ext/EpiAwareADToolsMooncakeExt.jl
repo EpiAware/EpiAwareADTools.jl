@@ -118,8 +118,7 @@ Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
     typeof(matrix_expm1), Matrix{Float64},
 }
 
-# Same lift for `psd_sqrt(Σ)`, the pivoted Cholesky square root, whose LAPACK
-# `pstrf` call Mooncake has no rule for.
+# Same lift for `psd_sqrt(Σ)`, the Cholesky square root.
 Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
     typeof(psd_sqrt), Matrix{<:Base.IEEEFloat},
 }

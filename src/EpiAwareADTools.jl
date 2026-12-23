@@ -68,8 +68,7 @@ using Distributions: Distributions, Gamma, Beta,
     censored
 
 using SpecialFunctions: gamma_inc, loggamma, digamma, beta_inc, logbeta
-using LinearAlgebra: LinearAlgebra, LAPACK, RowMaximum, Symmetric, cholesky,
-    tril
+using LinearAlgebra: LinearAlgebra, tril
 
 # DocStringExtensions symbols for the @template conventions registered by
 # src/docstrings.jl.
