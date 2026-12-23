@@ -212,7 +212,7 @@ function logcdf_ad_safe(
     )
     z = _standardise(dist, u)
     primal(dist.σ) > 0 && return logcdf_ad_safe(dist.ρ, z)
-    return logccdf_ad_safe(dist.ρ, z)
+    return _log_at_least(dist.ρ, z)
 end
 
 function logcdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
@@ -341,7 +341,7 @@ end
 function cdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, u::Real)
     z = _standardise(dist, u)
     primal(dist.σ) > 0 && return cdf_ad_safe(dist.ρ, z)
-    return ccdf_ad_safe(dist.ρ, z)
+    return _at_least(dist.ρ, z)
 end
 
 function cdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
@@ -477,7 +477,7 @@ function logccdf_ad_safe(
     )
     z = _standardise(dist, u)
     primal(dist.σ) > 0 && return logccdf_ad_safe(dist.ρ, z)
-    return logcdf_ad_safe(dist.ρ, z)
+    return _log_less_than(dist.ρ, z)
 end
 
 function logccdf_ad_safe(
@@ -604,7 +604,7 @@ end
 function ccdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, u::Real)
     z = _standardise(dist, u)
     primal(dist.σ) > 0 && return ccdf_ad_safe(dist.ρ, z)
-    return cdf_ad_safe(dist.ρ, z)
+    return _less_than(dist.ρ, z)
 end
 
 function ccdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
