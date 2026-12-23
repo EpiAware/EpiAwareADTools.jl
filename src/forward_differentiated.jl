@@ -53,6 +53,9 @@ such as a vector of days that are data. Mooncake cannot tell that for itself,
 and differentiates `f` directly when a float array argument is not marked. The
 derivative in a marked argument is zero.
 
+# Fields
+- `value`: the argument, as `f` receives it.
+
 # Examples
 ```jldoctest
 julia> using EpiAwareADTools: forward_differentiated, Constant

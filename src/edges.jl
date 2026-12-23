@@ -26,6 +26,11 @@ _rebuilds(d::MixtureModel) = all(_rebuilds, components(d))
 _rebuilds(::Distributions.OrderStatistic) = false
 _rebuilds(::Distributions.DiscreteNonParametric) = false
 
+# The type of a constant edge value. An integer point does not widen it, as it
+# does not widen the stock value.
+_edge_type(d, v::Real) = _boundary_type(d, v)
+_edge_type(d, ::Integer) = float(safe_partype(d))
+
 # A count has no derivative in the point, and a dual is never an integer.
 _point(d, v) = _is_discrete(d) ? primal(v) : v
 
@@ -33,7 +38,7 @@ _point(d, v) = _is_discrete(d) ? primal(v) : v
 function _within(f::F, below, above, d, v::Real) where {F}
     side = _side(d, v)
     side == 0 && return f(d, _point(d, v))
-    T = _boundary_type(d, v)
+    T = _edge_type(d, v)
     return convert(T, side < 0 ? below : above)::T
 end
 
@@ -45,7 +50,7 @@ _logccdf_at(d, v) = _within(logccdf, 0, -Inf, d, v)
 # A density can be finite and depend on the parameters at a finite edge. Where
 # it is zero or infinite there, or the point is infinite, it is a constant.
 function _density_at(f::F, at_infinity, d, v::Real) where {F}
-    T = _boundary_type(d, v)
+    T = _edge_type(d, v)
     isinf(primal(v)) && return convert(T, at_infinity)::T
     (_rebuilds(d) && _at_finite_edge(d, v)) || return f(d, _point(d, v))
     y = f(primal_distribution(d), primal(v))
