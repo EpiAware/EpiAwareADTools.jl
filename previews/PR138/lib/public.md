@@ -273,7 +273,9 @@ range, are made again too. Plain and forward-mode calls are `f(dist, args...)`.
 
 `f` returns a number or a vector of numbers. A function with captured values,
 whether `f` or one held by `dist`, is not reached by the pass, so such a call
-is differentiated as if `forward_differentiated` were not there.
+is differentiated as if `forward_differentiated` were not there. A compiled
+ReverseDiff tape cannot replay it, and says so, if `dist` holds such a function
+or `f` captured numbers on the tape.
 
 # Arguments
 - `f`: the function, which must accept `ForwardDiff.Dual` parameters.
