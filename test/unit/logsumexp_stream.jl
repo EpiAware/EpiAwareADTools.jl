@@ -115,3 +115,11 @@ end
     )
     @test_throws ArgumentError logsumexp_stream(k -> -Float64(k); max_terms = 0)
 end
+
+@testitem "logsumexp_stream: empty terms at the start do not stop the sum" begin
+    using EpiAwareADTools: logsumexp_stream
+
+    result = logsumexp_stream(k -> k < 10 ? -Inf : -Float64(k))
+    @test result.value ≈ -10 - log1p(-exp(-1))
+    @test result.converged
+end

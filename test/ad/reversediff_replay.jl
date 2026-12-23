@@ -336,3 +336,44 @@ end
         end
     end
 end
+
+@testitem "compiled tapes replay matrices written from parameters" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using EpiAwareADTools: matrix_exp, matrix_expm1, psd_sqrt
+    using ForwardDiff, ReverseDiff
+
+    functions = (
+        θ -> sum(matrix_exp([-θ[1] θ[1]; 0.0 -θ[2]])),
+        θ -> sum(matrix_expm1([-θ[1] θ[1]; 0.0 -θ[2]])),
+        θ -> sum(psd_sqrt([θ[1] 0.1; 0.1 θ[2]]) * [1.0, 2.0]),
+    )
+    for f in functions
+        tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, [0.1, 0.2]))
+        for θ in ([0.1, 0.2], [30.0, 2.0], [2.0, 30.0])
+            got = ReverseDiff.gradient!([0.0, 0.0], tape, θ)
+            @test got ≈ ForwardDiff.gradient(f, θ)
+        end
+    end
+end
+
+@testitem "compiled tapes replay logsumexp_stream or say so" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using EpiAwareADTools: logsumexp_stream
+    using ForwardDiff, ReverseDiff
+
+    # The terms of a Poisson series, which sum to the rate.
+    f(θ) = logsumexp_stream(
+        k -> k * log(θ[1]) - sum(log, 1:k; init = 0.0)
+    ).value
+    tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, [20.0]))
+    for θ in ([20.0], [19.0], [2.0])
+        got = ReverseDiff.gradient!([0.0], tape, θ)
+        @test got ≈ ForwardDiff.gradient(f, θ)
+    end
+    # Too large a rate for the recorded number of terms.
+    @test_throws "Record the tape again" ReverseDiff.gradient!(
+        [0.0], tape, [200.0]
+    )
+end
