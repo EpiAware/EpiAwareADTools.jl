@@ -31,9 +31,9 @@
         # Standard deviations nine orders of magnitude apart.
         (
             θ -> [
-                θ[1]^2 1.0e-5*θ[1]*θ[2] 1.0e-9*θ[1]*θ[3]
-                1.0e-5*θ[1]*θ[2] 1.0e-10*θ[4]^2 1.0e-14*θ[2]*θ[3]
-                1.0e-9*θ[1]*θ[3] 1.0e-14*θ[2]*θ[3] 1.0e-18*θ[5]^2
+                θ[1]^2 1.0e-5 * θ[1] * θ[2] 1.0e-9 * θ[1] * θ[3]
+                1.0e-5 * θ[1] * θ[2] 1.0e-10 * θ[4]^2 1.0e-14 * θ[2] * θ[3]
+                1.0e-9 * θ[1] * θ[3] 1.0e-14 * θ[2] * θ[3] 1.0e-18 * θ[5]^2
             ],
             [1.0, 0.3, 0.2, 1.1, 0.8],
         ),
@@ -50,7 +50,7 @@
     end
 
     # All zeros: a zero root, with no derivative.
-    zero_matrix(θ) = sum(psd_sqrt([0.0*θ[1] 0.0; 0.0 0.0*θ[1]]))
+    zero_matrix(θ) = sum(psd_sqrt([0.0 * θ[1] 0.0; 0.0 0.0 * θ[1]]))
     for backend in backends
         @test DI.gradient(zero_matrix, backend, [1.0]) == [0.0]
     end
