@@ -38,7 +38,7 @@ function _count_value(
         d::_CountLaw, u::Real, same::F, other::G, below, above
     ) where {F, G}
     T = float(_boundary_type(d, u))
-    up = primal(u)
+    up = _plain(u)
     isnan(up) && return convert(T, NaN)
     up < 0 && return convert(T, below)
     # `floor(Int, up)` needs a value inside the integer range.
@@ -56,6 +56,9 @@ function _count_hook(
     ) where {F, G}
     # An integer point does not widen the law's number type.
     v = u isa Integer ? convert(float(safe_partype(d)), u) : u
+    # Only a compiled tape needs the law rebuilt on each replay.
+    _holds_tape((d, v)) ||
+        return _count_value(d, v, same, other, below, above)
     build, ps = _rebuild(d)
     return _replayed(v, ps...) do x, p...
         _count_value(build(p...), x, same, other, below, above)
@@ -73,4 +76,17 @@ function logcdf_ad_safe(d::_CountLaw, u::Real)
 end
 function logccdf_ad_safe(d::_CountLaw, u::Real)
     return _count_hook(d, u, logccdf_ad_safe, logcdf_ad_safe, 0, -Inf)
+end
+
+# The stock density of a count is right wherever it is not zero, and there it is
+# a constant. A compiled tape takes the general route, which looks again.
+@inline function logpdf_ad_safe(d::_CountLaw, x::Real)
+    _holds_tape((d, x)) && return _edged(_logpdf_at, d, x)
+    r = logpdf(d, x)
+    return isinf(_plain(r)) ? oftype(r, -Inf) : r
+end
+@inline function pdf_ad_safe(d::_CountLaw, x::Real)
+    _holds_tape((d, x)) && return _edged(_pdf_at, d, x)
+    r = pdf(d, x)
+    return iszero(primal(r)) ? zero(r) : r
 end

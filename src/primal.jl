@@ -42,6 +42,11 @@ julia> primal(3.0), primal(((1.0, 2.0), 3.0)), primal([1.0, 2.0])
 """
 primal(x::Real) = x
 
+# The number a branch compares. A plain float is compared as it is, as Mooncake
+# pays for each call of `primal`, which it must not trace.
+_plain(x) = primal(x)
+_plain(x::Base.IEEEFloat) = x
+
 primal(t::Tuple) = map(primal, t)
 
 primal(a::AbstractArray) = map(primal, a)

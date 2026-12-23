@@ -121,3 +121,46 @@ let θ = [1.3, -0.4, 0.55],
         ) seconds = 1
     end
 end
+
+SUITE["Densities"] = BenchmarkGroup()
+
+# The calls a numeric convolution makes, one at a time and summed over the
+# counts, where a cost in how a backend traces a hook shows.
+function _count_plus_delay(p, x)
+    return sum(0:8) do k
+        pdf_ad_safe(Poisson(p[1]), k) * pdf_ad_safe(Gamma(p[2], p[3]), x - k)
+    end
+end
+
+let backends = (
+        "Enzyme reverse" => AutoEnzyme(;
+            mode = Enzyme.Reverse, function_annotation = Enzyme.Const
+        ),
+        "Mooncake reverse" => AutoMooncake(; config = nothing),
+        "ForwardDiff" => AutoForwardDiff(),
+    ),
+        cases = (
+        ("Gamma pdf", (p, x) -> pdf_ad_safe(Gamma(p[1], p[2]), x), [2.0, 1.5]),
+        (
+            "LogNormal pdf",
+            (p, x) -> pdf_ad_safe(LogNormal(p[1], p[2]), x), [1.0, 0.5],
+        ),
+        (
+            "Gamma ccdf",
+            (p, x) -> ccdf_ad_safe(Gamma(p[1], p[2]), x), [2.0, 1.5],
+        ),
+        ("count plus delay", _count_plus_delay, [3.0, 2.0, 1.5]),
+    )
+
+    for (name, f, θ) in cases
+        group = SUITE["Densities"][name] = BenchmarkGroup()
+        data = DI.Constant(5.3)
+        group["value"] = @benchmarkable $f($θ, 5.3)
+        for (backend_name, backend) in backends
+            prep = DI.prepare_gradient(f, backend, θ, data)
+            group[backend_name] = @benchmarkable DI.gradient(
+                $f, $prep, $backend, $θ, $data
+            )
+        end
+    end
+end

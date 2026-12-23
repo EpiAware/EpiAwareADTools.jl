@@ -114,14 +114,14 @@ function _mixture_logsumexp(fn::F, dist::UnivariateMixture, x::Real) where {F}
     end
     has_term || return oftype(one(seed), -Inf)
     _is_taped(max_t) && return max_t
-    primal(max_t) == -Inf && return oftype(one(max_t), -Inf)
-    primal(max_t) == Inf && return max_t
+    _plain(max_t) == -Inf && return oftype(one(max_t), -Inf)
+    _plain(max_t) == Inf && return max_t
     s = zero(max_t)
     for i in eachindex(ps, cs)
         pi = ps[i]
         iszero(pi) && continue
         t = log(pi) + fn(cs[i], x) + zero(seed)
-        if primal(t) != -Inf
+        if _plain(t) != -Inf
             s += exp(t - max_t)
         end
     end
@@ -211,14 +211,14 @@ function logcdf_ad_safe(
         dist::Distributions.ContinuousAffineDistribution, u::Real
     )
     z = _standardise(dist, u)
-    primal(dist.σ) > 0 && return logcdf_ad_safe(dist.ρ, z)
+    _plain(dist.σ) > 0 && return logcdf_ad_safe(dist.ρ, z)
     return _log_at_least(dist.ρ, z)
 end
 
 function logcdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
     T = float(_boundary_type(dist, u))
     zp = primal((u - dist.μ) / dist.σ)
-    primal(dist.σ) > 0 && return _as_type(T, logcdf_ad_safe(dist.ρ, zp))
+    _plain(dist.σ) > 0 && return _as_type(T, logcdf_ad_safe(dist.ρ, zp))
     return convert(
         T, _logaddexp(logccdf_ad_safe(dist.ρ, zp), logpdf_ad_safe(dist.ρ, zp))
     )
@@ -340,14 +340,14 @@ end
 
 function cdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, u::Real)
     z = _standardise(dist, u)
-    primal(dist.σ) > 0 && return cdf_ad_safe(dist.ρ, z)
+    _plain(dist.σ) > 0 && return cdf_ad_safe(dist.ρ, z)
     return _at_least(dist.ρ, z)
 end
 
 function cdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
     T = float(_boundary_type(dist, u))
     zp = primal((u - dist.μ) / dist.σ)
-    primal(dist.σ) > 0 && return _as_type(T, cdf_ad_safe(dist.ρ, zp))
+    _plain(dist.σ) > 0 && return _as_type(T, cdf_ad_safe(dist.ρ, zp))
     return _as_type(T, ccdf_ad_safe(dist.ρ, zp) + pdf_ad_safe(dist.ρ, zp))
 end
 
@@ -476,7 +476,7 @@ function logccdf_ad_safe(
         dist::Distributions.ContinuousAffineDistribution, u::Real
     )
     z = _standardise(dist, u)
-    primal(dist.σ) > 0 && return logccdf_ad_safe(dist.ρ, z)
+    _plain(dist.σ) > 0 && return logccdf_ad_safe(dist.ρ, z)
     return _log_less_than(dist.ρ, z)
 end
 
@@ -485,7 +485,7 @@ function logccdf_ad_safe(
     )
     T = float(_boundary_type(dist, u))
     zp = primal((u - dist.μ) / dist.σ)
-    primal(dist.σ) > 0 && return _as_type(T, logccdf_ad_safe(dist.ρ, zp))
+    _plain(dist.σ) > 0 && return _as_type(T, logccdf_ad_safe(dist.ρ, zp))
     return convert(
         T, _logsubexp(logcdf_ad_safe(dist.ρ, zp), logpdf_ad_safe(dist.ρ, zp))
     )
@@ -543,21 +543,15 @@ julia> round(ccdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
 """
 ccdf_ad_safe(dist, u::Real) = _edged(_ccdf_at, dist, u)
 
-# `1 - F` is good to 1e-6 relative out to `x = θ (k + 4√k + 8)`, past which the
-# log survival keeps the digits. The route is chosen before either is computed,
-# as Enzyme pays for a choice made afterwards.
-function ccdf_ad_safe(dist::Gamma, u::Real)
+@inline function ccdf_ad_safe(dist::Gamma, u::Real)
     T = _boundary_type(dist, u)
     # An infinite point is chosen like a support edge, so a replay sees it.
     return _as_type(
-        T, _on_support(1, 0, u, shape(dist), scale(dist)) do v, k, θ
-            kp = primal(k)
-            primal(v) < primal(θ) * (kp + 4 * sqrt(kp) + 8) &&
-                return 1 - _gamma_cdf(k, θ, v)
-            return exp(_gamma_logccdf(k, θ, v))
-        end
+        T, _on_support(_gamma_survival, 1, 0, u, shape(dist), scale(dist))
     )
 end
+
+_gamma_survival(v, k, θ) = _gamma_ccdf(k, θ, v)
 
 function ccdf_ad_safe(dist::Beta, u::Real)
     T = _boundary_type(dist, u)
@@ -607,14 +601,14 @@ end
 
 function ccdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, u::Real)
     z = _standardise(dist, u)
-    primal(dist.σ) > 0 && return ccdf_ad_safe(dist.ρ, z)
+    _plain(dist.σ) > 0 && return ccdf_ad_safe(dist.ρ, z)
     return _less_than(dist.ρ, z)
 end
 
 function ccdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
     T = float(_boundary_type(dist, u))
     zp = primal((u - dist.μ) / dist.σ)
-    primal(dist.σ) > 0 && return _as_type(T, ccdf_ad_safe(dist.ρ, zp))
+    _plain(dist.σ) > 0 && return _as_type(T, ccdf_ad_safe(dist.ρ, zp))
     return _as_type(T, cdf_ad_safe(dist.ρ, zp) - pdf_ad_safe(dist.ρ, zp))
 end
 
@@ -672,7 +666,7 @@ end
 # The density is finite at zero, so only a negative or infinite point is off it.
 function logpdf_ad_safe(dist::Exponential, t::Real)
     return _replayed(t, scale(dist)) do v, θ
-        primal(v) < 0 || primal(v) == Inf ||
+        _plain(v) < 0 || _plain(v) == Inf ||
             return logpdf(Exponential(θ; check_args = false), v)
         return oftype(float(v + θ), -Inf)
     end
@@ -704,11 +698,11 @@ julia> round(pdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
 0.149361
 ```
 """
-pdf_ad_safe(dist, t::Real) = _edged(_pdf_at, dist, t)
+@inline pdf_ad_safe(dist, t::Real) = _edged(_pdf_at, dist, t)
 
 function pdf_ad_safe(dist::Exponential, t::Real)
     return _replayed(t, scale(dist)) do v, θ
-        primal(v) < 0 || primal(v) == Inf ||
+        _plain(v) < 0 || _plain(v) == Inf ||
             return pdf(Exponential(θ; check_args = false), v)
         return zero(float(v + θ))
     end
@@ -746,27 +740,41 @@ _no_density(d::Union{Gamma, Erlang}, v) = _beyond_scale(d.θ, v)
 
 # The log density of a positive-support family, with its limit at zero. The
 # side of zero is chosen again each time a compiled tape is replayed.
-function _log_density(dist, t::Real)
+@inline function _log_density(dist, t::Real)
     T = _boundary_type(dist, t)
+    # Only a compiled tape needs the law rebuilt, to choose the side again on
+    # each replay.
+    _holds_tape((dist, t)) || return _as_float(T, _positive_logpdf(dist, t))
     build, ps = _rebuild(dist)
     function call(v, p::Vararg{Real, M}) where {M}
-        d = build(p...)
-        primal(v) <= 0 || primal(v) == Inf || _no_density(d, v) ||
-            return logpdf(d, v)
-        S = typeof(float(v + +(p...)))
-        primal(v) == 0 && return convert(S, _logpdf_at_zero(d, v))::S
-        return convert(S, -Inf)::S
+        return _positive_logpdf(build(p...), v)
     end
-    out = _replayed(call, t, ps...)
-    return _as_float(T, out)
+    return _as_float(T, _replayed(call, t, ps...))
+end
+
+@inline function _positive_logpdf(d, v::Real)
+    _has_density(d, v) && return logpdf(d, v)
+    return _edge_density(d, v)
+end
+
+# Out of line, as Mooncake otherwise pays for this branch on every call.
+@noinline function _edge_density(d, v::Real)
+    S = float(_boundary_type(d, v))
+    _plain(v) == 0 && return convert(S, _logpdf_at_zero(d, v))::S
+    return convert(S, -Inf)::S
+end
+
+# Inside the support of a positive family, where its log density is its own.
+function _has_density(d, v::Real)
+    return _plain(v) > 0 && _plain(v) < Inf && !_no_density(d, v)
 end
 
 # A density that behaves as `x^s` at its edge is `0` there for `s > 0` and
 # infinite for `s < 0`. `limit` is the log density for `s == 0`, written so
 # that its derivative in the point is the one-sided one.
 function _edge_logpdf(s::Real, limit::Real)
-    primal(s) > 0 && return oftype(float(limit), -Inf)
-    primal(s) < 0 && return oftype(float(limit), Inf)
+    _plain(s) > 0 && return oftype(float(limit), -Inf)
+    _plain(s) < 0 && return oftype(float(limit), Inf)
     return float(limit)
 end
 
@@ -793,7 +801,7 @@ end
 # `exp` of a log density, with no derivative where it is infinite, so that
 # `Inf` times a zero derivative does not give `NaN`.
 function _density_exp(lp::Real)
-    primal(lp) == Inf && return oftype(float(lp), Inf)
+    _plain(lp) == Inf && return oftype(float(lp), Inf)
     return exp(lp)
 end
 
@@ -802,8 +810,12 @@ end
 # `t == 0`); stock `pdf(::LogNormal)` takes `log(zero(x))` at the boundary,
 # so the `-Inf` carries through the chain rule as `0 * (-Inf)` and the
 # gradient comes back `NaN`, so the boundary value is returned there instead.
-function pdf_ad_safe(dist::_POSITIVE_SUPPORT_FAMILIES, t::Real)
-    return _replayed(_density_exp, _log_density(dist, t))
+@inline function pdf_ad_safe(dist::_POSITIVE_SUPPORT_FAMILIES, t::Real)
+    _holds_tape((dist, t)) &&
+        return _replayed(_density_exp, _log_density(dist, t))
+    T = _boundary_type(dist, t)
+    _has_density(dist, t) && return _as_float(T, exp(logpdf(dist, t)))
+    return _as_float(T, _density_exp(_edge_density(dist, t)))
 end
 
 function pdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, t::Real)
@@ -863,22 +875,22 @@ julia> round(logpdf_ad_safe(Gamma(2.0, 1.0), 3.0); digits = 6)
 -1.901388
 ```
 """
-logpdf_ad_safe(dist, t::Real) = _edged(_logpdf_at, dist, t)
+@inline logpdf_ad_safe(dist, t::Real) = _edged(_logpdf_at, dist, t)
 
 function logpdf_ad_safe(dist::Beta, t::Real)
     T = _boundary_type(dist, t)
     out = _replayed(t, dist.α, dist.β) do v, α, β
         # `B(1, β) = 1 / β` and `B(α, 1) = 1 / α` give the edge values.
-        primal(v) == 0 && return _edge_logpdf(α - 1, log(β) - (β - 1) * v)
-        primal(v) == 1 && return _edge_logpdf(β - 1, log(α) + (α - 1) * (v - 1))
-        (primal(v) < 0 || primal(v) > 1) &&
+        _plain(v) == 0 && return _edge_logpdf(α - 1, log(β) - (β - 1) * v)
+        _plain(v) == 1 && return _edge_logpdf(β - 1, log(α) + (α - 1) * (v - 1))
+        (_plain(v) < 0 || _plain(v) > 1) &&
             return oftype(float(v + α + β), -Inf)
         (α - 1) * log(v) + (β - 1) * log1p(-v) - logbeta(α, β)
     end
     return _as_float(T, out)
 end
 
-function logpdf_ad_safe(dist::_POSITIVE_SUPPORT_FAMILIES, t::Real)
+@inline function logpdf_ad_safe(dist::_POSITIVE_SUPPORT_FAMILIES, t::Real)
     return _log_density(dist, t)
 end
 
@@ -888,7 +900,7 @@ function logpdf_ad_safe(
     z = _standardise(dist, t)
     lp = logpdf_ad_safe(dist.ρ, z)
     # The Jacobian term has a derivative, and a density of zero has none.
-    primal(lp) == -Inf && return oftype(float(lp - dist.σ), -Inf)
+    _plain(lp) == -Inf && return oftype(float(lp - dist.σ), -Inf)
     return lp - log(abs(dist.σ))
 end
 
@@ -946,7 +958,7 @@ function _quantile_ad_safe_ift(dist, p::Real)
     # primal quantile was too far from the root for the step to be useful
     # (the stock `Beta` quantile is not a root below `p ≈ 1e-78`). Keep the
     # previous iterate, i.e. the plain quantile, instead of propagating `NaN`.
-    inside(xn) = lo < primal(xn) < hi
+    inside(xn) = lo < _plain(xn) < hi
     if p0 < 1.0e-6
         lp = log(p)
         for _ in 1:2
@@ -1014,6 +1026,6 @@ end
 function quantile_ad_safe(
         dist::Distributions.ContinuousAffineDistribution, p::Real
     )
-    q = primal(dist.σ) > 0 ? p : 1 - p
+    q = _plain(dist.σ) > 0 ? p : 1 - p
     return dist.μ + dist.σ * quantile_ad_safe(dist.ρ, q)
 end
