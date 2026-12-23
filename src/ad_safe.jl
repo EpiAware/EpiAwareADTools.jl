@@ -760,6 +760,8 @@ end
 # Out of line, as Mooncake otherwise pays for this branch on every call.
 @noinline function _edge_density(d, v::Real)
     S = float(_boundary_type(d, v))
+    # A `NaN` point stays visible, in the value and the gradient.
+    isnan(_plain(v)) && return convert(S, logpdf(d, v))::S
     _plain(v) == 0 && return convert(S, _logpdf_at_zero(d, v))::S
     return convert(S, -Inf)::S
 end

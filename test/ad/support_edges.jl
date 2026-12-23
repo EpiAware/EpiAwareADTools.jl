@@ -303,6 +303,52 @@ end
     end
 end
 
+@testitem "a NaN point or parameter stays NaN" tags = [:ad, :forwarddiff] begin
+    using EpiAwareADTools, Distributions, ForwardDiff
+
+    nocheck(D) = p -> D(p...; check_args = false)
+    laws = (
+        (nocheck(Gamma), [2.0, 1.5]), (nocheck(LogNormal), [1.0, 0.5]),
+        (nocheck(Weibull), [2.0, 1.5]), (nocheck(Exponential), [1.5]),
+        (nocheck(InverseGamma), [2.0, 1.5]), (nocheck(Chi), [3.0]),
+        (nocheck(Chisq), [3.0]), (nocheck(BetaPrime), [2.0, 3.0]),
+        (nocheck(FDist), [4.0, 6.0]), (nocheck(Beta), [2.0, 3.0]),
+        (nocheck(Normal), [1.0, 2.0]), (nocheck(TDist), [4.0]),
+        (p -> Erlang(2, p[1]; check_args = false), [1.5]),
+        (
+            p -> truncated(
+                LogNormal(p[1], p[2]; check_args = false); upper = 5.0
+            ), [1.0, 0.5],
+        ),
+    )
+    hooks = (
+        cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe,
+        pdf_ad_safe, logpdf_ad_safe,
+    )
+    # A `NaN` parameter may be refused when the gradient is taken.
+    gradient(f, θ) =
+    try
+        ForwardDiff.gradient(f, θ)
+    catch e
+        e isa DomainError || rethrow()
+        nothing
+    end
+
+    for (law, θ) in laws, hook in hooks
+        at_nan(q) = hook(law(q), NaN)
+        @test isnan(at_nan(θ))
+        @test all(isnan, ForwardDiff.gradient(at_nan, θ))
+        for i in eachindex(θ)
+            q = copy(θ)
+            q[i] = NaN
+            at_point(r) = hook(law(r), 0.7)
+            @test isnan(at_point(q))
+            g = gradient(at_point, q)
+            @test g === nothing || all(isnan, g)
+        end
+    end
+end
+
 # Laws with mass, or none, at an edge of the support, and types of a user's own.
 @testsnippet EdgeLaws begin
     using EpiAwareADTools, Distributions
