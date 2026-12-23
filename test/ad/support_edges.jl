@@ -279,6 +279,8 @@ end
         truncated(censored(N; lower = 0.0); lower = 0.0, upper = 2.0),
         censored(truncated(N; lower = 0.0, upper = 3.0); lower = 1.0),
         1.0 + 2.0 * censored(N; lower = 0.0),
+        -2.0 * censored(N; lower = 0.0) + 1.0,
+        -1.0 * censored(G; lower = 1.0, upper = 3.0),
         OrderStatistic(Poisson(3.0), 3, 2), Binomial(4, 0.4), Dirac(1.0),
         DiscreteNonParametric([1.0, 2.5], [0.4, 0.6]),
         Categorical([0.2, 0.8]), DiscreteUniform(2, 4), Geometric(0.3),
@@ -291,10 +293,21 @@ end
     )
     const DENSITIES = (pdf_ad_safe => pdf, logpdf_ad_safe => logpdf)
 
-    # `Distributions` is wrong in two places. A truncated count loses its
-    # lowest point from `ccdf`, and rounding leaves a tail above the top of
-    # some laws.
+    # `Distributions` is wrong in three places. A truncated count loses its
+    # lowest point from `ccdf`, rounding leaves a tail above the top of some
+    # laws, and a negated censored law has its mass on the wrong side.
     function truth(stock, d, x)
+        if d isa Distributions.ContinuousAffineDistribution &&
+                d.ρ isa Distributions.Censored && d.σ < 0 &&
+                stock !== pdf && stock !== logpdf
+            top = x == maximum(d)
+            # `P(Y <= x)`: all of it at the top, the mass at the bottom.
+            p = top ? 1.0 : pdf(d.ρ, (x - d.μ) / d.σ)
+            stock === cdf && return p
+            stock === ccdf && return 1 - p
+            stock === logcdf && return log(p)
+            return log1p(-p)
+        end
         if d isa Truncated{<:DiscreteUnivariateDistribution} &&
                 x == minimum(d)
             stock === ccdf && return 1 - pdf(d, x)
@@ -319,6 +332,10 @@ end
             @test ok
         end
     end
+    # No closed form under a negative scale for a law with a censored part.
+    d = -1.0 * truncated(censored(N; lower = 0.0); upper = 2.0)
+    @test_throws ArgumentError cdf_ad_safe(d, -1.0)
+
     # A count shifted off the integers has its density at its own points.
     for d in (1.5 + Poisson(3.0), truncated(1.5 + Poisson(3.0); upper = 6.0))
         @test pdf_ad_safe(d, 3.5) == pdf(d, 3.5) > 0
@@ -328,5 +345,38 @@ end
     for x in (0.5, 1.0, 1.5)
         @test pdf_ad_safe(DuckHalves(), x) == pdf(DuckHalves(), x)
         @test logpdf_ad_safe(DuckHalves(), x) == logpdf(DuckHalves(), x)
+    end
+end
+
+@testitem "censored hooks differentiate" tags = [
+    :ad, :forwarddiff, :reversediff_tape, :reversediff_compiled,
+    :mooncake_reverse, :mooncake_forward, :enzyme_reverse, :enzyme_forward,
+] setup = [EdgeLaws] begin
+    using ADTypes, ForwardDiff, ReverseDiff, Enzyme, Mooncake
+    import DifferentiationInterface as DI
+
+    backends = (
+        AutoForwardDiff(), AutoReverseDiff(),
+        AutoReverseDiff(; compile = true),
+        AutoMooncake(; config = nothing),
+        AutoMooncakeForward(; config = nothing),
+        AutoEnzyme(; mode = Enzyme.Reverse, function_annotation = Enzyme.Const),
+        AutoEnzyme(; mode = Enzyme.Forward, function_annotation = Enzyme.Const),
+    )
+    law(θ) = censored(Gamma(θ[1], θ[2]); lower = 1.0, upper = 4.0)
+    θ = [2.0, 1.0]
+    for (hook, stock) in (CDFS..., DENSITIES...), x in (1.0, 2.0, 4.0)
+        # Stock has no derivative in the shape, so take differences.
+        want = map(1:2) do i
+            # A constant, such as `logccdf` from the upper bound, is flat.
+            isfinite(stock(law(θ), x)) || return 0.0
+            h = 1.0e-6 .* (1:2 .== i)
+            (stock(law(θ .+ h), x) - stock(law(θ .- h), x)) / 2.0e-6
+        end
+        @test hook(law(θ), x) ≈ stock(law(θ), x)
+        for backend in backends
+            got = DI.gradient(p -> hook(law(p), x), backend, θ)
+            @test got ≈ want rtol = 1.0e-5 atol = 1.0e-7
+        end
     end
 end

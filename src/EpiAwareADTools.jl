@@ -120,6 +120,8 @@ include("t_ad.jl")
 include("skellam_ad.jl")
 # The AD-safe evaluation hooks wrapping cdf/logcdf/ccdf/logccdf/pdf.
 include("ad_safe.jl")
+# Their methods for `censored` laws.
+include("censored.jl")
 # AD-safe truncation: no boundary CDF is evaluated at a support edge.
 include("truncated_ad.jl")
 include("count_cdfs.jl")
