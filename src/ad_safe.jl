@@ -708,7 +708,7 @@ function _log_density(dist, t::Real)
         primal(v) == Inf && return oftype(float(+(p...)), -Inf)
         d = build(p...)
         _no_density(d, v) && return oftype(float(+(v, p...)), -Inf)
-        logpdf(d, v)
+        return logpdf(d, v)
     end
     out = _replayed(call, t, ps...)
     return _as_float(T, out)
