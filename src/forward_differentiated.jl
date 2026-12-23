@@ -33,7 +33,9 @@ julia> forward_differentiated(masses, LogNormal(1.0, 0.5), 1:3) ==
 true
 ```
 """
-function forward_differentiated(f::F, dist, args...) where {F}
+function forward_differentiated(
+        f::F, dist, args::Vararg{Any, N}
+    ) where {F, N}
     # A number captured by a function, in `f` or held by the law, is not one
     # of the law's numbers, so no rule would give it a derivative. Such a call
     # is differentiated as usual.
@@ -81,7 +83,7 @@ _unwrap(x::Constant) = x.value
 _on_tape(args...) = error("a ReverseDiff value without ReverseDiff loaded")
 
 # The function the Enzyme and Mooncake rules are written for.
-@noinline function _ruled(f::F, dist, args...) where {F}
+@noinline function _ruled(f::F, dist, args::Vararg{Any, N}) where {F, N}
     return f(dist, map(_unwrap, args)...)
 end
 

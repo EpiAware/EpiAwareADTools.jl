@@ -2,7 +2,10 @@
 # A function that picks a tail or a series from its values is called through
 # `_replayed`, which the ReverseDiff extension records as one node, so the
 # choice is made again on every replay.
-_replayed(f::F, args...) where {F} = f(args...)
+# Every splat here and in the closures below names its length, as Julia does not
+# otherwise specialise on arguments it only passes on, and Enzyme is then left
+# with a dynamic call.
+_replayed(f::F, args::Vararg{Any, N}) where {F, N} = f(args...)
 
 # Whether `x` is a number on a ReverseDiff tape.
 _is_taped(x) = false
@@ -12,7 +15,7 @@ _is_taped(x) = false
 function _on_line(
         f::F, below, above, v::Real, p::Vararg{Real, N}
     ) where {F, N}
-    function call(x, q...)
+    function call(x, q::Vararg{Real, M}) where {M}
         isinf(primal(x)) || return f(x, q...)
         return oftype(float(+(q...)), primal(x) < 0 ? below : above)
     end
@@ -25,7 +28,7 @@ end
 function _on_support(
         f::F, below, above, v::Real, p::Vararg{Real, N}
     ) where {F, N}
-    function call(x, q...)
+    function call(x, q::Vararg{Real, M}) where {M}
         primal(x) <= 0 && return oftype(float(+(x, q...)), below)
         primal(x) == Inf && return oftype(float(+(q...)), above)
         return f(x, q...)

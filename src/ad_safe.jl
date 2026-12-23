@@ -702,7 +702,7 @@ _no_density(d::Union{Gamma, Erlang}, v) = _beyond_scale(d.θ, v)
 function _log_density(dist, t::Real)
     T = _boundary_type(dist, t)
     build, ps = _rebuild(dist)
-    out = _replayed(t, ps...) do v, p...
+    function call(v, p::Vararg{Real, M}) where {M}
         primal(v) == 0 && return _logpdf_at_zero(build(p...), v)
         primal(v) < 0 && return oftype(float(+(v, p...)), -Inf)
         primal(v) == Inf && return oftype(float(+(p...)), -Inf)
@@ -710,6 +710,7 @@ function _log_density(dist, t::Real)
         _no_density(d, v) && return oftype(float(+(v, p...)), -Inf)
         logpdf(d, v)
     end
+    out = _replayed(call, t, ps...)
     return _as_float(T, out)
 end
 
