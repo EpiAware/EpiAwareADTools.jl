@@ -395,11 +395,29 @@ end
     hazard(m, x) = x <= m.brk ? m.a * x : m.a * m.brk + m.b * (x - m.brk)
     total(m, days, y) = sum(t -> hazard(m, t), days) + hazard(m, y)
 
+    # A rate `a` capped at a fixed number, `brk`, which the two can tie on.
+    struct Capped{T <: Real} <: ContinuousUnivariateDistribution
+        a::T
+        b::T
+        brk::T
+    end
+    Capped(a, b, brk) = Capped(promote(a, b, brk)...)
+    map_params(g, m::Capped) = Capped(g(m.a), g(m.b), g(m.brk))
+    capped(m, x) = (m.a <= m.brk ? m.a : m.brk) * m.b * x
+
     one_at_a_time(f, θ) = ForwardDiff.gradient(
         f, θ, ForwardDiff.GradientConfig(f, θ, ForwardDiff.Chunk{1}())
     )
     days = [1.0, 2.0, 3.0]
     cases = (
+        # A fitted rate tied with a fixed number of the law.
+        (
+            θ -> forward_differentiated(
+                capped, Capped(θ[1], θ[2], 2.0), θ[3]
+            ),
+            θ -> capped(Capped(θ[1], θ[2], oftype(θ[1], 2.0)), θ[3]),
+            [[2.0, 1.5, 0.7], [1.3, 1.5, 0.7], [2.7, 1.5, 0.7]],
+        ),
         # A break fixed on a whole day, with a fitted point.
         (
             θ -> forward_differentiated(
@@ -435,5 +453,6 @@ end
             (plain(θ .+ e) - plain(θ .- e)) / 2h
         end
         @test ReverseDiff.gradient!(similar(θ), tape, θ) ≈ fd rtol = 1.0e-6
+        @test ReverseDiff.gradient(ruled, θ) ≈ fd rtol = 1.0e-6
     end
 end
