@@ -94,3 +94,28 @@ end
     @test E[1, 1] == 1
     @test_throws DimensionMismatch matrix_exp_scaled(zeros(2, 3))
 end
+
+@testitem "matrix_exp_scaled has a pullback for both of its parts" begin
+    using EpiAwareADTools: matrix_exp_scaled, _exp_scaled_packed,
+        _exp_scaled_pullback
+    using ForwardDiff
+
+    A = [-0.4 0.3 0.1; 0.2 -0.9 0.5; 0.0 0.1 -0.3]
+    Ē = [0.3 -0.2 0.5; 0.1 0.7 -0.4; 0.2 0.0 0.6]
+    l̄ = 1.3
+    # Without squaring, with it, and with `exp(A)` underflowed.
+    for B in (A, 30 .* A, A .* 500 .- [800.0 0 0; 0 800 0; 0 0 800])
+        y = _exp_scaled_packed(B)
+        E, logscale = reshape(y[1:9], 3, 3), y[10]
+        @test (E, logscale) == matrix_exp_scaled(B)
+        want = ForwardDiff.gradient(B) do X
+            F, l = matrix_exp_scaled(X)
+            return sum(Ē .* F) + l̄ * l
+        end
+        @test _exp_scaled_pullback(B, E, logscale, Ē, l̄) ≈ want rtol = 1.0e-9
+        # A cotangent of zero.
+        @test iszero(
+            _exp_scaled_pullback(B, E, logscale, zero(Ē), 0.0)
+        )
+    end
+end

@@ -302,36 +302,75 @@ end
     @test ReverseDiff.gradient!(zeros(2), tape, θ) ≈ want
 end
 
-@testitem "tied points are differentiated one at a time" tags = [:ad] begin
-    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff, Enzyme,
-        Mooncake, ADTypes
-    using EpiAwareADTools: forward_differentiated, Constant
-    import DifferentiationInterface as DI
+# A law number can be tied with another number too, such as a `0` that the law
+# tests with `iszero`, which a pass that gives it partials does not see.
+@testitem "forward_differentiated keeps ties among a law's numbers" tags = [
+    :ad,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
+    using EpiAwareADTools: forward_differentiated
+    import EpiAwareADTools: map_params
 
-    # A bound equal to data, and a fitted point equal to a fitted bound, each
-    # next to inputs that tie with nothing.
-    law(θ) = Uniform(θ[1], θ[2])
-    masses(d, x, y) = sum(t -> pdf(d, t), x) + cdf(d, y)
-    cases = (
-        (θ -> masses(law(θ), [0.5, 1.0], θ[3]), [0.5, 2.0, 1.2]),
-        (θ -> masses(law(θ), [0.9, 1.0], θ[3]), [0.5, 2.0, 0.5]),
-    )
-    ez(mode) = AutoEnzyme(; mode, function_annotation = Enzyme.Const)
-    backends = (
-        AutoReverseDiff(), AutoReverseDiff(; compile = true),
-        AutoMooncake(; config = nothing), ez(Enzyme.Reverse),
-    )
-    ruled = (
-        θ -> forward_differentiated(
-            masses, law(θ), Constant([0.5, 1.0]), θ[3]
-        ),
-        θ -> forward_differentiated(
-            masses, law(θ), Constant([0.9, 1.0]), θ[3]
-        ),
-    )
-    for ((plain, θ), f) in zip(cases, ruled), backend in backends
-        config = ForwardDiff.GradientConfig(plain, θ, ForwardDiff.Chunk{1}())
-        want = ForwardDiff.gradient(plain, θ, config)
-        @test DI.gradient(f, backend, θ) ≈ want
+    # `a` and `b` are equal, so both branches give the same value.
+    struct Switch{T <: Real} <: ContinuousUnivariateDistribution
+        a::T
+        b::T
+        c::T
+        bound::T
     end
+    Switch(a, b, c, bound) = Switch(promote(a, b, c, bound)...)
+    map_params(g, m::Switch) = Switch(g(m.a), g(m.b), g(m.c), g(m.bound))
+    mass(m, x) = iszero(m.c) ? m.a * x : m.b * x
+
+    # The point equals a number of the law.
+    f(θ) = forward_differentiated(
+        mass, Switch(θ[1], θ[2], θ[3], θ[4]), 2.0
+    )
+    θ = [1.5, 1.5, 0.0, 2.0]
+    want = [2.0, 0.0, 0.0, 0.0]
+    @test ReverseDiff.gradient(f, θ) == want
+    tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, θ))
+    @test ReverseDiff.gradient!(zeros(4), tape, θ) == want
+end
+
+# `truncated` picks a formula for the mass it keeps from the parameters, which
+# a compiled tape repeats. Where that goes wrong the replay says so.
+@testitem "compiled tapes refuse a stale truncation mass" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
+    using EpiAwareADTools: forward_differentiated
+
+    law(θ) = truncated(Normal(θ[1], 0.3), 0.0, 1.0)
+    safe(θ) = truncated_ad_safe(Normal(θ[1], 0.3), 0.0, 1.0)
+    at(build) = θ -> forward_differentiated(logpdf, build(θ), θ[2])
+    p, far = [0.5, 0.4], ([5.0, 0.4], [-4.0, 0.4])
+
+    tape = ReverseDiff.compile(ReverseDiff.GradientTape(at(law), p))
+    @test ReverseDiff.gradient!(zeros(2), tape, p) ≈
+        ForwardDiff.gradient(at(law), p)
+    for θ in far
+        @test_throws "truncated_ad_safe" ReverseDiff.gradient!(
+            zeros(2), tape, θ
+        )
+    end
+
+    tape = ReverseDiff.compile(ReverseDiff.GradientTape(at(safe), p))
+    for θ in (p, far...)
+        @test ReverseDiff.gradient!(zeros(2), tape, θ) ≈
+            ForwardDiff.gradient(at(safe), θ)
+    end
+end
+
+@testitem "a plain truncated gamma names truncated_ad_safe" tags = [:ad] begin
+    using EpiAwareADTools, Distributions, ReverseDiff
+
+    f(θ) = truncated(Gamma(θ[1], θ[2]); upper = 30.0).ucdf
+    err = try
+        ReverseDiff.gradient(f, [2.0, 1.5])
+    catch e
+        e
+    end
+    @test err isa MethodError
+    @test occursin("truncated_ad_safe", sprint(showerror, err))
 end
