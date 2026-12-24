@@ -219,14 +219,33 @@ end
 # A `Truncated` stores the mass it keeps, which a compiled tape works out again
 # by the formula that was picked at its recording. Away from there that can be
 # wrong, and the tape cannot be put right from inside this node.
-_check_masses(x) = nothing
-_check_masses(x::Tuple) = foreach(_check_masses, x)
-_check_masses(x::AbstractArray{<:Distribution}) = foreach(_check_masses, x)
-function _check_masses(d::Distribution)
-    foreach(i -> _check_masses(getfield(d, i)), 1:fieldcount(typeof(d)))
-    return nothing
+
+# Whether a value of type `T` can hold a `Truncated`. Generated, so that a law
+# that cannot costs nothing.
+@generated _may_truncate(::Type{T}) where {T} = _truncates(T, Any[])
+
+function _truncates(@nospecialize(T), seen)
+    T === Union{} && return false
+    T <: Union{Number, AbstractArray{<:Number}, Nothing, Function, Type} &&
+        return false
+    T <: Truncated && return true
+    (T isa DataType && isconcretetype(T)) || return true
+    T in seen && return false
+    push!(seen, T)
+    T <: AbstractArray && return _truncates(eltype(T), seen)
+    return any(F -> _truncates(F, seen), fieldtypes(T))
 end
-function _check_masses(d::Truncated)
+
+# Look for a `Truncated` in `x`, one field at a time.
+@generated function _check_masses(x::T) where {T}
+    _truncates(T, Any[]) || return :(nothing)
+    T <: Truncated && return :(_check_mass(x))
+    T <: AbstractArray && return :(foreach(_check_masses, x))
+    checks = [:(_check_masses(getfield(x, $i))) for i in 1:fieldcount(T)]
+    return Expr(:block, checks..., :(nothing))
+end
+
+function _check_mass(d::Truncated)
     _check_masses(d.untruncated)
     fresh = truncated_ad_safe(d.untruncated; lower = d.lower, upper = d.upper)
     close = isapprox(
@@ -243,6 +262,13 @@ function _check_masses(d::Truncated)
     )
 end
 
+# Only a replay can leave a mass behind, as recording has just worked it out.
+function _check_replayed(node::_Forward, values)
+    _may_truncate(typeof(node.law)) || return nothing
+    n = length(_parameters(node.law))
+    return _check_masses(_with_parameters(node.law, values[1:n]))
+end
+
 # The value, with the Jacobian stored for the reverse pass.
 function _forward!(node::_Forward, values::Vector{Float64})
     out = Ref{Any}()
@@ -252,7 +278,6 @@ function _forward!(node::_Forward, values::Vector{Float64})
         return y isa Real ? [y] : vec(y)
     end
     n = length(_parameters(node.law))
-    _check_masses(_with_parameters(node.law, values[1:n]))
     y, node.jacobian[] = _value_and_columns(
         ReverseDiff.ForwardDiff, call, out, values, n,
         _arguments(node, values, n)
@@ -323,6 +348,7 @@ end
     )
     node, constants = instruction.func
     values = _input_values(node, instruction.input, constants)
+    _check_replayed(node, values)
     ReverseDiff.value!(instruction.output, _forward!(node, values))
     return nothing
 end
