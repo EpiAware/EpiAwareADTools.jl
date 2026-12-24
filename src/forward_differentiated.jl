@@ -156,14 +156,13 @@ function _value_and_columns(
     ) where {M, F, A}
     call(θ)
     y = out[]
-    if !_among(view(θ, 1:n), args)
+    law = view(θ, 1:n)
+    if !_among(law, args)
         J = forward.jacobian(call, θ)::Matrix{Float64}
         _same_value(forward, out[], y) && return y, J
         return y, _each_column(forward, call, θ)
     end
-    # The law's numbers come first in `θ`.
-    n = length(numbers)
-    tied = [i <= n ? _among(θ[i], args) : θ[i] in numbers for i in eachindex(θ)]
+    tied = [i <= n ? _among(θ[i], args) : θ[i] in law for i in eachindex(θ)]
     J = Matrix{Float64}(undef, length(y), length(θ))
     shared = findall(!, tied)
     if !isempty(shared)
