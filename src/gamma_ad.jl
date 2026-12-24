@@ -151,7 +151,8 @@ end
 
 # Whether `x / θ` overflows, as at an infinite `x` or a scale that has
 # underflowed. The law is then all below `x`, and no partial is left.
-_beyond_scale(θ::Real, x::Real) = primal(x) > 0 && isinf(primal(x) / primal(θ))
+# `== Inf` rather than `isinf`, which costs Mooncake more.
+_beyond_scale(θ::Real, x::Real) = _plain(x) > 0 && _plain(x) / _plain(θ) == Inf
 
 @doc """
 Primal value and analytical partials `(Ω, dk, dθ, dx)` for
@@ -305,7 +306,7 @@ function _gamma_logccdf_value_and_partials(k::Real, θ::Real, x::Real)
     Ω, Q = _gamma_logQ_pair(k, θ, x)
     # Where `Q` underflows, the log density and `Ω` are large and close, so the
     # hazard comes from the series that gave `Ω`.
-    r = if primal(Q) < floatmin(typeof(primal(Q)))
+    r = if _plain(Q) < floatmin(typeof(_plain(Q)))
         inv(θ * first(_upper_gamma_tail_series(promote(float(k), z)...)))
     else
         exp(logpdf(Gamma(k, θ), x) - Ω)
@@ -418,4 +419,27 @@ function _dlogQ_da_tail_series(
     ) where {T <: Real}
     S, Sp = _upper_gamma_tail_series(a, z; maxiters)
     return log(z) - digamma(a) + Sp / S
+end
+
+# The survival `1 - P(k, x/θ)`. `1 - F` is good to 1e-6 relative out to
+# `x = θ (k + 4√k + 8)`, past which the log survival keeps the digits. It is one
+# function with its own rule, as Mooncake pays for the choice when it traces it.
+function _near_gamma(k::Real, θ::Real, x::Real)
+    kp = _plain(k)
+    return _plain(x) < _plain(θ) * (kp + 4 * sqrt(kp) + 8)
+end
+
+function _gamma_ccdf(k::Real, θ::Real, x::Real)
+    _near_gamma(k, θ, x) && return 1 - _gamma_cdf(k, θ, x)
+    return exp(_gamma_logccdf(k, θ, x))
+end
+
+function _gamma_ccdf_value_and_partials(k::Real, θ::Real, x::Real)
+    if _near_gamma(k, θ, x)
+        P, dk, dθ, dx = _gamma_cdf_value_and_partials(k, θ, x)
+        return (1 - P, -dk, -dθ, -dx)
+    end
+    logQ, dk, dθ, dx = _gamma_logccdf_value_and_partials(k, θ, x)
+    Q = exp(logQ)
+    return (Q, Q * dk, Q * dθ, Q * dx)
 end

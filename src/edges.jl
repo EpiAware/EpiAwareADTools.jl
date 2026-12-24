@@ -28,8 +28,8 @@ _proper(d::MixtureModel) = all(_proper, components(d))
 # otherwise.
 function _side(d::D, u::Real) where {D}
     Base.promote_op(minimum, D) === Union{} && return 0
-    lower, upper = primal(minimum(d)), primal(maximum(d))
-    x = primal(u)
+    lower, upper = _plain(minimum(d)), _plain(maximum(d))
+    x = _plain(u)
     isnan(x) && return 0
     x >= upper && _proper(d) && return 1
     x < lower && return -1
@@ -69,9 +69,9 @@ function _whole_line(
 end
 
 @inline function _on_whole_line(f::F, below, above, d, v::Real) where {F}
-    isinf(primal(v)) || return f(d, v)
+    isinf(_plain(v)) || return f(d, v)
     T = _edge_type(d, v)
-    return _off(T, primal(v) < 0, below, above)
+    return _off(T, _plain(v) < 0, below, above)
 end
 
 # `f(d, v)` inside the support, and the constants `below` and `above` off it.
@@ -96,7 +96,7 @@ function _on_points(d::Distributions.AffineDistribution, x)
 end
 _on_points(d::Truncated, x) = _on_points(d.untruncated, x)
 function _on_points(d::Distributions.Censored, x)
-    at(bound) = bound !== nothing && x == primal(bound)
+    at(bound) = bound !== nothing && x == _plain(bound)
     return at(d.lower) || at(d.upper) || _on_points(d.uncensored, x)
 end
 
@@ -104,9 +104,9 @@ end
 # discrete law has no density between its points.
 function _outside(d::D, v::Real) where {D}
     Base.promote_op(minimum, D) === Union{} && return false
-    x = primal(v)
+    x = _plain(v)
     isnan(x) && return false
-    (x < primal(minimum(d)) || x > primal(maximum(d))) && return true
+    (x < _plain(minimum(d)) || x > _plain(maximum(d))) && return true
     # Another package's discrete law may have points `insupport` does not know.
     (_is_discrete(d) && _rebuilds(d)) || return false
     return !_on_points(primal_distribution(d), x)
@@ -118,25 +118,35 @@ end
 @inline function _density_at(f::F, at_infinity, d, v::Real) where {F}
     _whole_line(d) &&
         return _on_whole_line(f, at_infinity, at_infinity, d, v)
+    _ordinary(d, v) && return f(d, _point(d, v))
+    return _density_at_edge(f, at_infinity, d, v)
+end
+
+# A finite point on the support and, for a law that can be rebuilt, away from
+# its finite edges, where the stock function answers.
+function _ordinary(d, v::Real)
+    (isinf(_plain(v)) || _outside(d, v)) && return false
+    return !(_rebuilds(d) && _at_finite_edge(d, v))
+end
+
+# Out of line, as Mooncake otherwise pays for these branches on every call.
+@noinline function _density_at_edge(f::F, at_infinity, d, v::Real) where {F}
     T = _edge_type(d, v)
-    if isinf(primal(v)) || _outside(d, v)
-        return convert(T, at_infinity)::T
-    end
-    (_rebuilds(d) && _at_finite_edge(d, v)) || return f(d, _point(d, v))
+    (isinf(_plain(v)) || _outside(d, v)) && return convert(T, at_infinity)::T
     y = f(primal_distribution(d), primal(v))
     (isinf(y) || y == at_infinity) && return convert(T, y)::T
     # A dual point compares with an edge by its derivative too, so the two can
     # disagree about which side it is on.
     r = f(d, _point(d, v))
-    return primal(r) == y ? r : convert(T, y)::T
+    return _plain(r) == y ? r : convert(T, y)::T
 end
 @inline _pdf_at(d, v) = _density_at(pdf, 0, d, v)
 @inline _logpdf_at(d, v) = _density_at(logpdf, -Inf, d, v)
 
 function _at_finite_edge(d::D, v::Real) where {D}
     Base.promote_op(minimum, D) === Union{} && return false
-    x = primal(v)
-    return x == primal(minimum(d)) || x == primal(maximum(d))
+    x = _plain(v)
+    return x == _plain(minimum(d)) || x == _plain(maximum(d))
 end
 
 # The standardised point of a location-scale law. An infinite point has no

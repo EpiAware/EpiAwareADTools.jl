@@ -24,9 +24,9 @@ function _on_line(
         f::F, below, above, v::Real, p::Vararg{Real, N}
     ) where {F, N}
     function call(x, q::Vararg{Real, M}) where {M}
-        isinf(primal(x)) || return f(x, q...)
+        isinf(_plain(x)) || return f(x, q...)
         T = typeof(float(+(q...)))
-        return _off(T, primal(x) < 0, below, above)
+        return _off(T, _plain(x) < 0, below, above)
     end
     return _replayed(call, v, p...)
 end
@@ -38,9 +38,9 @@ function _on_support(
         f::F, below, above, v::Real, p::Vararg{Real, N}
     ) where {F, N}
     function call(x, q::Vararg{Real, M}) where {M}
-        primal(x) <= 0 || primal(x) == Inf || return f(x, q...)
+        _plain(x) <= 0 || _plain(x) == Inf || return f(x, q...)
         T = typeof(float(x + +(q...)))
-        return _off(T, primal(x) <= 0, below, above)
+        return _off(T, _plain(x) <= 0, below, above)
     end
     return _replayed(call, v, p...)
 end

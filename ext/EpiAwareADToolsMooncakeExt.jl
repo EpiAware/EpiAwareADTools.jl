@@ -1,8 +1,8 @@
 module EpiAwareADToolsMooncakeExt
 
 using Distributions: Skellam, cdf, pdf
-using EpiAwareADTools: primal, _gamma_cdf, _gamma_logccdf, _beta_cdf,
-    _skellam_cdf, _NonDifferentiable, _gamma_logcdf, _beta_logcdf,
+using EpiAwareADTools: primal, _gamma_cdf, _gamma_ccdf, _gamma_logccdf,
+    _beta_cdf, _skellam_cdf, _NonDifferentiable, _gamma_logcdf, _beta_logcdf,
     _beta_logccdf, matrix_exp, matrix_expm1, psd_sqrt
 using Mooncake: Mooncake
 
@@ -23,6 +23,11 @@ Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
 # survival companion to `_gamma_cdf`.
 Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
     typeof(_gamma_logccdf), Real, Real, Real,
+}
+
+# Same lift for the survival `_gamma_ccdf(k, θ, x)`.
+Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
+    typeof(_gamma_ccdf), Real, Real, Real,
 }
 
 # Same lift for the log-space CDFs `_gamma_logcdf`, `_beta_logcdf` and

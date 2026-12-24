@@ -2,6 +2,7 @@ module EpiAwareADToolsChainRulesCoreExt
 
 using EpiAwareADTools: primal, _gamma_cdf, _gamma_cdf_value_and_partials,
     _gamma_logccdf, _gamma_logccdf_value_and_partials,
+    _gamma_ccdf, _gamma_ccdf_value_and_partials,
     _gamma_logcdf, _gamma_logcdf_value_and_partials,
     _beta_logcdf, _beta_logcdf_value_and_partials,
     _beta_logccdf, _beta_logccdf_value_and_partials,
@@ -57,6 +58,29 @@ function ChainRulesCore.frule(
         (_, Δk, Δθ, Δx), ::typeof(_gamma_cdf), k::Real, θ::Real, x::Real
     )
     Ω, dk, dθ, dx = _gamma_cdf_value_and_partials(k, θ, x)
+    return Ω, dk * Δk + dθ * Δθ + dx * Δx
+end
+
+# Reverse- and forward-mode rules for the survival `_gamma_ccdf(k, θ, x)`.
+function ChainRulesCore.rrule(
+        ::typeof(_gamma_ccdf), k::Real, θ::Real, x::Real
+    )
+    Ω, dk, dθ, dx = _gamma_ccdf_value_and_partials(k, θ, x)
+    function _gamma_ccdf_pullback(ȳ)
+        return (
+            NoTangent(),
+            _partial(k, dk * ȳ),
+            _partial(θ, dθ * ȳ),
+            _partial(x, dx * ȳ),
+        )
+    end
+    return Ω, _gamma_ccdf_pullback
+end
+
+function ChainRulesCore.frule(
+        (_, Δk, Δθ, Δx), ::typeof(_gamma_ccdf), k::Real, θ::Real, x::Real
+    )
+    Ω, dk, dθ, dx = _gamma_ccdf_value_and_partials(k, θ, x)
     return Ω, dk * Δk + dθ * Δθ + dx * Δx
 end
 

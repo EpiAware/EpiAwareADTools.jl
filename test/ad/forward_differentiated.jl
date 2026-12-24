@@ -276,3 +276,28 @@ end
     @test ReverseDiff.gradient!(zeros(2), tape, q[1:2]) ≈
         ForwardDiff.gradient(data, q[1:2])
 end
+
+@testitem "forward_differentiated keeps one number type" tags = [:ad] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
+    using EpiAwareADTools: forward_differentiated
+    import EpiAwareADTools: map_params
+
+    # A law whose two numbers must have the same type, as a rule's pass must
+    # keep them when one is fitted and the other fixed.
+    struct OneType{T <: Real} <: ContinuousUnivariateDistribution
+        shape::T
+        scale::T
+    end
+    map_params(g, m::OneType) = OneType(g(m.shape), g(m.scale))
+    total(m, x) = sum(t -> cdf(Weibull(m.shape, m.scale), t), x)
+
+    # A fixed number of the law, and of an array argument, next to fitted ones.
+    law(θ) = OneType(θ[1], oftype(θ[1], 2.0))
+    f(θ) = forward_differentiated(total, law(θ), [θ[2], oftype(θ[2], 1.0)])
+    g(θ) = total(law(θ), [θ[2], oftype(θ[2], 1.0)])
+    θ = [1.5, 0.7]
+    want = ForwardDiff.gradient(g, θ)
+    @test ReverseDiff.gradient(f, θ) ≈ want
+    tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, θ))
+    @test ReverseDiff.gradient!(zeros(2), tape, θ) ≈ want
+end
