@@ -180,14 +180,12 @@ end
 # A whole call as one node. The value and Jacobian come from one `ForwardDiff`
 # pass over the law's parameters and the tracked arguments, on every replay.
 # `law` and `args` are kept only for their shape; `slots` says which arguments
-# take their values from the tape, and `fitted` which of the law's parameters
-# carry a derivative.
+# take their values from the tape.
 struct _Forward{F, D, A, S}
     f::F
     law::D
     args::A
     slots::S
-    fitted::Vector{Int}
     jacobian::Base.RefValue{Matrix{Float64}}
 end
 
@@ -218,48 +216,19 @@ function _evaluate(node::_Forward, values)
     return node.f(_with_parameters(node.law, values[1:n]), args...)
 end
 
-# Whether `x` is fitted. A constant promoted to the type of the fitted numbers
-# is a tracked number too, but is on no tape and comes from no array.
-_is_fitted(x) = false
-function _is_fitted(x::TrackedReal)
-    return ReverseDiff.tape(x) !== ReverseDiff.NULL_TAPE ||
-        ReverseDiff.hasorigin(x)
-end
-
-# The value and Jacobian from one pass over the numbers at `free`, the others
-# staying plain floats.
-function _pass(node::_Forward, values, free, n)
+# The value, with the Jacobian stored for the reverse pass.
+function _forward!(node::_Forward, values::Vector{Float64})
     out = Ref{Any}()
-    every = length(free) == length(values)
     function call(v)
-        x = v
-        if !every
-            x = Vector{Real}(values)
-            x[free] = v
-        end
-        y = _evaluate(node, x)
+        y = _evaluate(node, v)
         out[] = y
         return y isa Real ? [y] : vec(y)
     end
-    return _value_and_columns(
-        ReverseDiff.ForwardDiff, call, out, values[free],
-        values[filter(<=(n), free)], _arguments(node, values, n)
-    )
-end
-
-# The value, with the Jacobian stored for the reverse pass.
-function _forward!(node::_Forward, values::Vector{Float64})
     n = length(_parameters(node.law))
-    y, J = _pass(node, values, eachindex(values), n)
-    # The pass gives fixed numbers derivatives of zero, which an infinite one,
-    # such as of `0` under a log, turns into `NaN`. Only then are the law's
-    # fixed numbers left plain, as a law may not take two number types.
-    free = [node.fitted; (n + 1):length(values)]
-    if length(free) < length(values) && any(isnan, J)
-        J = zeros(size(J))
-        y, J[:, free] = _pass(node, values, free, n)
-    end
-    node.jacobian[] = J
+    y, node.jacobian[] = _value_and_columns(
+        ReverseDiff.ForwardDiff, call, out, values, n,
+        _arguments(node, values, n)
+    )
     return y isa Real ? Float64(y) : map(Float64, y)
 end
 
@@ -289,9 +258,7 @@ function _on_tape(f::F, dist, args...) where {F}
     inputs = Any[]
     constants = Union{Nothing, Float64}[]
     values = Float64[]
-    fitted = Int[]
     function add(x)
-        _is_fitted(x) && push!(fitted, length(values) + 1)
         if x isa TrackedReal
             push!(inputs, x)
             push!(constants, nothing)
@@ -310,9 +277,8 @@ function _on_tape(f::F, dist, args...) where {F}
         taped || return nothing
         arg isa Real ? add(arg) : foreach(i -> add(arg[i]), eachindex(arg))
     end
-    filter!(<=(length(params)), fitted)
     node = _Forward(
-        f, plain, map(_value, args), slots, fitted, Ref{Matrix{Float64}}()
+        f, plain, map(_value, args), slots, Ref{Matrix{Float64}}()
     )
     value = _forward!(node, values)
     leaves = Tuple(inputs)
