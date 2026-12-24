@@ -332,3 +332,45 @@ end
     tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, θ))
     @test ReverseDiff.gradient!(zeros(4), tape, θ) == want
 end
+
+# `truncated` picks a formula for the mass it keeps from the parameters, which
+# a compiled tape repeats. Where that goes wrong the replay says so.
+@testitem "compiled tapes refuse a stale truncation mass" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
+    using EpiAwareADTools: forward_differentiated
+
+    law(θ) = truncated(Normal(θ[1], 0.3), 0.0, 1.0)
+    safe(θ) = truncated_ad_safe(Normal(θ[1], 0.3), 0.0, 1.0)
+    at(build) = θ -> forward_differentiated(logpdf, build(θ), θ[2])
+    p, far = [0.5, 0.4], ([5.0, 0.4], [-4.0, 0.4])
+
+    tape = ReverseDiff.compile(ReverseDiff.GradientTape(at(law), p))
+    @test ReverseDiff.gradient!(zeros(2), tape, p) ≈
+        ForwardDiff.gradient(at(law), p)
+    for θ in far
+        @test_throws "truncated_ad_safe" ReverseDiff.gradient!(
+            zeros(2), tape, θ
+        )
+    end
+
+    tape = ReverseDiff.compile(ReverseDiff.GradientTape(at(safe), p))
+    for θ in (p, far...)
+        @test ReverseDiff.gradient!(zeros(2), tape, θ) ≈
+            ForwardDiff.gradient(at(safe), θ)
+    end
+end
+
+@testitem "a plain truncated gamma names truncated_ad_safe" tags = [:ad] begin
+    using EpiAwareADTools, Distributions, ReverseDiff
+
+    f(θ) = truncated(Gamma(θ[1], θ[2]); upper = 30.0).ucdf
+    err = try
+        ReverseDiff.gradient(f, [2.0, 1.5])
+    catch e
+        e
+    end
+    @test err isa MethodError
+    @test occursin("truncated_ad_safe", sprint(showerror, err))
+end
