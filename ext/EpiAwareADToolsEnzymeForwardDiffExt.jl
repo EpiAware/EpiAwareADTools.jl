@@ -1,7 +1,7 @@
 module EpiAwareADToolsEnzymeForwardDiffExt
 
 using EpiAwareADTools: EpiAwareADTools, _ruled, _fields, _from_fields,
-    Constant, _unwrap, _value_and_columns
+    Constant, _unwrap, _value_and_columns, _among
 using Enzyme: Enzyme, Active, Annotation, Const, Duplicated
 using Enzyme.EnzymeRules: EnzymeRules, AugmentedReturn, RevConfig
 using ForwardDiff: ForwardDiff
@@ -55,10 +55,10 @@ function _value_and_jacobian(f::F, dist::Annotation, args::A) where {F, A}
         out[] = y
         return y isa Real ? [y] : vec(y)
     end
-    y, J = _value_and_columns(
-        ForwardDiff, call, out, θ, length(_inputs(dist)),
-        last(_rebuild(θ, dist, args))
+    tied = _among(
+        view(θ, 1:length(_inputs(dist))), last(_rebuild(θ, dist, args))
     )
+    y, J = _value_and_columns(ForwardDiff, call, out, θ, tied)
     return y::R, J
 end
 

@@ -142,20 +142,21 @@ function _all_bits(@nospecialize(T))
 end
 
 # The value of `call` at `θ` and its Jacobian, for the reverse rules. `call`
-# returns a vector and leaves the result itself in `out`. The first `n` of `θ`
-# are the law's numbers and `args` the plain arguments.
+# returns a vector and leaves the result itself in `out`. `θ` are the numbers
+# with a derivative, and `tied` says that one of them, or one that has none,
+# equals one that has, on the other side of the call.
 #
 # One ForwardDiff pass carries every input, but ForwardDiff settles a comparison
 # of equal values by their partials, so a point equal to a constant of the law,
-# such as a bound, can fall on the wrong side of it. Where an argument equals a
-# number of the law, or the pass disagrees with the plain value, each input is
-# differentiated on its own instead.
+# such as a bound, can fall on the wrong side of it. Where the call is `tied`,
+# or the pass disagrees with the plain value, each input is differentiated on
+# its own instead.
 function _value_and_columns(
-        forward::M, call::F, out, θ::Vector{Float64}, n::Int, args::A
-    ) where {M, F, A}
+        forward::M, call::F, out, θ::Vector{Float64}, tied::Bool
+    ) where {M, F}
     call(θ)
     y = out[]
-    if !_among(view(θ, 1:n), args)
+    if !tied
         J = forward.jacobian(call, θ)::Matrix{Float64}
         same(a, b) = isapprox(forward.value(a), b; rtol = 1.0e-10, nans = true)
         all(splat(same), zip(out[], y)) && return y, J
