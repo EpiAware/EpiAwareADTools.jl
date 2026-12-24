@@ -283,27 +283,45 @@ end
 function _forward!(node::_Forward, values::Vector{Float64})
     n = length(_parameters(node.law))
     fitted = node.fitted
+    every = length(fitted) == length(values)
     out = Ref{Any}()
     # A fixed number has a derivative of zero in the pass, so that it compares
     # as a plain one does.
     function call(v)
-        x = Vector{eltype(v)}(values)
-        x[fitted] = v
+        x = v
+        if !every
+            x = Vector{eltype(v)}(values)
+            x[fitted] = v
+        end
         y = _evaluate(node, x)
         out[] = y
         return y isa Real ? [y] : vec(y)
     end
-    # Equal values matter only where one of them has a derivative.
-    fixed = values[setdiff(1:n, fitted)]
-    tied = _among(values[filter(<=(n), fitted)], _arguments(node, values, n)) ||
-        _among(fixed, values[filter(>(n), fitted)])
+    θ = every ? values : values[fitted]
     y, J = _value_and_columns(
-        ReverseDiff.ForwardDiff, call, out, values[fitted], tied
+        ReverseDiff.ForwardDiff, call, out, θ, _tied(node, values, n)
     )
-    full = zeros(size(J, 1), length(values))
-    full[:, fitted] = J
-    node.jacobian[] = full
+    if !every
+        full = zeros(size(J, 1), length(values))
+        full[:, fitted] = J
+        J = full
+    end
+    node.jacobian[] = J
     return y isa Real ? Float64(y) : map(Float64, y)
+end
+
+# Whether a number of the law equals an argument, where one of the two has a
+# derivative.
+function _tied(node::_Forward, values, n)
+    args = _arguments(node, values, n)
+    length(node.fitted) == length(values) &&
+        return _among(view(values, 1:n), args)
+    law_fitted = filter(<=(n), node.fitted)
+    _among(view(values, law_fitted), args) && return true
+    args_fitted = filter(>(n), node.fitted)
+    isempty(args_fitted) && return false
+    fixed = view(values, setdiff(1:n, law_fitted))
+    return _among(fixed, view(values, args_fitted))
 end
 
 _leaves!(out, x::TrackedReal) = push!(out, x)
