@@ -245,7 +245,7 @@ end
 
 function logcdf_ad_safe(dist::Weibull, u::Real)
     return _on_support(-Inf, 0, u, dist.α, dist.θ) do v, α, θ
-        logcdf(Weibull(α, θ; check_args = false), _normal_point(θ, v))
+        logcdf(Weibull(α, θ; check_args = false), _weibull_point(θ, α, v))
     end
 end
 
@@ -380,7 +380,7 @@ end
 
 function cdf_ad_safe(dist::Weibull, u::Real)
     return _on_support(0, 1, u, dist.α, dist.θ) do v, α, θ
-        cdf(Weibull(α, θ; check_args = false), _normal_point(θ, v))
+        cdf(Weibull(α, θ; check_args = false), _weibull_point(θ, α, v))
     end
 end
 
@@ -505,7 +505,7 @@ end
 
 function logccdf_ad_safe(dist::Weibull, u::Real)
     return _on_support(0, -Inf, u, dist.α, dist.θ) do v, α, θ
-        logccdf(Weibull(α, θ; check_args = false), _normal_point(θ, v))
+        logccdf(Weibull(α, θ; check_args = false), _weibull_point(θ, α, v))
     end
 end
 
@@ -626,7 +626,7 @@ end
 
 function ccdf_ad_safe(dist::Weibull, u::Real)
     return _on_support(1, 0, u, dist.α, dist.θ) do v, α, θ
-        ccdf(Weibull(α, θ; check_args = false), _normal_point(θ, v))
+        ccdf(Weibull(α, θ; check_args = false), _weibull_point(θ, α, v))
     end
 end
 
@@ -767,9 +767,10 @@ end
 end
 
 _density_point(d, v) = v
-function _density_point(d::Union{Gamma, Erlang, Weibull}, v)
-    return _normal_point(d.θ, v)
-end
+_density_point(d::Union{Gamma, Erlang}, v) = _normal_point(d.θ, v)
+_density_point(d::Weibull, v) = _weibull_point(d.θ, d.α, v)
+
+_density(d, v) = exp(logpdf(d, _density_point(d, v)))
 
 # Inside the support of a positive family, where its log density is its own.
 function _has_density(d, v::Real)
@@ -821,8 +822,16 @@ end
     _holds_tape((dist, t)) &&
         return _replayed(_density_exp, _log_density(dist, t))
     T = _boundary_type(dist, t)
-    _has_density(dist, t) &&
-        return _as_float(T, exp(logpdf(dist, _density_point(dist, t))))
+    if _has_density(dist, t)
+        lp = logpdf(dist, _density_point(dist, t))
+        # A reverse pass multiplies a density by the inverse of its time,
+        # which overflows for one this large. In forward mode the slope is the
+        # density times the slope of its log.
+        huge = log(floatmax(typeof(float(_plain(lp))))) / 3
+        _plain(lp) > huge &&
+            return _as_float(T, forward_differentiated(_density, dist, t))
+        return _as_float(T, exp(lp))
+    end
     return _as_float(T, _density_exp(_edge_density(dist, t)))
 end
 

@@ -23,6 +23,22 @@ ForwardDiff.gradient(θ -> cdf_ad_safe(Gamma(θ[1], θ[2]), 3.0), [2.0, 1.0])
 
 For any other distribution the hook falls straight through to the stock `Distributions` function, so it is always safe to reach for.
 
+## Why does a compiled ReverseDiff tape give a wrong value for a censored or truncated law?
+
+A compiled tape keeps the branches taken where it was recorded.
+`Distributions` picks a formula by value for a censored law at a bound, and for the mass of a truncated law, so a replay elsewhere can give `-Inf` or `NaN`.
+`logpdf_ad_safe` and `truncated_ad_safe` choose again on every replay, so use them in place of `logpdf` and `truncated`:
+
+```@example faq
+using ReverseDiff
+
+f(t) = logpdf_ad_safe(
+    censored(Normal(t[1], t[2]); lower = 0.0, upper = 2.5), 2.5
+)
+tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, [2.5, 1.0]))
+ReverseDiff.gradient!(zeros(2), tape, [0.1, 0.1])
+```
+
 ## Which backends are supported?
 
 ForwardDiff, ReverseDiff, Enzyme (forward and reverse), and Mooncake (forward and reverse), plus ChainRulesCore for packages that consume its rules.
