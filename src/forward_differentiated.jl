@@ -152,17 +152,26 @@ end
 # or the pass disagrees with the plain value, each input is differentiated on
 # its own instead.
 function _value_and_columns(
-        forward::M, call::F, out, θ::Vector{Float64}, tied::Bool
-    ) where {M, F}
+        forward::M, call::F, out, θ::Vector{Float64}, tied::Bool,
+        config::Vararg{Any, N}
+    ) where {M, F, N}
     call(θ)
     y = out[]
     if !tied
-        J = forward.jacobian(call, θ)::Matrix{Float64}
-        same(a, b) = isapprox(forward.value(a), b; rtol = 1.0e-10, nans = true)
-        all(splat(same), zip(out[], y)) && return y, J
+        J = forward.jacobian(call, θ, config...)::Matrix{Float64}
+        _agrees(forward.value, out[], y) && return y, J
     end
-    config = forward.JacobianConfig(call, θ, forward.Chunk{1}())
-    return y, forward.jacobian(call, θ, config)::Matrix{Float64}
+    single = forward.JacobianConfig(call, θ, forward.Chunk{1}())
+    return y, forward.jacobian(call, θ, single)::Matrix{Float64}
+end
+
+# Whether the values of a pass are the plain ones. Its own function, as the
+# type of a result is not known where it is called.
+function _agrees(value::V, duals, y) where {V}
+    for (a, b) in zip(duals, y)
+        isapprox(value(a), b; rtol = 1.0e-10, nans = true) || return false
+    end
+    return true
 end
 
 # Whether any number in `x` equals one of `numbers`.
