@@ -178,10 +178,9 @@ end
 end
 
 # A whole call as one node. The value and Jacobian come from one `ForwardDiff`
-# pass over the fitted numbers, on every replay. A fixed number is left out, as
-# one with an infinite derivative, such as `0` under a log, would turn the other
-# derivatives into `NaN`. `law` and `args` are kept only for their shape;
-# `slots` says which arguments take their values from the tape.
+# pass over the law's parameters and the tracked arguments, on every replay.
+# `law` and `args` are kept only for their shape; `slots` says which arguments
+# take their values from the tape.
 struct _Forward{F, D, A, S}
     f::F
     law::D
@@ -217,36 +216,18 @@ function _evaluate(node::_Forward, values)
     return node.f(_with_parameters(node.law, values[1:n]), args...)
 end
 
-# Whether `x` is fitted. A constant promoted to the type of the fitted numbers
-# is a tracked number too, but is on no tape and comes from no array.
-_is_fitted(x) = false
-function _is_fitted(x::TrackedReal)
-    return ReverseDiff.tape(x) !== ReverseDiff.NULL_TAPE ||
-        ReverseDiff.hasorigin(x)
-end
-
-# `values` with those at `fitted` taken from `v`. The others stay plain floats,
-# so that the law holds no derivative for them.
-function _merge(values, fitted, v)
-    length(fitted) == length(values) && return v
-    out = Vector{Real}(values)
-    out[fitted] = v
-    return out
-end
-
-# The value, with the Jacobian in the numbers at `fitted` stored for the
-# reverse pass.
-function _forward!(node::_Forward, values::Vector{Float64}, fitted)
+# The value, with the Jacobian stored for the reverse pass.
+function _forward!(node::_Forward, values::Vector{Float64})
     out = Ref{Any}()
     function call(v)
-        y = _evaluate(node, _merge(values, fitted, v))
+        y = _evaluate(node, v)
         out[] = y
         return y isa Real ? [y] : vec(y)
     end
     n = length(_parameters(node.law))
     y, node.jacobian[] = _value_and_columns(
-        ReverseDiff.ForwardDiff, call, out, values[fitted],
-        values[filter(<=(n), fitted)], _arguments(node, values, n)
+        ReverseDiff.ForwardDiff, call, out, values, n,
+        _arguments(node, values, n)
     )
     return y isa Real ? Float64(y) : map(Float64, y)
 end
@@ -278,13 +259,13 @@ function _on_tape(f::F, dist, args...) where {F}
     constants = Union{Nothing, Float64}[]
     values = Float64[]
     function add(x)
-        if _is_fitted(x)
+        if x isa TrackedReal
             push!(inputs, x)
             push!(constants, nothing)
             push!(values, ReverseDiff.value(x))
         else
-            push!(constants, Float64(_value(x)))
-            push!(values, Float64(_value(x)))
+            push!(constants, Float64(x))
+            push!(values, Float64(x))
         end
         return nothing
     end
@@ -299,9 +280,7 @@ function _on_tape(f::F, dist, args...) where {F}
     node = _Forward(
         f, plain, map(_value, args), slots, Ref{Matrix{Float64}}()
     )
-    value = _forward!(node, values, findall(isnothing, constants))
-    # Only constants on the tape, so there is nothing to pass back.
-    isempty(inputs) && return value
+    value = _forward!(node, values)
     leaves = Tuple(inputs)
     tp = ReverseDiff.tape(leaves...)
     output = ReverseDiff.track(value, tp)
@@ -316,8 +295,7 @@ end
     )
     node, constants = instruction.func
     values = _input_values(node, instruction.input, constants)
-    fitted = findall(isnothing, constants)
-    ReverseDiff.value!(instruction.output, _forward!(node, values, fitted))
+    ReverseDiff.value!(instruction.output, _forward!(node, values))
     return nothing
 end
 
@@ -328,7 +306,11 @@ end
     seed = ReverseDiff.deriv(instruction.output)
     s = seed isa Real ? [seed] : vec(seed)
     gradient = transpose(node.jacobian[]) * s
-    foreach(ReverseDiff._add_to_deriv!, instruction.input, gradient)
+    used = 0
+    for (i, c) in enumerate(constants)
+        c === nothing || continue
+        ReverseDiff._add_to_deriv!(instruction.input[used += 1], gradient[i])
+    end
     ReverseDiff.unseed!(instruction.output)
     return nothing
 end

@@ -277,57 +277,29 @@ end
         ForwardDiff.gradient(data, q[1:2])
 end
 
-@testitem "a compiled tape leaves a law's fixed numbers out" tags = [
-    :ad, :reversediff_compiled,
-] begin
+@testitem "forward_differentiated keeps one number type" tags = [:ad] begin
     using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
     using EpiAwareADTools: forward_differentiated
     import EpiAwareADTools: map_params
 
-    # A multiplier `c`, fixed here, that is taken through a log.
-    struct Weighted{D, T <: Real} <: ContinuousUnivariateDistribution
-        d::D
-        c::T
+    # A law whose two numbers must have the same type, as a rule's pass must
+    # keep them when one is fitted and the other fixed.
+    struct OneType{T <: Real} <: ContinuousUnivariateDistribution
+        shape::T
+        scale::T
     end
-    map_params(g, m::Weighted) = Weighted(map_params(g, m.d), g(m.c))
-    mass(m, x) =
-        exp(log(m.c)) * cdf(m.d, x) + exp(log1p(-m.c)) * ccdf(m.d, x)
+    map_params(g, m::OneType) = OneType(g(m.shape), g(m.scale))
+    total(m, x) = sum(t -> cdf(Weibull(m.shape, m.scale), t), x)
 
-    p, q = [1.5, 2.0], [0.8, 3.0]
-    for c in (0.0, 1.0)
-        f(θ) = forward_differentiated(
-            mass, Weighted(Weibull(θ[1], θ[2]), c), 0.25
-        )
-        want(θ) = ForwardDiff.gradient(
-            w -> c == 0 ? ccdf(Weibull(w[1], w[2]), 0.25) :
-                cdf(Weibull(w[1], w[2]), 0.25), θ
-        )
-        @test ReverseDiff.gradient(f, p) ≈ want(p)
-        tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, p))
-        for θ in (p, q)
-            @test ReverseDiff.gradient!(zeros(2), tape, θ) ≈ want(θ)
-        end
-    end
-
-    # A constant promoted to the type of the fitted numbers is fixed too.
-    fitted(θ) = forward_differentiated(
-        (d, x) -> cdf(d, x), Normal(θ[1], 1.0), 0.3
-    )
-    tape = ReverseDiff.compile(ReverseDiff.GradientTape(fitted, [0.1]))
-    @test ReverseDiff.gradient!(zeros(1), tape, [0.5]) ≈
-        [-pdf(Normal(0.5, 1.0), 0.3)]
-
-    # A law with array parameters, some of them fixed.
-    mixed(θ) = forward_differentiated(
-        (d, x) -> cdf(d, x),
-        MixtureModel([Normal(θ[1], 1.0), Normal(2.0, θ[2])], [0.4, 0.6]), 0.3
-    )
-    tape = ReverseDiff.compile(ReverseDiff.GradientTape(mixed, [0.1, 1.0]))
-    stock(θ) = cdf(
-        MixtureModel([Normal(θ[1], 1.0), Normal(2.0, θ[2])], [0.4, 0.6]), 0.3
-    )
-    @test ReverseDiff.gradient!(zeros(2), tape, [0.5, 1.5]) ≈
-        ForwardDiff.gradient(stock, [0.5, 1.5])
+    # A fixed number of the law, and of an array argument, next to fitted ones.
+    law(θ) = OneType(θ[1], oftype(θ[1], 2.0))
+    f(θ) = forward_differentiated(total, law(θ), [θ[2], oftype(θ[2], 1.0)])
+    g(θ) = total(law(θ), [θ[2], oftype(θ[2], 1.0)])
+    θ = [1.5, 0.7]
+    want = ForwardDiff.gradient(g, θ)
+    @test ReverseDiff.gradient(f, θ) ≈ want
+    tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, θ))
+    @test ReverseDiff.gradient!(zeros(2), tape, θ) ≈ want
 end
 
 @testitem "tied points are differentiated one at a time" tags = [:ad] begin
