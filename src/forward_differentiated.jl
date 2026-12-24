@@ -148,9 +148,9 @@ end
 # One ForwardDiff pass carries every input, but ForwardDiff settles a comparison
 # of equal values by their partials, so a point equal to a constant of the law,
 # such as a bound, can fall on the wrong side of it. An input tied in that way,
-# an argument equal to a number of the law or the other way round, has a pass to
-# itself and the others share one. Where the shared pass still disagrees with the
-# plain value, every input has a pass to itself.
+# an argument equal to a number of the law or the other way round, has a pass
+# to itself and the others share one. Where the shared pass still disagrees
+# with the plain value, every input has a pass to itself.
 function _value_and_columns(
         forward::M, call::F, out, θ::Vector{Float64}, numbers, args::A
     ) where {M, F, A}
