@@ -364,3 +364,16 @@ end
             ForwardDiff.gradient(at(safe), θ)
     end
 end
+
+@testitem "a plain truncated gamma names truncated_ad_safe" tags = [:ad] begin
+    using EpiAwareADTools, Distributions, ReverseDiff
+
+    f(θ) = truncated(Gamma(θ[1], θ[2]); upper = 30.0).ucdf
+    err = try
+        ReverseDiff.gradient(f, [2.0, 1.5])
+    catch e
+        e
+    end
+    @test err isa MethodError
+    @test occursin("truncated_ad_safe", sprint(showerror, err))
+end

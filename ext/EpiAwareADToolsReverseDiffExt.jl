@@ -542,4 +542,20 @@ for f in (:matrix_exp, :matrix_expm1, :psd_sqrt)
     end
 end
 
+# Plain `truncated` of a `Gamma` with tracked parameters ends in a `MethodError`
+# from StatsFuns, which does not say what to do.
+function __init__()
+    Base.Experimental.register_error_hint(MethodError) do io, exc, argtypes, _
+        exc.f isa Function || return nothing
+        nameof(exc.f) in (:_gammalogcdf, :_gammalogccdf) || return nothing
+        any(T -> T <: TrackedReal, argtypes) || return nothing
+        print(
+            io, "\nFor a truncated law with parameters on a ReverseDiff \
+            tape, use `truncated_ad_safe` in place of `truncated`."
+        )
+        return nothing
+    end
+    return nothing
+end
+
 end
