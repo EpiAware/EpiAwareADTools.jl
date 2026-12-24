@@ -147,21 +147,54 @@ end
 #
 # One ForwardDiff pass carries every input, but ForwardDiff settles a comparison
 # of equal values by their partials, so a point equal to a constant of the law,
-# such as a bound, can fall on the wrong side of it. Where an argument equals a
-# number of the law, or the pass disagrees with the plain value, each input is
-# differentiated on its own instead.
+# such as a bound, can fall on the wrong side of it. An input tied in that way,
+# an argument equal to a number of the law or the other way round, has a pass
+# to itself and the others share one. Where the shared pass still disagrees
+# with the plain value, every input has a pass to itself.
 function _value_and_columns(
         forward::M, call::F, out, θ::Vector{Float64}, n::Int, args::A
     ) where {M, F, A}
     call(θ)
     y = out[]
-    if !_among(view(θ, 1:n), args)
+    law = view(θ, 1:n)
+    if !_among(law, args)
         J = forward.jacobian(call, θ)::Matrix{Float64}
-        same(a, b) = isapprox(forward.value(a), b; rtol = 1.0e-10, nans = true)
-        all(splat(same), zip(out[], y)) && return y, J
+        _same_value(forward, out[], y) && return y, J
+        return y, _each_column(forward, call, θ)
     end
+    tied = [i <= n ? _among(θ[i], args) : θ[i] in law for i in eachindex(θ)]
+    J = Matrix{Float64}(undef, length(y), length(θ))
+    shared = findall(!, tied)
+    if !isempty(shared)
+        J[:, shared] = _columns(forward, call, θ, shared)
+        _same_value(forward, out[], y) ||
+            return y, _each_column(forward, call, θ)
+    end
+    for i in findall(tied)
+        J[:, i] = _columns(forward, call, θ, [i])
+    end
+    return y, J
+end
+
+# Whether the value a pass worked out is the plain one.
+function _same_value(forward::M, dual, plain) where {M}
+    same(a, b) = isapprox(forward.value(a), b; rtol = 1.0e-10, nans = true)
+    return all(splat(same), zip(dual, plain))
+end
+
+# The Jacobian in the inputs at `indices` alone, in one pass.
+function _columns(forward::M, call::F, θ, indices) where {M, F}
+    function some(v)
+        w = Vector{eltype(v)}(θ)
+        w[indices] = v
+        return call(w)
+    end
+    return forward.jacobian(some, θ[indices])::Matrix{Float64}
+end
+
+function _each_column(forward::M, call::F, θ) where {M, F}
     config = forward.JacobianConfig(call, θ, forward.Chunk{1}())
-    return y, forward.jacobian(call, θ, config)::Matrix{Float64}
+    return forward.jacobian(call, θ, config)::Matrix{Float64}
 end
 
 # Whether any number in `x` equals one of `numbers`.

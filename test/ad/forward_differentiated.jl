@@ -301,3 +301,37 @@ end
     tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, θ))
     @test ReverseDiff.gradient!(zeros(2), tape, θ) ≈ want
 end
+
+@testitem "tied points are differentiated one at a time" tags = [:ad] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff, Enzyme,
+        Mooncake, ADTypes
+    using EpiAwareADTools: forward_differentiated, Constant
+    import DifferentiationInterface as DI
+
+    # A bound equal to data, and a fitted point equal to a fitted bound, each
+    # next to inputs that tie with nothing.
+    law(θ) = Uniform(θ[1], θ[2])
+    masses(d, x, y) = sum(t -> pdf(d, t), x) + cdf(d, y)
+    cases = (
+        (θ -> masses(law(θ), [0.5, 1.0], θ[3]), [0.5, 2.0, 1.2]),
+        (θ -> masses(law(θ), [0.9, 1.0], θ[3]), [0.5, 2.0, 0.5]),
+    )
+    ez(mode) = AutoEnzyme(; mode, function_annotation = Enzyme.Const)
+    backends = (
+        AutoReverseDiff(), AutoReverseDiff(; compile = true),
+        AutoMooncake(; config = nothing), ez(Enzyme.Reverse),
+    )
+    ruled = (
+        θ -> forward_differentiated(
+            masses, law(θ), Constant([0.5, 1.0]), θ[3]
+        ),
+        θ -> forward_differentiated(
+            masses, law(θ), Constant([0.9, 1.0]), θ[3]
+        ),
+    )
+    for ((plain, θ), f) in zip(cases, ruled), backend in backends
+        config = ForwardDiff.GradientConfig(plain, θ, ForwardDiff.Chunk{1}())
+        want = ForwardDiff.gradient(plain, θ, config)
+        @test DI.gradient(f, backend, θ) ≈ want
+    end
+end
