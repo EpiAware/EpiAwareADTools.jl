@@ -6,10 +6,10 @@ import EpiAwareADTools: primal, track_rrule, primal_distribution,
     _on_tape, _parameters, _with_parameters,
     _value_and_columns, _refuse_replay, _gamma_cdf, _gamma_logccdf,
     _beta_cdf, _skellam_cdf, _gamma_logcdf, _beta_logcdf, _beta_logccdf,
-    matrix_exp, matrix_expm1, psd_sqrt
+    matrix_exp, matrix_expm1, psd_sqrt, truncated_ad_safe
 using ChainRulesCore: ChainRulesCore
 using ReverseDiff: ReverseDiff, TrackedReal, TrackedArray
-using Distributions: Distributions, Distribution, params, quantile
+using Distributions: Distributions, Distribution, Truncated, params, quantile
 
 # Strip a ReverseDiff `TrackedReal` to its primal value. Reading `.value` off
 # the tape entry does not record an operation, so a value stripped this way
@@ -216,6 +216,31 @@ function _evaluate(node::_Forward, values)
     return node.f(_with_parameters(node.law, values[1:n]), args...)
 end
 
+# A `Truncated` stores the mass it keeps, which a compiled tape works out again
+# by the formula that was picked at its recording. Away from there that can be
+# wrong, and the tape cannot be put right from inside this node.
+_check_masses(x) = nothing
+_check_masses(x::Tuple) = foreach(_check_masses, x)
+_check_masses(x::AbstractArray{<:Distribution}) = foreach(_check_masses, x)
+function _check_masses(d::Distribution)
+    foreach(i -> _check_masses(getfield(d, i)), 1:fieldcount(typeof(d)))
+    return nothing
+end
+function _check_masses(d::Truncated)
+    _check_masses(d.untruncated)
+    fresh = truncated_ad_safe(d.untruncated; lower = d.lower, upper = d.upper)
+    isapprox(d.logtp, fresh.logtp; rtol = 1.0e-6, atol = 1.0e-10, nans = true) &&
+        return nothing
+    throw(
+        ArgumentError(
+            "a compiled ReverseDiff tape keeps a log mass of $(d.logtp) for \
+            a truncated $(nameof(typeof(d.untruncated))) law, where it is \
+            $(fresh.logtp). Build the law with `truncated_ad_safe` in place \
+            of `truncated`, or use `AutoReverseDiff(compile = false)`."
+        )
+    )
+end
+
 # The value, with the Jacobian stored for the reverse pass.
 function _forward!(node::_Forward, values::Vector{Float64})
     out = Ref{Any}()
@@ -225,6 +250,7 @@ function _forward!(node::_Forward, values::Vector{Float64})
         return y isa Real ? [y] : vec(y)
     end
     n = length(_parameters(node.law))
+    _check_masses(_with_parameters(node.law, values[1:n]))
     y, node.jacobian[] = _value_and_columns(
         ReverseDiff.ForwardDiff, call, out, values, n,
         _arguments(node, values, n)

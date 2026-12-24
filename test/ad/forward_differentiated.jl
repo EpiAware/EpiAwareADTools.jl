@@ -335,3 +335,32 @@ end
         @test DI.gradient(f, backend, θ) ≈ want
     end
 end
+
+# `truncated` picks a formula for the mass it keeps from the parameters, which
+# a compiled tape repeats. Where that goes wrong the replay says so.
+@testitem "compiled tapes refuse a stale truncation mass" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
+    using EpiAwareADTools: forward_differentiated
+
+    law(θ) = truncated(Normal(θ[1], 0.3), 0.0, 1.0)
+    safe(θ) = truncated_ad_safe(Normal(θ[1], 0.3), 0.0, 1.0)
+    at(build) = θ -> forward_differentiated(logpdf, build(θ), θ[2])
+    p, far = [0.5, 0.4], ([5.0, 0.4], [-4.0, 0.4])
+
+    tape = ReverseDiff.compile(ReverseDiff.GradientTape(at(law), p))
+    @test ReverseDiff.gradient!(zeros(2), tape, p) ≈
+        ForwardDiff.gradient(at(law), p)
+    for θ in far
+        @test_throws "truncated_ad_safe" ReverseDiff.gradient!(
+            zeros(2), tape, θ
+        )
+    end
+
+    tape = ReverseDiff.compile(ReverseDiff.GradientTape(at(safe), p))
+    for θ in (p, far...)
+        @test ReverseDiff.gradient!(zeros(2), tape, θ) ≈
+            ForwardDiff.gradient(at(safe), θ)
+    end
+end
