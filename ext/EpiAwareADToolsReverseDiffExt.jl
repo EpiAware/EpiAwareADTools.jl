@@ -229,8 +229,10 @@ end
 function _check_masses(d::Truncated)
     _check_masses(d.untruncated)
     fresh = truncated_ad_safe(d.untruncated; lower = d.lower, upper = d.upper)
-    isapprox(d.logtp, fresh.logtp; rtol = 1.0e-6, atol = 1.0e-10, nans = true) &&
-        return nothing
+    close = isapprox(
+        d.logtp, fresh.logtp; rtol = 1.0e-6, atol = 1.0e-10, nans = true
+    )
+    close && return nothing
     throw(
         ArgumentError(
             "a compiled ReverseDiff tape keeps a log mass of $(d.logtp) for \
