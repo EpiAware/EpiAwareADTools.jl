@@ -178,15 +178,16 @@ end
 end
 
 # A whole call as one node. The value and Jacobian come from one `ForwardDiff`
-# pass over the fitted numbers, on every replay. A fixed number is left out, as
-# one with an infinite derivative, such as `0` under a log, would turn the other
-# derivatives into `NaN`. `law` and `args` are kept only for their shape;
-# `slots` says which arguments take their values from the tape.
+# pass over the law's parameters and the tracked arguments, on every replay.
+# `law` and `args` are kept only for their shape; `slots` says which arguments
+# take their values from the tape, and `fitted` which of the law's parameters
+# carry a derivative.
 struct _Forward{F, D, A, S}
     f::F
     law::D
     args::A
     slots::S
+    fitted::Vector{Int}
     jacobian::Base.RefValue{Matrix{Float64}}
 end
 
@@ -225,29 +226,40 @@ function _is_fitted(x::TrackedReal)
         ReverseDiff.hasorigin(x)
 end
 
-# `values` with those at `fitted` taken from `v`. The others stay plain floats,
-# so that the law holds no derivative for them.
-function _merge(values, fitted, v)
-    length(fitted) == length(values) && return v
-    out = Vector{Real}(values)
-    out[fitted] = v
-    return out
-end
-
-# The value, with the Jacobian in the numbers at `fitted` stored for the
-# reverse pass.
-function _forward!(node::_Forward, values::Vector{Float64}, fitted)
+# The value and Jacobian from one pass over the numbers at `free`, the others
+# staying plain floats.
+function _pass(node::_Forward, values, free, n)
     out = Ref{Any}()
+    every = length(free) == length(values)
     function call(v)
-        y = _evaluate(node, _merge(values, fitted, v))
+        x = v
+        if !every
+            x = Vector{Real}(values)
+            x[free] = v
+        end
+        y = _evaluate(node, x)
         out[] = y
         return y isa Real ? [y] : vec(y)
     end
-    n = length(_parameters(node.law))
-    y, node.jacobian[] = _value_and_columns(
-        ReverseDiff.ForwardDiff, call, out, values[fitted],
-        values[filter(<=(n), fitted)], _arguments(node, values, n)
+    return _value_and_columns(
+        ReverseDiff.ForwardDiff, call, out, values[free],
+        values[filter(<=(n), free)], _arguments(node, values, n)
     )
+end
+
+# The value, with the Jacobian stored for the reverse pass.
+function _forward!(node::_Forward, values::Vector{Float64})
+    n = length(_parameters(node.law))
+    y, J = _pass(node, values, eachindex(values), n)
+    # The pass gives fixed numbers derivatives of zero, which an infinite one,
+    # such as of `0` under a log, turns into `NaN`. Only then are the law's
+    # fixed numbers left plain, as a law may not take two number types.
+    free = [node.fitted; (n + 1):length(values)]
+    if length(free) < length(values) && any(isnan, J)
+        J = zeros(size(J))
+        y, J[:, free] = _pass(node, values, free, n)
+    end
+    node.jacobian[] = J
     return y isa Real ? Float64(y) : map(Float64, y)
 end
 
@@ -277,14 +289,16 @@ function _on_tape(f::F, dist, args...) where {F}
     inputs = Any[]
     constants = Union{Nothing, Float64}[]
     values = Float64[]
+    fitted = Int[]
     function add(x)
-        if _is_fitted(x)
+        _is_fitted(x) && push!(fitted, length(values) + 1)
+        if x isa TrackedReal
             push!(inputs, x)
             push!(constants, nothing)
             push!(values, ReverseDiff.value(x))
         else
-            push!(constants, Float64(_value(x)))
-            push!(values, Float64(_value(x)))
+            push!(constants, Float64(x))
+            push!(values, Float64(x))
         end
         return nothing
     end
@@ -296,12 +310,11 @@ function _on_tape(f::F, dist, args...) where {F}
         taped || return nothing
         arg isa Real ? add(arg) : foreach(i -> add(arg[i]), eachindex(arg))
     end
+    filter!(<=(length(params)), fitted)
     node = _Forward(
-        f, plain, map(_value, args), slots, Ref{Matrix{Float64}}()
+        f, plain, map(_value, args), slots, fitted, Ref{Matrix{Float64}}()
     )
-    value = _forward!(node, values, findall(isnothing, constants))
-    # Only constants on the tape, so there is nothing to pass back.
-    isempty(inputs) && return value
+    value = _forward!(node, values)
     leaves = Tuple(inputs)
     tp = ReverseDiff.tape(leaves...)
     output = ReverseDiff.track(value, tp)
@@ -316,8 +329,7 @@ end
     )
     node, constants = instruction.func
     values = _input_values(node, instruction.input, constants)
-    fitted = findall(isnothing, constants)
-    ReverseDiff.value!(instruction.output, _forward!(node, values, fitted))
+    ReverseDiff.value!(instruction.output, _forward!(node, values))
     return nothing
 end
 
@@ -328,7 +340,11 @@ end
     seed = ReverseDiff.deriv(instruction.output)
     s = seed isa Real ? [seed] : vec(seed)
     gradient = transpose(node.jacobian[]) * s
-    foreach(ReverseDiff._add_to_deriv!, instruction.input, gradient)
+    used = 0
+    for (i, c) in enumerate(constants)
+        c === nothing || continue
+        ReverseDiff._add_to_deriv!(instruction.input[used += 1], gradient[i])
+    end
     ReverseDiff.unseed!(instruction.output)
     return nothing
 end
