@@ -9,7 +9,8 @@ using EpiAwareADTools: primal, _gamma_cdf, _gamma_cdf_value_and_partials,
     _beta_cdf, _beta_cdf_value_and_partials,
     _skellam_cdf, _skellam_cdf_value_and_partials,
     _NonDifferentiable, matrix_exp, matrix_expm1, matrix_exp_frechet,
-    psd_sqrt, _psd_sqrt_pushforward, _psd_sqrt_pullback
+    psd_sqrt, _psd_sqrt_pushforward, _psd_sqrt_pullback,
+    _exp_scaled_packed, _exp_scaled_pullback
 using ChainRulesCore: ChainRulesCore, AbstractZero, NoTangent, ZeroTangent,
     unthunk
 
@@ -208,6 +209,21 @@ function ChainRulesCore.frule(
     )
     return psd_sqrt(Σ), _psd_sqrt_pushforward(Σ, unthunk(ΔΣ))
 
+end
+
+function ChainRulesCore.rrule(
+        ::typeof(_exp_scaled_packed), A::AbstractMatrix{<:Real}
+    )
+    y = _exp_scaled_packed(A)
+    function pullback(ybar)
+        ȳ = unthunk(ybar)
+        ȳ isa AbstractZero && return (NoTangent(), ZeroTangent())
+        n = size(A, 1)
+        E = reshape(y[1:(n^2)], n, n)
+        Ē = reshape(ȳ[1:(n^2)], n, n)
+        return (NoTangent(), _exp_scaled_pullback(A, E, y[end], Ē, ȳ[end]))
+    end
+    return y, pullback
 end
 
 # `matrix_expm1(A) = matrix_exp(A) - I` has the same derivative as

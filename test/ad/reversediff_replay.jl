@@ -408,3 +408,34 @@ end
     @test ReverseDiff.gradient!(zeros(2), tape, q) == [1.0, 0.0]
     @test last(seen) ≈ at(q)
 end
+
+# The number of squarings depends on the matrix, so a tape of the loop would
+# keep that of its recording. A two-stage chain is recorded at each pair of
+# rates and replayed at all of them.
+@testitem "compiled tapes replay matrix_exp_scaled" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using EpiAwareADTools, ForwardDiff, ReverseDiff
+    using EpiAwareADTools: matrix_exp_scaled
+
+    function logmass(θ)
+        a, b = θ
+        E, logscale = matrix_exp_scaled([-a a; zero(a) -b] .* 1.7)
+        return log(sum([0.7, 0.3] .* (E * [0.2, 1.0]))) + logscale
+    end
+    # The parts on their own, which a caller may also use.
+    parts(θ) = first(matrix_exp_scaled([-θ[1] θ[1]; 0.0 -θ[2]] .* 1.7))
+    scale(θ) = last(matrix_exp_scaled([-θ[1] θ[1]; 0.0 -θ[2]] .* 1.7))
+    total(θ) = sum(abs2, parts(θ))
+
+    points = [[0.05, 0.06], [4.0, 5.0], [1.0, 0.9], [0.4, 20.0], [300.0, 2.0]]
+    for f in (logmass, scale, total), recorded in points
+        tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, recorded))
+        for θ in points
+            @test ReverseDiff.gradient!(zeros(2), tape, θ) ≈
+                ForwardDiff.gradient(f, θ) rtol = 1.0e-8 atol = 1.0e-12
+            @test ReverseDiff.gradient(f, θ) ≈
+                ForwardDiff.gradient(f, θ) rtol = 1.0e-8 atol = 1.0e-12
+        end
+    end
+end

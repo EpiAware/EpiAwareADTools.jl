@@ -79,8 +79,7 @@ its largest entry, and the logarithm of that entry is added to `logscale`.
 A large time then does not underflow before the caller takes a logarithm.
 When `A` has an infinity norm of at most one there is no squaring, `logscale`
 is zero and `E` is `matrix_exp(A)`.
-It is built from `matrix_exp`, `*` and `log`, so it takes its derivatives from
-the rules of `matrix_exp` on every backend.
+A compiled ReverseDiff tape works out the squarings again on every replay.
 
 # Examples
 ```jldoctest
@@ -108,6 +107,31 @@ function matrix_exp_scaled(A::AbstractMatrix{<:Real})
         logscale = 2 * logscale + log(c)
     end
     return E, logscale
+end
+
+# `matrix_exp_scaled(A)` as one vector, `E` then `logscale`, for a rule that
+# returns both. The number of squarings depends on the values, so a compiled
+# tape must not record the loop.
+function _exp_scaled_packed(A::AbstractMatrix{<:Real})
+    E, logscale = matrix_exp_scaled(A)
+    return vcat(vec(E), logscale)
+end
+
+# The cotangent of `A` from those of `E` and `logscale`. With squaring, `E` is
+# `exp(A)` divided by its largest entry `m`, at `i`, and `logscale` is
+# `log(m)`, so both move with `A`. The derivative of `exp(A) / m` is taken from
+# a scaled exponential too, as `m` itself can underflow.
+function _exp_scaled_pullback(A, E, logscale, Ē, l̄)
+    _, s = _scale_for_series(A)
+    iszero(s) && return matrix_exp_frechet(A', Ē)
+    n = size(A, 1)
+    i = argmax(abs.(E))
+    D = copy(Ē)
+    D[i] += (l̄ - sum(Ē .* E)) * E[i]
+    c = maximum(abs, D)
+    iszero(c) && return zero(D)
+    G, ls = matrix_exp_scaled([A' D ./ c; zero(A) A'])
+    return (c * exp(ls - logscale)) .* G[1:n, (n + 1):(2n)]
 end
 
 @doc """

@@ -6,7 +6,7 @@ import EpiAwareADTools: primal, track_rrule, primal_distribution,
     _on_tape, _parameters, _with_parameters,
     _value_and_columns, _refuse_replay, _gamma_cdf, _gamma_logccdf,
     _beta_cdf, _skellam_cdf, _gamma_logcdf, _beta_logcdf, _beta_logccdf,
-    matrix_exp, matrix_expm1, psd_sqrt
+    matrix_exp, matrix_expm1, psd_sqrt, matrix_exp_scaled, _exp_scaled_packed
 using ChainRulesCore: ChainRulesCore
 using ReverseDiff: ReverseDiff, TrackedReal, TrackedArray
 using Distributions: Distributions, Distribution, params, quantile
@@ -512,6 +512,16 @@ for f in (:matrix_exp, :matrix_expm1, :psd_sqrt)
         isempty(A) && return zeros(Float64, size(A))
         return $f(reshape(vcat(vec(A)...), size(A)))
     end
+end
+
+# `E` and `logscale` come off the tape together, from one rule call.
+function matrix_exp_scaled(A::TrackedArray{<:Any, <:Any, 2})
+    y = track_rrule(_exp_scaled_packed, A)
+    n = size(A, 1)
+    return reshape(y[1:(n^2)], n, n), y[n^2 + 1]
+end
+function matrix_exp_scaled(A::AbstractMatrix{<:TrackedReal})
+    return matrix_exp_scaled(reshape(vcat(vec(A)...), size(A)))
 end
 
 end
