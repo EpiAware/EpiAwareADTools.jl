@@ -374,3 +374,85 @@ end
     @test err isa MethodError
     @test occursin("truncated_ad_safe", sprint(showerror, err))
 end
+
+# Ties of each kind, recorded on either side and replayed across. A pass with
+# one input at a time gives the convention to match.
+@testitem "forward_differentiated settles ties as one input at a time" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
+    using EpiAwareADTools: forward_differentiated, Constant
+    import EpiAwareADTools: map_params
+
+    # A rate that is `a` up to `brk`, which is fixed data, and `b` after it.
+    struct Step{T <: Real} <: ContinuousUnivariateDistribution
+        a::T
+        b::T
+        brk::T
+    end
+    Step(a, b, brk) = Step(promote(a, b, brk)...)
+    map_params(g, m::Step) = Step(g(m.a), g(m.b), g(m.brk))
+    hazard(m, x) = x <= m.brk ? m.a * x : m.a * m.brk + m.b * (x - m.brk)
+    total(m, days, y) = sum(t -> hazard(m, t), days) + hazard(m, y)
+
+    # A rate `a` capped at a fixed number, `brk`, which the two can tie on.
+    struct Capped{T <: Real} <: ContinuousUnivariateDistribution
+        a::T
+        b::T
+        brk::T
+    end
+    Capped(a, b, brk) = Capped(promote(a, b, brk)...)
+    map_params(g, m::Capped) = Capped(g(m.a), g(m.b), g(m.brk))
+    capped(m, x) = (m.a <= m.brk ? m.a : m.brk) * m.b * x
+
+    one_at_a_time(f, θ) = ForwardDiff.gradient(
+        f, θ, ForwardDiff.GradientConfig(f, θ, ForwardDiff.Chunk{1}())
+    )
+    days = [1.0, 2.0, 3.0]
+    cases = (
+        # A fitted rate tied with a fixed number of the law.
+        (
+            θ -> forward_differentiated(
+                capped, Capped(θ[1], θ[2], 2.0), θ[3]
+            ),
+            θ -> capped(Capped(θ[1], θ[2], oftype(θ[1], 2.0)), θ[3]),
+            [[2.0, 1.5, 0.7], [1.3, 1.5, 0.7], [2.7, 1.5, 0.7]],
+        ),
+        # A break fixed on a whole day, with a fitted point.
+        (
+            θ -> forward_differentiated(
+                total, Step(θ[1], θ[2], 2.0), Constant(days), θ[3]
+            ),
+            θ -> total(Step(θ[1], θ[2], oftype(θ[1], 2.0)), days, θ[3]),
+            [[0.5, 1.5, 2.5], [0.5, 1.5, 2.0], [0.5, 1.5, 1.0]],
+        ),
+        # A fitted break, tied with data, with the point, or with a rate.
+        (
+            θ -> forward_differentiated(
+                total, Step(θ[1], θ[2], θ[3]), Constant(days), θ[4]
+            ),
+            θ -> total(Step(θ[1], θ[2], θ[3]), days, θ[4]),
+            [
+                [0.5, 1.5, 2.5, 0.7], [0.5, 1.5, 2.0, 0.7],
+                [0.5, 1.5, 1.7, 1.7], [1.5, 1.5, 1.5, 2.2],
+            ],
+        ),
+    )
+    for (ruled, plain, points) in cases, recorded in points
+        tape = ReverseDiff.compile(ReverseDiff.GradientTape(ruled, recorded))
+        for θ in points
+            want = one_at_a_time(plain, θ)
+            @test ReverseDiff.gradient(ruled, θ) ≈ want
+            @test ReverseDiff.gradient!(similar(θ), tape, θ) ≈ want
+        end
+        # Away from every tie, against finite differences too.
+        θ = recorded .+ 0.0137 .* (1:length(recorded))
+        h = 1.0e-6
+        fd = map(eachindex(θ)) do i
+            e = [j == i ? h : 0.0 for j in eachindex(θ)]
+            (plain(θ .+ e) - plain(θ .- e)) / 2h
+        end
+        @test ReverseDiff.gradient!(similar(θ), tape, θ) ≈ fd rtol = 1.0e-6
+        @test ReverseDiff.gradient(ruled, θ) ≈ fd rtol = 1.0e-6
+    end
+end

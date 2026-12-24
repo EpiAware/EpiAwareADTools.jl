@@ -4,7 +4,7 @@ import EpiAwareADTools: primal, track_rrule, primal_distribution,
     _primal_quantile, _replayed, _is_taped, _held_on_tape,
     _holds_tape,
     _on_tape, _parameters, _with_parameters,
-    _value_and_columns, _refuse_replay, _gamma_cdf, _gamma_logccdf,
+    _value_and_columns, _among, _refuse_replay, _gamma_cdf, _gamma_logccdf,
     _beta_cdf, _skellam_cdf, _gamma_logcdf, _beta_logcdf, _beta_logccdf,
     matrix_exp, matrix_expm1, psd_sqrt, matrix_exp_scaled, _exp_scaled_packed,
     truncated_ad_safe
@@ -178,6 +178,14 @@ end
     return nothing
 end
 
+# Whether `x` is fitted. A constant promoted to the type of the fitted numbers
+# is a tracked number too, but is on no tape and comes from no array.
+_is_fitted(x) = false
+function _is_fitted(x::TrackedReal)
+    return ReverseDiff.tape(x) !== ReverseDiff.NULL_TAPE ||
+        ReverseDiff.hasorigin(x)
+end
+
 # A whole call as one node. The value and Jacobian come from one `ForwardDiff`
 # pass over the law's parameters and the tracked arguments, on every replay.
 # `law` and `args` are kept only for their shape; `slots` says which arguments
@@ -187,7 +195,11 @@ struct _Forward{F, D, A, S}
     law::D
     args::A
     slots::S
+    n::Int
+    fitted::Vector{Int}
     jacobian::Base.RefValue{Matrix{Float64}}
+    # Building one is a large part of a replay, so the first is kept.
+    config::Base.RefValue{Any}
 end
 
 const _TapedArg = Union{
@@ -198,9 +210,10 @@ _value(x) = x
 _value(x::Union{TrackedReal, TrackedArray}) = ReverseDiff.value(x)
 _value(x::AbstractArray{<:TrackedReal}) = map(ReverseDiff.value, x)
 
-# `_value` of each leaf: the law's parameters first, then each taped argument.
-function _arguments(node::_Forward, values, n)
-    used = Ref(n)
+# `_value` of each leaf: the law's `n` parameters first, then each taped
+# argument.
+function _arguments(node::_Forward, values)
+    used = Ref(node.n)
     args = map(node.args, node.slots) do arg, taped
         taped || return arg
         arg isa Real && return values[used[] += 1]
@@ -212,9 +225,8 @@ function _arguments(node::_Forward, values, n)
 end
 
 function _evaluate(node::_Forward, values)
-    n = length(_parameters(node.law))
-    args = _arguments(node, values, n)
-    return node.f(_with_parameters(node.law, values[1:n]), args...)
+    args = _arguments(node, values)
+    return node.f(_with_parameters(node.law, values), args...)
 end
 
 # A `Truncated` stores the mass it keeps, which a compiled tape works out again
@@ -266,24 +278,58 @@ end
 # Only a replay can leave a mass behind, as recording has just worked it out.
 function _check_replayed(node::_Forward, values)
     _may_truncate(typeof(node.law)) || return nothing
-    n = length(_parameters(node.law))
-    return _check_masses(_with_parameters(node.law, values[1:n]))
+    return _check_masses(_with_parameters(node.law, values))
 end
 
 # The value, with the Jacobian stored for the reverse pass.
 function _forward!(node::_Forward, values::Vector{Float64})
+    fitted = node.fitted
+    every = length(fitted) == length(values)
     out = Ref{Any}()
+    # A fixed number has a derivative of zero in the pass, so that it compares
+    # as a plain one does.
     function call(v)
-        y = _evaluate(node, v)
-        out[] = y
-        return y isa Real ? [y] : vec(y)
+        x = v
+        if !every
+            x = Vector{eltype(v)}(values)
+            x[fitted] = v
+        end
+        result = _evaluate(node, x)
+        out[] = result
+        return result isa Real ? [result] : vec(result)
     end
-    n = length(_parameters(node.law))
-    y, node.jacobian[] = _value_and_columns(
-        ReverseDiff.ForwardDiff, call, out, values, n,
-        _arguments(node, values, n)
+    θ = every ? values : values[fitted]
+    y, J = _value_and_columns(
+        ReverseDiff.ForwardDiff, call, out, θ, _tied(node, values),
+        _config(node, call, θ)
     )
+    if !every
+        full = zeros(size(J, 1), length(values))
+        full[:, fitted] = J
+        J = full
+    end
+    node.jacobian[] = J
     return y isa Real ? Float64(y) : map(Float64, y)
+end
+
+function _config(node::_Forward, call, θ)
+    isassigned(node.config) && return node.config[]
+    return node.config[] = ReverseDiff.ForwardDiff.JacobianConfig(call, θ)
+end
+
+# Whether a number of the law equals an argument, where one of the two has a
+# derivative.
+function _tied(node::_Forward, values)
+    n = node.n
+    args = _arguments(node, values)
+    length(node.fitted) == length(values) &&
+        return _among(view(values, 1:n), args)
+    law_fitted = filter(<=(n), node.fitted)
+    _among(view(values, law_fitted), args) && return true
+    args_fitted = filter(>(n), node.fitted)
+    isempty(args_fitted) && return false
+    fixed = view(values, setdiff(1:n, law_fitted))
+    return _among(fixed, view(values, args_fitted))
 end
 
 _leaves!(out, x::TrackedReal) = push!(out, x)
@@ -312,7 +358,9 @@ function _on_tape(f::F, dist, args...) where {F}
     inputs = Any[]
     constants = Union{Nothing, Float64}[]
     values = Float64[]
+    fitted = Int[]
     function add(x)
+        _is_fitted(x) && push!(fitted, length(values) + 1)
         if x isa TrackedReal
             push!(inputs, x)
             push!(constants, nothing)
@@ -332,7 +380,8 @@ function _on_tape(f::F, dist, args...) where {F}
         arg isa Real ? add(arg) : foreach(i -> add(arg[i]), eachindex(arg))
     end
     node = _Forward(
-        f, plain, map(_value, args), slots, Ref{Matrix{Float64}}()
+        f, plain, map(_value, args), slots, length(params), fitted,
+        Ref{Matrix{Float64}}(), Ref{Any}()
     )
     value = _forward!(node, values)
     leaves = Tuple(inputs)
