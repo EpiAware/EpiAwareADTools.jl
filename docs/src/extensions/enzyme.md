@@ -1,7 +1,7 @@
 # [Enzyme extension](@id ext-enzyme)
 
-`EpiAwareADToolsEnzymeExt` loads when `Enzyme` and `LinearAlgebra` are loaded alongside `EpiAwareADTools`.
-It is the only extension that writes its rules directly against a backend's own rule interface rather than lifting ChainRules, because Enzyme does not read ChainRules rules.
+`EpiAwareADToolsEnzymeExt` loads when `Enzyme` is loaded alongside `EpiAwareADTools`.
+It writes its rules directly against Enzyme's own rule interface rather than lifting ChainRules, because Enzyme does not read ChainRules rules; the [ChainRulesCore + Enzyme extension](@ref ext-enzyme-chain-rules-core) imports the one matrix rule instead.
 
 ## What it registers
 
@@ -9,7 +9,7 @@ Three inactivity marks:
 
 ```julia
 EnzymeRules.inactive(::typeof(primal), args...) = nothing
-EnzymeRules.inactive(::NonDifferentiable, args...) = nothing
+EnzymeRules.inactive(::_NonDifferentiable, args...) = nothing
 EnzymeRules.inactive(::typeof(deepcopy), ::AbstractArray{Union{Missing, T}}) where {T <: Real} = nothing
 ```
 
@@ -37,6 +37,13 @@ EnzymeRules.@easy_rule(gamma(x::Real), (Ω * digamma(x),))
 
 Two `EnzymeRules.forward` methods (unbatched and batched) for `LinearAlgebra.dot(::AbstractVector{<:Real}, ::AbstractVector{<:Real})` supply forward-mode derivatives where BLAS dot products omit them, respecting runtime activity aliasing.
 
+One mode helper, `dynamicppl_runtime_activity(mode)`, which returns an Enzyme `mode` with runtime activity set.
+It is the single named exception to strict Enzyme in the org's AD suites, for scenarios that differentiate a DynamicPPL model.
+DynamicPPL's `_evaluate!!` stores the model's constant arguments into the evaluation state that holds the differentiable log-density accumulators.
+Static activity analysis cannot prove that store safe, so strict Enzyme raises an `EnzymeRuntimeActivityError` in forward and reverse mode.
+A package builds the backend as `AutoEnzyme(; mode = EpiAwareADTools.dynamicppl_runtime_activity(Enzyme.Reverse))`, for those scenarios only, and keeps every other scenario on plain `Enzyme.Forward` and `Enzyme.Reverse`.
+The function is public and not exported.
+
 ## What fails without it
 
 Routing the CDF primitives through explicit rules is what stops Enzyme differentiating `SpecialFunctions.gamma_inc` and `beta_inc` directly.
@@ -53,6 +60,7 @@ As on the other backends, an inactive call also zeroes the contribution of a val
 
 ## Upstream target
 
-The three CDF rules are deleted once `SpecialFunctions.jl` carries complete `ChainRule`s for `gamma_inc` ([issue #531](https://github.com/JuliaMath/SpecialFunctions.jl/issues/531)) and `beta_inc` and Enzyme picks up correct derivatives for them.
+The three CDF rules are deleted once `SpecialFunctions.jl` carries complete `ChainRule`s for `gamma_inc` and `beta_inc` and Enzyme picks up correct derivatives for them.
 The `gamma` rule is deleted once Enzyme stops lowering `gamma` through `loggamma`.
+`dynamicppl_runtime_activity` is deleted once DynamicPPL differentiates under strict Enzyme.
 The two `inactive` marks go once a shared cross-backend stop-gradient primitive exists.

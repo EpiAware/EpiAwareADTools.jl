@@ -1,41 +1,28 @@
-# A shared, differentiable streaming log-sum-exp accumulator over an
-# unbounded discrete support (EpiAwareADTools#39, part of the AD/numerics
-# epic #35). Every consumer summing a series in log space over k = 0, 1, 2,
-# ... currently writes its own stopping rule; a first-negligible-term rule
-# silently truncates a heavy tail that dips low for a term or two and then
-# recovers. This accumulates with the classic running-max/rescale
-# log-sum-exp identity, updated incrementally per term (so the full
-# sequence is never materialised), and stops only after a configurable RUN
-# of consecutive terms has left the running total unchanged within
-# tolerance.
+# A differentiable streaming log-sum-exp accumulator over an unbounded
+# discrete support. It stops only after a run of consecutive terms has left
+# the running total unchanged, rather than at the first negligible term.
 #
-# Plain generic Julia control flow (comparisons, `exp`, `log`, `+`, `*`) —
-# no non-differentiable primitive is called anywhere, so every supported AD
-# backend (ForwardDiff, ReverseDiff, Enzyme, Mooncake, ChainRulesCore)
-# differentiates straight through it with no bespoke per-backend rule
-# needed, the same way a plain `sum(logpdf.(...))` loop does. No `@warn`/
-# `@info` anywhere in the body: those macros lower to try/catch, which
-# breaks Mooncake's whole-function IR transform even on an unreached branch
-# (see the org's AD pitfalls notes) — non-convergence is signalled by
-# `error` (a plain `throw`, safe on every backend) or, opted into via
-# `strict = false`, by a `converged = false` field the caller inspects
-# after the call returns.
+# The body is plain generic Julia control flow, so every supported AD backend
+# differentiates straight through it with no rule of its own. It holds no
+# `@warn`/`@info`: those macros lower to try/catch, which breaks Mooncake's
+# whole-function IR transform even on an unreached branch. Non-convergence is
+# signalled by `error` (a plain `throw`, safe on every backend) or, with
+# `strict = false`, by the returned `converged = false` field.
 
-# The three-way branch below (`t == m`, `t > m`, else) exists to sidestep
-# one numerical trap: when the running max `m` and the incoming term `t`
-# are BOTH `-Inf` (every term seen so far contributes zero mass), the
-# general rescale formula computes `exp(m - t) == exp(-Inf - (-Inf))`,
-# which is `exp(NaN)`, not `exp(0)`. Catching `t == m` first (true for
-# `-Inf == -Inf`, and for any two equal finite terms) always contributes
-# `one(s)` directly and never evaluates that subtraction.
-function _logsumexp_step(m, s, t)
-    if t == m
-        return m, s + one(s)
-    elseif t > m
-        return t, s * exp(m - t) + one(s)
-    else
-        return m, s + exp(t - m)
-    end
+# The total has not moved over the run of stable terms that stopped the sum.
+# A replay of a compiled tape keeps the recorded number of terms, so this is
+# where one that is no longer enough shows.
+function _settled(before, value, slack)
+    (value == before || abs(value - before) <= slack) && return value
+    return _not_settled()
+end
+
+@noinline function _not_settled()
+    error(
+        "logsumexp_stream: the replayed tape keeps the recorded number of " *
+            "terms, and the sum has not settled in them. Record the tape " *
+            "again."
+    )
 end
 
 @doc """
@@ -43,13 +30,18 @@ A differentiable streaming log-sum-exp accumulator over an unbounded
 discrete support.
 
 `logsumexp_stream(log_term)` computes `log(Σ_{k≥0} exp(log_term(k)))`
-without materialising the full term sequence: it accumulates with the
-classic running-maximum/rescale log-sum-exp identity, updated
-incrementally as each `log_term(k)` arrives for `k = 0, 1, 2, …`. It stops
+without materialising the full term sequence: it adds each `log_term(k)` to the
+running total in log space as it arrives, for `k = 0, 1, 2, …`. It stops
 only once the running total has been unchanged within `atol` for
 `min_stable_terms` CONSECUTIVE further terms — not at the first negligible
 term, which would silently truncate a heavy tail that dips low for a term
-or two and then recovers.
+or two and then recovers. A total that is still `-Inf` does not count as
+stable, so a series may start with any number of empty terms. One that is
+empty for all `max_terms` terms has the value `-Inf`.
+
+A compiled ReverseDiff tape keeps the number of terms it recorded. Each replay
+checks that the total still settles in them, and raises an error to say the
+tape should be recorded again if it does not.
 
 This is still a fixed-lookahead rule, not a proof of convergence: a
 sequence with a genuine plateau of `min_stable_terms` or more consecutive
@@ -119,37 +111,32 @@ function logsumexp_stream(
         )
     )
 
-    m = log_term(0)
-    s = one(m)
-    value = m + log(s)
+    value = float(log_term(0))
+    settled = value
     terms_used = 1
     stable_run = 0
     converged = false
 
-    k = 1
-    while true
+    while terms_used < max_terms
+        new_value = _logaddexp(value, log_term(terms_used))
+        terms_used += 1
+        # `new_value == value` first, as `Inf - Inf` is `NaN`.
+        stable = primal(new_value) > -Inf &&
+            (new_value == value || abs(new_value - value) <= atol)
+        stable_run = stable ? stable_run + 1 : 0
+        value = new_value
+        stable || (settled = value)
         if stable_run >= min_stable_terms
             converged = true
             break
         end
-        if terms_used >= max_terms
-            converged = false
-            break
-        end
-        t = log_term(k)
-        m, s = _logsumexp_step(m, s, t)
-        new_value = m + log(s)
-        # `new_value == value` first: every term seen so far contributing
-        # zero mass leaves both sides at `-Inf`, and `-Inf - (-Inf)` is
-        # `NaN`, not `0` — exact equality (true for that case, and for any
-        # two identical finite values) sidesteps the subtraction entirely.
-        stable = new_value == value || abs(new_value - value) <= atol
-        stable_run = stable ? stable_run + 1 : 0
-        value = new_value
-        terms_used += 1
-        k += 1
     end
-
+    # A series with no mass in any term has nothing left to settle.
+    converged |= primal(value) == -Inf
+    if converged
+        slack = atol * min_stable_terms
+        value = _replayed((a, b) -> _settled(a, b, slack), settled, value)
+    end
     if !converged && strict
         error(
             "logsumexp_stream did not stabilise within $max_terms " *

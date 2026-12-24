@@ -54,7 +54,9 @@ and the ν-partial stays the correct zero.
 - `ν`: degrees of freedom.
 - `x`: the evaluation point.
 """
-function _t_cdf(ν::Real, x::Real)
+_t_cdf(ν::Real, x::Real) = _replayed(_t_cdf_values, ν, x)
+
+function _t_cdf_values(ν::Real, x::Real)
     xp = primal(x)
     iszero(xp) && return one(xp) / 2 + x * _t_pdf_at_zero(ν)
     return xp < 0 ? _t_tail(ν, x) : 1 - _t_tail(ν, x)
@@ -81,9 +83,11 @@ there.
 - `ν`: degrees of freedom.
 - `x`: the evaluation point.
 """
-function _t_logcdf(ν::Real, x::Real)
+_t_logcdf(ν::Real, x::Real) = _replayed(_t_logcdf_values, ν, x)
+
+function _t_logcdf_values(ν::Real, x::Real)
     xp = primal(x)
-    iszero(xp) && return log(_t_cdf(ν, x))
+    iszero(xp) && return log(_t_cdf_values(ν, x))
     xp < 0 && return log(_t_tail(ν, x))
     return log1p(-_t_tail(ν, x))
 end
@@ -93,16 +97,3 @@ AD-safe Student-t log survival ``\log(1 - F_ν(x))``, the reflection of
 [`_t_logcdf`](@ref).
 """
 _t_logccdf(ν::Real, x::Real) = _t_logcdf(ν, -x)
-
-# `μ + σ * TDist(ν)`, the wrapper an affine reparameterisation of a Student-t
-# builds and the type issue #80's own call site reaches. `LocationScale` is
-# Distributions' alias for `AffineDistribution`; pinning the third parameter
-# to a `TDist` keeps these hook methods off every other affine distribution,
-# whose stock evaluators are left alone.
-const TLocationScale = LocationScale{<:Real, Continuous, <:TDist}
-
-# The standardised point `(u - μ)/σ`, mirroring
-# `Distributions.cdf(::ContinuousAffineDistribution, ::Real)`. A negative
-# scale reflects the distribution, swapping CDF for survival, which each hook
-# handles by choosing which of the pair to call on the standardised point.
-_t_standardise(dist::TLocationScale, u::Real) = (u - dist.μ) / dist.σ

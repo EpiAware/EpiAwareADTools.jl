@@ -1,0 +1,82 @@
+# # [Differentiating a Gamma CDF and quantile](@id gamma-gradients)
+#
+# This tutorial differentiates a Gamma CDF and a Gamma quantile in the distribution parameters.
+# The stock `Distributions.jl` functions do not differentiate in the Gamma shape, so the calls go through [`cdf_ad_safe`](@ref) and [`quantile_ad_safe`](@ref).
+
+# ## Packages used
+#
+# CairoMakie and AlgebraOfGraphics are used for plotting only.
+
+using EpiAwareADTools
+using Distributions
+using ForwardDiff: ForwardDiff
+import DifferentiationInterface as DI
+using DifferentiationInterface: AutoForwardDiff
+using CairoMakie, AlgebraOfGraphics
+
+# ## The gradient of a CDF
+#
+# The function takes the parameters `[shape, scale]` and a point `x`.
+
+gamma_cdf(θ, x) = cdf_ad_safe(Gamma(θ[1], θ[2]), x)
+θ = [2.0, 1.5]
+cdf_gradient(x) = DI.gradient(θ -> gamma_cdf(θ, x), AutoForwardDiff(), θ)
+cdf_gradient(3.0)
+
+# A larger shape or scale makes values longer, so both derivatives are negative.
+
+function draw_gradient(gradient, xs; xlabel, ylabel)
+    gradients = gradient.(xs)
+    curves = (
+        x = repeat(xs, 2),
+        value = [first.(gradients); last.(gradients)],
+        parameter = repeat(["shape", "scale"]; inner = length(xs)),
+    )
+    return draw(
+        data(curves) *
+            mapping(
+            :x => xlabel, :value => ylabel,
+            color = :parameter => "Parameter"
+        ) *
+            visual(Lines, linewidth = 2);
+        figure = (size = (600, 350),)
+    )
+end
+
+draw_gradient(
+    cdf_gradient, collect(0.1:0.1:12.0);
+    xlabel = "x", ylabel = "Derivative of the CDF"
+)
+
+# ## The gradient of a quantile
+
+gamma_quantile(θ, p) = quantile_ad_safe(Gamma(θ[1], θ[2]), p)
+function quantile_gradient(p)
+    return DI.gradient(θ -> gamma_quantile(θ, p), AutoForwardDiff(), θ)
+end
+
+draw_gradient(
+    quantile_gradient, collect(0.01:0.01:0.99);
+    xlabel = "Probability", ylabel = "Derivative of the quantile"
+)
+
+# `quantile_ad_safe` also differentiates in the probability.
+
+DI.derivative(p -> gamma_quantile(θ, p), AutoForwardDiff(), 0.75)
+
+# ## Choosing a backend
+#
+# ForwardDiff, ReverseDiff, Mooncake and Enzyme are supported.
+# To change backend, load its package and pass its type.
+
+using DifferentiationInterface: AutoMooncake
+import Mooncake
+
+DI.gradient(θ -> gamma_cdf(θ, 3.0), AutoMooncake(), θ)
+
+# The [AD backend comparison](@ref ad-comparison) shows how fast each one is.
+
+# ## Where the hooks help
+#
+# In `SpecialFunctions.jl`, neither `gamma_inc` nor `gamma_inc_inv` has a derivative in the shape.
+# The [Gamma-CDF derivative](@ref gamma-cdf) page describes how the first is computed, and the [AD-safe quantiles](@ref quantile-hooks) section the second.

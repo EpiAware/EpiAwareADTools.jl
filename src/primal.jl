@@ -34,13 +34,18 @@ it stays hosted here until those packages depend on it directly.
 
 # Examples
 ```jldoctest
-julia> using EpiAwareADTools
+julia> using EpiAwareADTools: primal
 
 julia> primal(3.0), primal(((1.0, 2.0), 3.0)), primal([1.0, 2.0])
 (3.0, ((1.0, 2.0), 3.0), [1.0, 2.0])
 ```
 """
 primal(x::Real) = x
+
+# The number a branch compares. A plain float is compared as it is, as Mooncake
+# pays for each call of `primal`, which it must not trace.
+_plain(x) = primal(x)
+_plain(x::Base.IEEEFloat) = x
 
 primal(t::Tuple) = map(primal, t)
 
@@ -62,14 +67,9 @@ downstream package evaluate a non-differentiable quantity (such as a
 quadrature-window quantile) on an integration component without live `Dual` or
 `TrackedReal` parameters flowing into it.
 
-A wrapper distribution whose `params` flattens its inner distribution's
-parameters and appends its own — `Truncated` and `Censored` — cannot
-round-trip through the positional constructor, so each has its own method
-rebuilding the inner distribution recursively and re-applying the primal
-bounds through the public `truncated`/`censored`. Any other distribution
-whose `params` does not match its constructor raises an `ArgumentError`
-naming the type rather than a `MethodError` naming a constructor the caller
-never wrote.
+It is [`map_params`](@ref) with [`primal`](@ref), so a law of your own needs
+only a `map_params` method. A distribution whose `params` does not match its
+constructor raises an `ArgumentError` naming the type.
 
 There is no type bound on `d`, so a leaf implementing the univariate interface
 without subtyping `UnivariateDistribution` rebuilds too, provided its `params`
@@ -81,7 +81,9 @@ round-trips through its own constructor. One that defines no
 
 # Examples
 ```jldoctest
-julia> using EpiAwareADTools, Distributions
+julia> using EpiAwareADTools: primal_distribution
+
+julia> using Distributions
 
 julia> primal_distribution(Gamma(2.0, 1.0)) == Gamma(2.0, 1.0)
 true
@@ -91,48 +93,4 @@ julia> primal_distribution(truncated(Gamma(2.0, 1.0), 0.0, 10.0)) ==
 true
 ```
 """
-function primal_distribution(d)
-    D = Base.typename(typeof(d)).wrapper
-    applicable(params, d) || _no_params(d)
-    p = map(primal, params(d))
-    hasmethod(D, typeof(p)) || _unreconstructable(d, D)
-    return D(p...)
-end
-
-# `params(::Truncated)` has no matching constructor (#57, #58); rebuild
-# through the public `truncated` instead.
-function primal_distribution(d::Truncated)
-    return truncated(
-        primal_distribution(d.untruncated);
-        lower = primal(d.lower), upper = primal(d.upper)
-    )
-end
-
-# `params(::Censored)` has the same shape and the same defect.
-function primal_distribution(d::Distributions.Censored)
-    return censored(
-        primal_distribution(d.uncensored);
-        lower = primal(d.lower), upper = primal(d.upper)
-    )
-end
-
-# Out of line so the rebuild path stays a plain dispatch.
-@noinline function _no_params(d)
-    throw(
-        ArgumentError(
-            "primal_distribution cannot rebuild a $(typeof(d)): it has " *
-                "no `Distributions.params` method. Define `params` for this " *
-                "type, or a `primal_distribution` method for it."
-        )
-    )
-end
-
-@noinline function _unreconstructable(d, D)
-    throw(
-        ArgumentError(
-            "primal_distribution cannot rebuild a $(typeof(d)): its `params` " *
-                "do not match a `$(D)` constructor. Define a `primal_distribution` " *
-                "method for this type."
-        )
-    )
-end
+primal_distribution(d) = map_params(primal, d)

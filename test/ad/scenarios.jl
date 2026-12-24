@@ -37,7 +37,6 @@ end
     test_working_backend("Mooncake forward")
 end
 
-# Add latent (or other) scenario groups as the package needs, e.g.:
-# @testitem "ForwardDiff gradients (latent)" tags=[:ad, :forwarddiff] setup=[ADHelpers] begin
-#     test_working_backend("ForwardDiff"; category = :latent)
-# end
+# Add latent (or other) scenario groups as the package needs, with one
+# `@testitem` per backend that calls
+# `test_working_backend(name; category = ...)`.

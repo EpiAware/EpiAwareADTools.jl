@@ -107,8 +107,8 @@ end
         end
 
         # Near-zero rate guard: still positive and finite in both rates
-        # (compare against analytic telescoping partials because wide FD stencils
-        # step into negative μ1).
+        # (compare against analytic telescoping partials because wide FD
+        # stencils step into negative μ1).
         g_small = gradient(
             θ -> cdf_ad_safe(Skellam(θ[1], θ[2]), 0), b, [1.0e-5, 1.2]
         )
@@ -122,9 +122,10 @@ end
     # Evaluation-point Dual derivative is zero (piecewise constant in u) and
     # boundary values produce zero partials / NaN where expected.
     for fn in (cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe)
-        @test derivative(u -> fn(Skellam(2.3, 1.7), u), AutoForwardDiff(), 1.3) == 0.0
-        @test derivative(u -> fn(Skellam(2.3, 1.7), u), AutoForwardDiff(), Inf) == 0.0
-        @test derivative(u -> fn(Skellam(2.3, 1.7), u), AutoForwardDiff(), -Inf) == 0.0
+        dfn(u) = derivative(v -> fn(Skellam(2.3, 1.7), v), AutoForwardDiff(), u)
+        @test dfn(1.3) == 0.0
+        @test dfn(Inf) == 0.0
+        @test dfn(-Inf) == 0.0
         @test isnan(fn(Skellam(2.3, 1.7), NaN))
     end
 end
@@ -163,8 +164,10 @@ end
         )
         b = AutoEnzyme(; mode = mode)
         @test gradient(loss_vec, b, [2.0, 0.5], Constant(obs)) ≈ [4.0, 1.0]
-        @test gradient(loss_vec, b, [2.0f0, 0.5f0], Constant(obs32)) ≈ [4.0f0, 1.0f0]
-        @test gradient(loss_nested, b, [2.0, 0.5], Constant(carrier)) ≈ [4.0, 1.0]
+        g32 = gradient(loss_vec, b, [2.0f0, 0.5f0], Constant(obs32))
+        @test g32 ≈ [4.0f0, 1.0f0]
+        g_nested = gradient(loss_nested, b, [2.0, 0.5], Constant(carrier))
+        @test g_nested ≈ [4.0, 1.0]
     end
 
     # Batched forward mode exercises `BatchDuplicated` / multiple directions.
@@ -200,9 +203,31 @@ end
         @test gradient(v -> dot(v[1:3], v[4:6]), b, vcat(x0, y0)) ≈ vcat(y0, x0)
     end
 
-    # Multi-direction batched forward mode (`jacobian` triggers `BatchDuplicated`).
+    # Multi-direction batched forward mode (`jacobian` makes a
+    # `BatchDuplicated`).
     b_fwd = AutoEnzyme(; mode = Enzyme.set_runtime_activity(Enzyme.Forward))
     f_batched(v, x, y) = [dot(v[1:3], y), dot(x, v[4:6]), dot(v[1:3], v[4:6])]
     @test jacobian(f_batched, b_fwd, vcat(x0, y0), Constant(x0), Constant(y0)) ≈
         jacobian(f_batched, fd, vcat(x0, y0), Constant(x0), Constant(y0))
+
+    # A discarded `dot` result gives a `Const` return with batched arguments.
+    function discarded(p)
+        dot(p[1:3], p[4:6])
+        return [p[1], 2 * p[5]]
+    end
+    @test jacobian(discarded, b_fwd, vcat(x0, y0)) ≈
+        jacobian(discarded, fd, vcat(x0, y0))
+
+    # Width greater than the vector length, a Rayleigh quotient with both
+    # arguments active, and array (matrix) arguments.
+    A0 = [2.0 0.3 0.1; 0.2 1.5 0.4; 0.1 0.2 1.0]
+    function rayleigh(p)
+        x = p[1:3]
+        return dot(x, reshape(p[4:12], 3, 3) * x) / dot(x, x)
+    end
+    p0 = vcat(x0, vec(A0))
+    @test gradient(rayleigh, b_fwd, p0) ≈ gradient(rayleigh, fd, p0)
+    frobenius(p) = dot(reshape(p[1:9], 3, 3), reshape(p[10:18], 3, 3))
+    q0 = vcat(vec(A0), vec(A0'))
+    @test gradient(frobenius, b_fwd, q0) ≈ gradient(frobenius, fd, q0)
 end

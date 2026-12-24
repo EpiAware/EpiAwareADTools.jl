@@ -34,6 +34,7 @@ pages = [
         "Getting started" => [
             "Installation" => "tutorials/getting-started/installation.md",
         ],
+        "Differentiating a Gamma CDF and quantile" => "tutorials/gamma-gradients.md",
     ],
     "How-to guides" => [
         "FAQ" => "how-to/faq.md",
@@ -43,10 +44,13 @@ pages = [
         "Internal API" => "lib/internals.md",
         "Extensions" => [
             "ChainRulesCore" => "extensions/chain-rules-core.md",
+            "ChainRulesCore + Enzyme" => "extensions/enzyme-chain-rules-core.md",
             "ChainRulesCore + Mooncake" => "extensions/mooncake.md",
-            "Enzyme + LinearAlgebra" => "extensions/enzyme.md",
+            "ChainRulesCore + ReverseDiff" => "extensions/reverse-diff.md",
+            "Enzyme" => "extensions/enzyme.md",
+            "Enzyme + ForwardDiff" => "extensions/enzyme-forward-diff.md",
             "ForwardDiff" => "extensions/forward-diff.md",
-            "ReverseDiff" => "extensions/reverse-diff.md",
+            "ForwardDiff + Mooncake" => "extensions/mooncake-forward-diff.md",
             "SurvivalDistributions" => "extensions/survival-distributions.md",
         ],
     ],
@@ -63,6 +67,8 @@ pages = [
         "Beta-CDF derivative" => "tools/beta-cdf.md",
         "Streaming log-sum-exp: logsumexp_stream" => "tools/logsumexp-stream.md",
         "Reparameterisation trick: fixed_draw/ad_eltype" => "tools/reparameterisation.md",
+        "Matrix exponential: matrix_exp" => "tools/matrix-exp.md",
+        "Methods added to Distributions" => "tools/distributions-methods.md",
     ],
     "Development" => [
         "Overview" => "developer/index.md",

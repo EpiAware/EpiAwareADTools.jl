@@ -1,5 +1,5 @@
 # Value-level unit tests for the reparameterisation-trick helper pair
-# (EpiAwareADTools#38): `fixed_draw` pins a draw as a constant realisation,
+#: `fixed_draw` pins a draw as a constant realisation,
 # `ad_eltype` resolves the type a parameter-dependent accumulator should be
 # seeded at. `fixed_draw` delegates to `primal`, so its container contract is
 # already pinned by `test/unit/primal.jl`; these tests cover the delegation
@@ -86,4 +86,28 @@ end
     good_buf = Vector{ad_eltype(θ)}(undef, 1)
     good_buf[1] = θ[1] * 0.5 + θ[2]
     @test good_buf[1] == θ[1] * 0.5 + θ[2]
+end
+
+@testitem "safe_partype gives the parameter element type" begin
+    using EpiAwareADTools: safe_partype
+    using Distributions: Gamma, Normal
+    using ForwardDiff: ForwardDiff
+
+    struct _Wrapper{D, V}
+        dist::D
+        weights::V
+        label::String
+    end
+
+    @test safe_partype(Gamma(2.0f0, 1.0f0)) === Float32
+    @test safe_partype(2.5) === Float64
+    @test safe_partype(3) === Int
+    @test safe_partype([1.0f0, 2.0f0]) === Float32
+    @test safe_partype(_Wrapper(Gamma(2.0, 1.0), [1.0f0], "a")) === Float64
+    @test safe_partype(_Wrapper(Gamma(2.0f0, 1.0f0), [1.0f0], "a")) === Float32
+    @test safe_partype(_Wrapper(nothing, nothing, "a")) === Float64
+
+    d = ForwardDiff.Dual(1.0, 1.0)
+    @test safe_partype(Normal(d, 1.0)) <: ForwardDiff.Dual
+    @test safe_partype(_Wrapper(Normal(d, 1.0), [1.0], "a")) <: ForwardDiff.Dual
 end
