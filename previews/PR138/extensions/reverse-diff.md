@@ -16,7 +16,7 @@ Tracked methods for the CDF primitives, `matrix_exp`, `matrix_expm1` and [`psd_s
 
 A compiled tape records one point and is replayed at others. `track_rrule` works out the value and the derivative again on each replay. `ReverseDiff.@grad_from_chainrules` keeps the derivative of the recording, so it is not used.
 
-A replayed tape still keeps any branch Julia took outside these rules when it was recorded.
+A replayed tape still keeps any branch Julia took outside these rules when it was recorded. A bare `logcdf` of a `Normal` or `LogNormal` picks a formula by value, so on a compiled tape send the call through [`forward_differentiated`](/lib/public#EpiAwareADTools.forward_differentiated). `truncated` picks the formula for its mass in the same way, so build a truncated law with [`truncated_ad_safe`](/lib/public#EpiAwareADTools.truncated_ad_safe); [`forward_differentiated`](/lib/public#EpiAwareADTools.forward_differentiated) raises an error when the replayed mass is wrong.
 
 ## What fails without it
 

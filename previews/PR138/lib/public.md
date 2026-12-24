@@ -585,8 +585,7 @@ its largest entry, and the logarithm of that entry is added to `logscale`.
 A large time then does not underflow before the caller takes a logarithm.
 When `A` has an infinity norm of at most one there is no squaring, `logscale`
 is zero and `E` is `matrix_exp(A)`.
-It is built from `matrix_exp`, `*` and `log`, so it takes its derivatives from
-the rules of `matrix_exp` on every backend.
+A compiled ReverseDiff tape works out the squarings again on every replay.
 
 # Examples
 ```jldoctest
