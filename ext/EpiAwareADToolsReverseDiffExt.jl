@@ -354,7 +354,10 @@ function _rebuild(x::T, fields::Tuple) where {T}
 end
 @generated function _new(::Type{R}, fields::Tuple) where {R}
     n = fieldcount(R)
-    return Expr(:new, R, [:(getfield(fields, $i)) for i in 1:n]...)
+    # A field can keep an abstract type, as the `Vector{LogNormal}` of a
+    # mixture's components does, which the new values must be converted to.
+    values = [:(convert(fieldtype(R, $i), getfield(fields, $i))) for i in 1:n]
+    return Expr(:new, R, values...)
 end
 
 _value_type(p) = p

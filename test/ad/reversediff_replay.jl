@@ -377,3 +377,34 @@ end
         [0.0], tape, [200.0]
     )
 end
+
+# A mixture keeps its components in a `Vector` of an abstract type, which a
+# node recorded by `nondifferentiable` rebuilds around the current values.
+@testitem "compiled ReverseDiff tapes replay a mixture" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using EpiAwareADTools, Distributions, ReverseDiff
+    using EpiAwareADTools: nondifferentiable, primal_distribution
+
+    seen = Float64[]
+    function f(p)
+        d = MixtureModel(
+            [LogNormal(p[1], p[2]), LogNormal(p[1] + 0.1, 0.4)], [0.5, 0.5]
+        )
+        nondifferentiable(
+            () -> (push!(seen, cdf(primal_distribution(d), 3.0)); nothing)
+        )()
+        return p[1]
+    end
+    at(p) = cdf(
+        MixtureModel(
+            [LogNormal(p[1], p[2]), LogNormal(p[1] + 0.1, 0.4)], [0.5, 0.5]
+        ), 3.0
+    )
+    p, q = [0.5, 0.4], [1.0, 0.7]
+    @test ReverseDiff.gradient(f, p) == [1.0, 0.0]
+    @test last(seen) ≈ at(p)
+    tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, p))
+    @test ReverseDiff.gradient!(zeros(2), tape, q) == [1.0, 0.0]
+    @test last(seen) ≈ at(q)
+end
