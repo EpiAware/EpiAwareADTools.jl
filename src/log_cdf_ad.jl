@@ -114,6 +114,11 @@ not representable, so the partials come from the log-space series instead:
 `dk = log(z) - ψ(k + 1) + (∂S/∂k) / S` with `z = x/θ`.
 """
 function _gamma_logcdf_value_and_partials(k::Real, θ::Real, x::Real)
+    y = _normal_point(θ, x)
+    if y !== x
+        _, dk, dθ, dx = _gamma_logcdf_value_and_partials(k, θ, y)
+        return (_gamma_logcdf(k, θ, x), dk, dθ, dx)
+    end
     T = float(promote_type(typeof(k), typeof(θ), typeof(x)))
     z0 = zero(T)
     x <= 0 && return (T(-Inf), z0, z0, z0)

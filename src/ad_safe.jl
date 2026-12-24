@@ -245,7 +245,7 @@ end
 
 function logcdf_ad_safe(dist::Weibull, u::Real)
     return _on_support(-Inf, 0, u, dist.α, dist.θ) do v, α, θ
-        logcdf(Weibull(α, θ; check_args = false), v)
+        logcdf(Weibull(α, θ; check_args = false), _normal_point(θ, v))
     end
 end
 
@@ -380,7 +380,7 @@ end
 
 function cdf_ad_safe(dist::Weibull, u::Real)
     return _on_support(0, 1, u, dist.α, dist.θ) do v, α, θ
-        cdf(Weibull(α, θ; check_args = false), v)
+        cdf(Weibull(α, θ; check_args = false), _normal_point(θ, v))
     end
 end
 
@@ -505,7 +505,7 @@ end
 
 function logccdf_ad_safe(dist::Weibull, u::Real)
     return _on_support(0, -Inf, u, dist.α, dist.θ) do v, α, θ
-        logccdf(Weibull(α, θ; check_args = false), v)
+        logccdf(Weibull(α, θ; check_args = false), _normal_point(θ, v))
     end
 end
 
@@ -626,7 +626,7 @@ end
 
 function ccdf_ad_safe(dist::Weibull, u::Real)
     return _on_support(1, 0, u, dist.α, dist.θ) do v, α, θ
-        ccdf(Weibull(α, θ; check_args = false), v)
+        ccdf(Weibull(α, θ; check_args = false), _normal_point(θ, v))
     end
 end
 
@@ -753,7 +753,7 @@ _no_density(d::Union{Gamma, Erlang}, v) = _beyond_scale(d.θ, v)
 end
 
 @inline function _positive_logpdf(d, v::Real)
-    _has_density(d, v) && return logpdf(d, v)
+    _has_density(d, v) && return logpdf(d, _density_point(d, v))
     return _edge_density(d, v)
 end
 
@@ -764,6 +764,11 @@ end
     isnan(_plain(v)) && return convert(S, logpdf(d, v))::S
     _plain(v) == 0 && return convert(S, _logpdf_at_zero(d, v))::S
     return convert(S, -Inf)::S
+end
+
+_density_point(d, v) = v
+function _density_point(d::Union{Gamma, Erlang, Weibull}, v)
+    return _normal_point(d.θ, v)
 end
 
 # Inside the support of a positive family, where its log density is its own.
@@ -816,7 +821,8 @@ end
     _holds_tape((dist, t)) &&
         return _replayed(_density_exp, _log_density(dist, t))
     T = _boundary_type(dist, t)
-    _has_density(dist, t) && return _as_float(T, exp(logpdf(dist, t)))
+    _has_density(dist, t) &&
+        return _as_float(T, exp(logpdf(dist, _density_point(dist, t))))
     return _as_float(T, _density_exp(_edge_density(dist, t)))
 end
 

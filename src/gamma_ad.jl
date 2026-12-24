@@ -120,6 +120,16 @@ function _grad_p_a_series(
     return log(z) * P - S
 end
 
+# Below this time `x / θ` can be subnormal, where the derivative of its log,
+# the inverse, overflows. A `Gamma`, `Erlang` or `Weibull` law takes such a
+# time as this one, for its gradient and for its density.
+function _normal_point(θ::Real, x::Real)
+    v = _plain(x)
+    # `primal`, so that the floor passes no derivative back to the scale.
+    least = floatmin(typeof(float(v))) * max(1, primal(θ))
+    return 0 < v < least ? oftype(float(x), least) : x
+end
+
 @doc """
 AD-safe Gamma CDF, `P(k, x/θ)`.
 
@@ -167,6 +177,11 @@ The non-positive-`x` branch returns zeros for the primal and all three
 partials, matching `_gamma_cdf`'s early-return behaviour.
 """
 function _gamma_cdf_value_and_partials(k::Real, θ::Real, x::Real)
+    y = _normal_point(θ, x)
+    if y !== x
+        _, dk, dθ, dx = _gamma_cdf_value_and_partials(k, θ, y)
+        return (_gamma_cdf(k, θ, x), dk, dθ, dx)
+    end
     if _beyond_scale(θ, x)
         T = float(promote_type(typeof(k), typeof(θ), typeof(x)))
         z = zero(T)
@@ -292,6 +307,11 @@ The `x <= 0` branch returns the same constant `(0, 0, 0, 0)`
 `log(Q(k, 0)) = log(1) = 0`.
 """
 function _gamma_logccdf_value_and_partials(k::Real, θ::Real, x::Real)
+    y = _normal_point(θ, x)
+    if y !== x
+        _, dk, dθ, dx = _gamma_logccdf_value_and_partials(k, θ, y)
+        return (_gamma_logccdf(k, θ, x), dk, dθ, dx)
+    end
     if _beyond_scale(θ, x)
         T = float(promote_type(typeof(k), typeof(θ), typeof(x)))
         z = zero(T)

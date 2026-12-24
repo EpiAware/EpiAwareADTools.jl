@@ -511,3 +511,46 @@ end
         end
     end
 end
+
+@testitem "gradients at a subnormal time are finite" tags = [:ad] begin
+    using EpiAwareADTools, Distributions
+    using ADTypes, ForwardDiff, ReverseDiff, Enzyme, Mooncake
+    import DifferentiationInterface as DI
+
+    backends = (
+        AutoForwardDiff(), AutoReverseDiff(), AutoReverseDiff(compile = true),
+        AutoMooncake(; config = nothing),
+        AutoMooncakeForward(; config = nothing),
+        AutoEnzyme(; mode = Enzyme.set_runtime_activity(Enzyme.Reverse)),
+        AutoEnzyme(; mode = Enzyme.set_runtime_activity(Enzyme.Forward)),
+    )
+    forward(b) = b isa Union{AutoForwardDiff, AutoMooncakeForward} ||
+        b isa AutoEnzyme && b.mode isa Enzyme.ForwardMode
+    hooks = (
+        cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe,
+        pdf_ad_safe, logpdf_ad_safe,
+    )
+    laws = (
+        p -> Gamma(p[1], p[2]), p -> Weibull(p[1], p[2]),
+        p -> Erlang(2, p[2]),
+    )
+    for law in laws, hook in hooks, θ in (2.0, 1.0e6), t in (1.0e-315, 1.0e-309)
+        f = p -> hook(law(p), t)
+        p = [0.01, θ]
+        least = floatmin(Float64) * θ
+        want = ForwardDiff.gradient(q -> hook(law(q), least), p)
+        @test all(isfinite, want)
+        # A reverse pass multiplies a density this large by the inverse of the
+        # time and overflows, as it does at any time below about 1e-155, so
+        # `pdf_ad_safe` is taken on the forward backends.
+        used = hook === pdf_ad_safe ? filter(forward, backends) : backends
+        for backend in used
+            got = DI.gradient(f, backend, p)
+            @test isapprox(got, want; rtol = 1.0e-6, atol = 1.0e-12)
+        end
+    end
+    # A `Gamma` value is that at the time itself.
+    d = Gamma(0.01, 2.0)
+    @test cdf_ad_safe(d, 1.0e-315) == cdf(d, 1.0e-315)
+    @test logcdf_ad_safe(d, 1.0e-315) ≈ logcdf(d, 1.0e-315)
+end
