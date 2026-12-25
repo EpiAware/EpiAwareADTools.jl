@@ -511,3 +511,44 @@ end
         end
     end
 end
+
+@testitem "gradients far past a sharp Weibull law are finite" tags = [:ad] begin
+    using EpiAwareADTools, Distributions
+    using ADTypes, ForwardDiff, ReverseDiff, Enzyme, Mooncake
+    import DifferentiationInterface as DI
+
+    backends = (
+        AutoForwardDiff(), AutoReverseDiff(), AutoReverseDiff(compile = true),
+        AutoMooncake(; config = nothing),
+        AutoMooncakeForward(; config = nothing),
+        AutoEnzyme(; mode = Enzyme.set_runtime_activity(Enzyme.Reverse)),
+        AutoEnzyme(; mode = Enzyme.set_runtime_activity(Enzyme.Forward)),
+    )
+    p = [1.0e6, 5.0]
+    for hook in (cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, pdf_ad_safe)
+        f = q -> hook(Weibull(q[1], q[2]), 5.005)
+        for backend in backends
+            @test DI.gradient(f, backend, p) == [0.0, 0.0]
+        end
+    end
+    # The log survival and log density fall without limit, and are held at a
+    # large finite value, with a finite gradient.
+    for hook in (logccdf_ad_safe, logpdf_ad_safe)
+        f = q -> hook(Weibull(q[1], q[2]), 5.005)
+        for backend in backends
+            @test isfinite(f(p))
+            @test all(isfinite, DI.gradient(f, backend, p))
+        end
+    end
+    # Elsewhere the values are those of `Distributions`.
+    d = Weibull(1.7, 2.3)
+    for (hook, stock) in (
+            (cdf_ad_safe, cdf), (logcdf_ad_safe, logcdf),
+            (ccdf_ad_safe, ccdf), (logccdf_ad_safe, logccdf),
+            (pdf_ad_safe, pdf), (logpdf_ad_safe, logpdf),
+        )
+        for t in (1.0e-200, 0.4, 2.3, 9.0)
+            @test hook(d, t) ≈ stock(d, t) rtol = 1.0e-14
+        end
+    end
+end
