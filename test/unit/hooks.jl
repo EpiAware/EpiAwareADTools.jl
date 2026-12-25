@@ -706,3 +706,22 @@ end
         @test logccdf_ad_safe(d, x) ≈ logccdf(d, x) rtol = 1.0e-10
     end
 end
+
+@testitem "a sharp Weibull law far past its scale" begin
+    using EpiAwareADTools, Distributions, ForwardDiff
+
+    d = Weibull(1.0e6, 5.0)
+    # All the mass is below the point. The stock `pdf` is `Inf * 0` here.
+    for (hook, value) in (
+            (cdf_ad_safe, 1.0), (ccdf_ad_safe, 0.0),
+            (logcdf_ad_safe, 0.0), (pdf_ad_safe, 0.0),
+        )
+        @test hook(d, 5.005) == value
+        f = p -> hook(Weibull(p[1], p[2]), 5.005)
+        @test ForwardDiff.gradient(f, [1.0e6, 5.0]) == [0.0, 0.0]
+    end
+    @test cdf_ad_safe(d, Inf) == 1
+    @test logccdf_ad_safe(d, 5.005) < -1.0e200
+    @test isfinite(logccdf_ad_safe(d, 5.005))
+    @test logpdf_ad_safe(d, 5.005) < -1.0e200
+end
