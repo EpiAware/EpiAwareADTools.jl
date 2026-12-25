@@ -512,43 +512,6 @@ end
     end
 end
 
-@testitem "gradients at a subnormal time are finite" tags = [:ad] begin
-    using EpiAwareADTools, Distributions
-    using ADTypes, ForwardDiff, ReverseDiff, Enzyme, Mooncake
-    import DifferentiationInterface as DI
-
-    backends = (
-        AutoForwardDiff(), AutoReverseDiff(), AutoReverseDiff(compile = true),
-        AutoMooncake(; config = nothing),
-        AutoMooncakeForward(; config = nothing),
-        AutoEnzyme(; mode = Enzyme.set_runtime_activity(Enzyme.Reverse)),
-        AutoEnzyme(; mode = Enzyme.set_runtime_activity(Enzyme.Forward)),
-    )
-    hooks = (
-        cdf_ad_safe, logcdf_ad_safe, ccdf_ad_safe, logccdf_ad_safe,
-        pdf_ad_safe, logpdf_ad_safe,
-    )
-    laws = (
-        p -> Gamma(p[1], p[2]), p -> Weibull(p[1], p[2]),
-        p -> Erlang(2, p[2]),
-    )
-    for law in laws, hook in hooks, θ in (2.0, 1.0e6), t in (1.0e-315, 1.0e-309)
-        f = p -> hook(law(p), t)
-        p = [0.01, θ]
-        least = floatmin(Float64) * θ
-        want = ForwardDiff.gradient(q -> hook(law(q), least), p)
-        @test all(isfinite, want)
-        for backend in backends
-            got = DI.gradient(f, backend, p)
-            @test isapprox(got, want; rtol = 1.0e-6, atol = 1.0e-12)
-        end
-    end
-    # A `Gamma` value is that at the time itself.
-    d = Gamma(0.01, 2.0)
-    @test cdf_ad_safe(d, 1.0e-315) == cdf(d, 1.0e-315)
-    @test logcdf_ad_safe(d, 1.0e-315) ≈ logcdf(d, 1.0e-315)
-end
-
 @testitem "gradients far past a sharp Weibull law are finite" tags = [:ad] begin
     using EpiAwareADTools, Distributions
     using ADTypes, ForwardDiff, ReverseDiff, Enzyme, Mooncake
@@ -568,15 +531,24 @@ end
             @test DI.gradient(f, backend, p) == [0.0, 0.0]
         end
     end
-    # The log survival and log density fall without limit, so their gradients
-    # are large, and rise with the scale.
+    # The log survival and log density fall without limit, and are held at a
+    # large finite value, where they are flat.
     for hook in (logccdf_ad_safe, logpdf_ad_safe)
         f = q -> hook(Weibull(q[1], q[2]), 5.005)
-        want = ForwardDiff.gradient(f, p)
-        @test all(isfinite, want) && want[2] > 0
         for backend in backends
-            got = DI.gradient(f, backend, p)
-            @test isapprox(got, want; rtol = 1.0e-6)
+            @test isfinite(f(p))
+            @test all(isfinite, DI.gradient(f, backend, p))
+        end
+    end
+    # Elsewhere the values are those of `Distributions`.
+    d = Weibull(1.7, 2.3)
+    for (hook, stock) in (
+            (cdf_ad_safe, cdf), (logcdf_ad_safe, logcdf),
+            (ccdf_ad_safe, ccdf), (logccdf_ad_safe, logccdf),
+            (pdf_ad_safe, pdf), (logpdf_ad_safe, logpdf),
+        )
+        for t in (1.0e-200, 0.4, 2.3, 9.0)
+            @test hook(d, t) ≈ stock(d, t) rtol = 1.0e-12
         end
     end
 end

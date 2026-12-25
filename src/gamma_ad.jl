@@ -120,37 +120,6 @@ function _grad_p_a_series(
     return log(z) * P - S
 end
 
-# Below this time `x / θ` can be subnormal, where the derivative of its log,
-# the inverse, overflows. A `Gamma`, `Erlang` or `Weibull` law takes such a
-# time as this one, for its gradient and for its density.
-function _normal_point(θ::Real, x::Real)
-    v = _plain(x)
-    T = typeof(float(v))
-    0 < v < floatmin(T) * max(1, _plain(θ)) || return x
-    # `primal`, so that the floor passes no derivative back to the scale.
-    return oftype(float(x), floatmin(T) * max(1, primal(θ)))
-end
-
-# The time a `Weibull` law takes: the time itself but at the extremes, which
-# are handled out of line so that the usual call stays small.
-@inline function _weibull_point(θ::Real, α::Real, x::Real)
-    v = _plain(x)
-    s = _plain(θ)
-    # `log(r) <= r - 1`, so no power overflows while `α (r - 1) <= 500`.
-    v > 1.0e-30 && _plain(α) * (v - s) <= 500 * s && return x
-    return _extreme_weibull_point(θ, α, x)
-end
-
-# Far above its scale a `Weibull` law has all its mass below the time, and
-# `(x / θ)^α` overflows, as does its derivative. A time that far out is taken
-# as one where the power is large but finite.
-@noinline function _extreme_weibull_point(θ::Real, α::Real, x::Real)
-    y = _normal_point(θ, x)
-    shape = primal(α)
-    most = primal(θ) * exp((600 - log(max(1, shape))) / shape)
-    return most < _plain(y) < Inf ? oftype(float(y), most) : y
-end
-
 @doc """
 AD-safe Gamma CDF, `P(k, x/θ)`.
 
@@ -198,11 +167,6 @@ The non-positive-`x` branch returns zeros for the primal and all three
 partials, matching `_gamma_cdf`'s early-return behaviour.
 """
 function _gamma_cdf_value_and_partials(k::Real, θ::Real, x::Real)
-    y = _normal_point(θ, x)
-    if y !== x
-        _, dk, dθ, dx = _gamma_cdf_value_and_partials(k, θ, y)
-        return (_gamma_cdf(k, θ, x), dk, dθ, dx)
-    end
     if _beyond_scale(θ, x)
         T = float(promote_type(typeof(k), typeof(θ), typeof(x)))
         z = zero(T)
@@ -328,11 +292,6 @@ The `x <= 0` branch returns the same constant `(0, 0, 0, 0)`
 `log(Q(k, 0)) = log(1) = 0`.
 """
 function _gamma_logccdf_value_and_partials(k::Real, θ::Real, x::Real)
-    y = _normal_point(θ, x)
-    if y !== x
-        _, dk, dθ, dx = _gamma_logccdf_value_and_partials(k, θ, y)
-        return (_gamma_logccdf(k, θ, x), dk, dθ, dx)
-    end
     if _beyond_scale(θ, x)
         T = float(promote_type(typeof(k), typeof(θ), typeof(x)))
         z = zero(T)
