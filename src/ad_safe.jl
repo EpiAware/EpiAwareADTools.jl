@@ -243,18 +243,25 @@ function logcdf_ad_safe(dist::LogNormal, u::Real)
     end
 end
 
-# `(x / θ)^α`, which the Weibull formulas of `Distributions` share, held below
-# where its derivative overflows. Past the cap each result built on it is flat.
-# The cap is on the exponent, as the derivative of an infinite power is `NaN`
-# before any cap on the power could act.
-function _weibull_power(x::Real, α::Real, θ::Real)
-    e = α * log(x / θ)
-    return exp(min(e, log(floatmax(typeof(float(_plain(e))))) / 2))
+# Far above its scale a `Weibull` law has all its mass below the time, and
+# `(x / θ)^α` overflows, as does its derivative. A time that far out is taken
+# as one where the power is large but finite. `log(r) <= r - 1`, so nothing
+# overflows while `α (r - 1) <= 500`, the one test a usual call makes.
+@inline function _weibull_point(θ::Real, α::Real, x::Real)
+    s = _plain(θ)
+    _plain(α) * (_plain(x) - s) <= 500 * s && return x
+    return _far_weibull_point(θ, α, x)
+end
+
+@noinline function _far_weibull_point(θ::Real, α::Real, x::Real)
+    shape = primal(α)
+    most = primal(θ) * exp((600 - log(max(1, shape))) / shape)
+    return most < _plain(x) < Inf ? oftype(float(x), most) : x
 end
 
 function logcdf_ad_safe(dist::Weibull, u::Real)
     return _on_support(-Inf, 0, u, dist.α, dist.θ) do v, α, θ
-        log1mexp(-_weibull_power(v, α, θ))
+        logcdf(Weibull(α, θ; check_args = false), _weibull_point(θ, α, v))
     end
 end
 
@@ -389,7 +396,7 @@ end
 
 function cdf_ad_safe(dist::Weibull, u::Real)
     return _on_support(0, 1, u, dist.α, dist.θ) do v, α, θ
-        -expm1(-_weibull_power(v, α, θ))
+        cdf(Weibull(α, θ; check_args = false), _weibull_point(θ, α, v))
     end
 end
 
@@ -514,7 +521,7 @@ end
 
 function logccdf_ad_safe(dist::Weibull, u::Real)
     return _on_support(0, -Inf, u, dist.α, dist.θ) do v, α, θ
-        -_weibull_power(v, α, θ)
+        logccdf(Weibull(α, θ; check_args = false), _weibull_point(θ, α, v))
     end
 end
 
@@ -635,7 +642,7 @@ end
 
 function ccdf_ad_safe(dist::Weibull, u::Real)
     return _on_support(1, 0, u, dist.α, dist.θ) do v, α, θ
-        exp(-_weibull_power(v, α, θ))
+        ccdf(Weibull(α, θ; check_args = false), _weibull_point(θ, α, v))
     end
 end
 
@@ -762,7 +769,7 @@ _no_density(d::Union{Gamma, Erlang}, v) = _beyond_scale(d.θ, v)
 end
 
 @inline function _positive_logpdf(d, v::Real)
-    _has_density(d, v) && return _family_logpdf(d, v)
+    _has_density(d, v) && return logpdf(d, _density_point(d, v))
     return _edge_density(d, v)
 end
 
@@ -775,12 +782,8 @@ end
     return convert(S, -Inf)::S
 end
 
-# The stock log density, but for a Weibull with its power held as in the CDFs.
-_family_logpdf(d, v) = logpdf(d, v)
-function _family_logpdf(d::Weibull, v)
-    α, θ = d.α, d.θ
-    return log(α / θ) + xlogy(α - 1, v / θ) - _weibull_power(v, α, θ)
-end
+_density_point(d, v) = v
+_density_point(d::Weibull, v) = _weibull_point(d.θ, d.α, v)
 
 # Inside the support of a positive family, where its log density is its own.
 function _has_density(d, v::Real)
@@ -833,7 +836,7 @@ end
         return _replayed(_density_exp, _log_density(dist, t))
     T = _boundary_type(dist, t)
     _has_density(dist, t) &&
-        return _as_float(T, exp(_family_logpdf(dist, t)))
+        return _as_float(T, exp(logpdf(dist, _density_point(dist, t))))
     return _as_float(T, _density_exp(_edge_density(dist, t)))
 end
 

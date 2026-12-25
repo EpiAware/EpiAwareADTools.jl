@@ -532,7 +532,7 @@ end
         end
     end
     # The log survival and log density fall without limit, and are held at a
-    # large finite value, where they are flat.
+    # large finite value, with a finite gradient.
     for hook in (logccdf_ad_safe, logpdf_ad_safe)
         f = q -> hook(Weibull(q[1], q[2]), 5.005)
         for backend in backends
@@ -548,7 +548,7 @@ end
             (pdf_ad_safe, pdf), (logpdf_ad_safe, logpdf),
         )
         for t in (1.0e-200, 0.4, 2.3, 9.0)
-            @test hook(d, t) ≈ stock(d, t) rtol = 1.0e-12
+            @test hook(d, t) ≈ stock(d, t) rtol = 1.0e-14
         end
     end
 end
