@@ -131,18 +131,24 @@ function _normal_point(θ::Real, x::Real)
     return oftype(float(x), floatmin(T) * max(1, primal(θ)))
 end
 
+# The time a `Weibull` law takes: the time itself but at the extremes, which
+# are handled out of line so that the usual call stays small.
+@inline function _weibull_point(θ::Real, α::Real, x::Real)
+    v = _plain(x)
+    s = _plain(θ)
+    # `log(r) <= r - 1`, so no power overflows while `α (r - 1) <= 500`.
+    v > 1.0e-30 && _plain(α) * (v - s) <= 500 * s && return x
+    return _extreme_weibull_point(θ, α, x)
+end
+
 # Far above its scale a `Weibull` law has all its mass below the time, and
 # `(x / θ)^α` overflows, as does its derivative. A time that far out is taken
 # as one where the power is large but finite.
-function _weibull_point(θ::Real, α::Real, x::Real)
+@noinline function _extreme_weibull_point(θ::Real, α::Real, x::Real)
     y = _normal_point(θ, x)
-    v = _plain(y)
-    # `log(r) <= r - 1`, so nothing overflows below this, and the cap, which
-    # costs more, is not worked out.
-    _plain(α) * (v - _plain(θ)) > 500 * _plain(θ) || return y
     shape = primal(α)
     most = primal(θ) * exp((600 - log(max(1, shape))) / shape)
-    return most < v < Inf ? oftype(float(y), most) : y
+    return most < _plain(y) < Inf ? oftype(float(y), most) : y
 end
 
 @doc """

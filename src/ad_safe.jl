@@ -772,6 +772,11 @@ _density_point(d::Weibull, v) = _weibull_point(d.θ, d.α, v)
 
 _density(d, v) = exp(logpdf(d, _density_point(d, v)))
 
+# A reverse pass multiplies a density by the inverse of its time, which
+# overflows for one this large. In forward mode the slope is the density times
+# the slope of its log. Out of line, to keep the usual call small.
+@noinline _huge_density(d, v) = forward_differentiated(_density, d, v)
+
 # Inside the support of a positive family, where its log density is its own.
 function _has_density(d, v::Real)
     return _plain(v) > 0 && _plain(v) < Inf && !_no_density(d, v)
@@ -824,12 +829,7 @@ end
     T = _boundary_type(dist, t)
     if _has_density(dist, t)
         lp = logpdf(dist, _density_point(dist, t))
-        # A reverse pass multiplies a density by the inverse of its time,
-        # which overflows for one this large. In forward mode the slope is the
-        # density times the slope of its log.
-        huge = log(floatmax(typeof(float(_plain(lp))))) / 3
-        _plain(lp) > huge &&
-            return _as_float(T, forward_differentiated(_density, dist, t))
+        _plain(lp) > 200 && return _as_float(T, _huge_density(dist, t))
         return _as_float(T, exp(lp))
     end
     return _as_float(T, _density_exp(_edge_density(dist, t)))
