@@ -28,6 +28,46 @@ For any other distribution the hook falls straight through to the stock `Distrib
 
 ForwardDiff, ReverseDiff, Enzyme (forward and reverse), and Mooncake (forward and reverse), plus ChainRulesCore for packages that consume its rules. Each backend's derivative rule ships as a package extension loaded when the backend is present. The per-backend badges in the [README](https://github.com/EpiAware/EpiAwareADTools.jl#readme) track their status on every CI run.
 
+## Why is my Enzyme forward gradient wrong with a global?
+
+Enzyme forward can take an ordinary global as its own derivative, with no error. It happens when the global is passed by keyword, or put in a tuple or `NamedTuple`. Turning on runtime activity can hide an error and leave the wrong value.
+
+Here `D` is an ordinary global, passed by keyword in one function and by position in the other:
+
+```julia
+using EpiAwareADTools, Distributions, Enzyme, ForwardDiff
+
+D = 10.0
+by_keyword(p) = logpdf(truncated(LogNormal(p[1], p[2]); upper = D), 3.0)
+by_position(p) = logpdf(truncated(LogNormal(p[1], p[2]), nothing, D), 3.0)
+
+forward(f) = collect(only(Enzyme.gradient(Enzyme.Forward, f, [1.0, 0.5])))
+
+(
+    keyword = forward(by_keyword),
+    position = forward(by_position),
+    right = ForwardDiff.gradient(by_keyword, [1.0, 0.5]),
+)
+```
+
+```ansi
+(keyword = [0.39444915467243913, -1.8789833539007967], position = [0.4213756317934283, -1.8520568767798076], right = [0.4213756317934283, -1.8520568767798076])
+```
+
+Passing by position is not enough in general, as a tuple built from a global goes wrong too. With Enzyme forward, do not read data or settings from ordinary globals in the function you differentiate. Make them `const`, or build the function inside another one that takes them as arguments:
+
+```julia
+upper_truncated(D) = p -> logpdf(truncated(LogNormal(p[1], p[2]); upper = D), 3.0)
+
+forward(upper_truncated(D))
+```
+
+```ansi
+2-element Vector{Float64}:
+  0.4213756317934283
+ -1.8520568767798076
+```
+
 ## What do `primal` and `primal_distribution` do?
 
 They strip an AD wrapper back to its underlying value, so a hyperparameter that should not be differentiated stays off the tape. `primal` reduces a wrapped scalar; `primal_distribution` rebuilds a distribution from primal parameters:
