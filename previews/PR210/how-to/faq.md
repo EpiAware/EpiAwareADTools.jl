@@ -1,0 +1,129 @@
+# Frequently asked questions
+
+This page answers common questions about EpiAwareADTools.jl. If your question is not answered here, open a discussion on the [GitHub repository](https://github.com/EpiAware/EpiAwareADTools.jl).
+
+## What is this package for?
+
+It is the EpiAware org's shared home for automatic-differentiation safety machinery. Rather than each modelling package carrying its own copy of the same AD workaround, the workarounds live here once, each with a documented upstream target and a deletion condition. See [Charter and status](/tools/index#charter) for the full list and the plan to retire each entry.
+
+## When should I use `cdf_ad_safe` rather than `cdf`?
+
+Use it whenever you evaluate a `Gamma` CDF (or a log-CDF, survival, or density) inside a differentiable computation. The stock `cdf(::Gamma)` routes through `SpecialFunctions.gamma_inc`, which has no derivative in the shape parameter, so a gradient in the shape errors. `cdf_ad_safe` routes `Gamma` through an analytic derivative instead:
+
+```julia
+using EpiAwareADTools, Distributions, ForwardDiff
+
+ForwardDiff.gradient(θ -> cdf_ad_safe(Gamma(θ[1], θ[2]), 3.0), [2.0, 1.0])
+```
+
+```ansi
+2-element Vector{Float64}:
+ -0.19742541957920146
+ -0.44808361531077556
+```
+
+For any other distribution the hook falls straight through to the stock `Distributions` function, so it is always safe to reach for.
+
+## Why does a compiled ReverseDiff tape give a wrong value for a censored or truncated law?
+
+A compiled tape keeps the branches taken where it was recorded. `Distributions` picks a formula by value for a censored law at a bound, and for the mass of a truncated law, so a replay elsewhere can give `-Inf` or `NaN`. `logpdf_ad_safe` and `truncated_ad_safe` choose again on every replay, so use them in place of `logpdf` and `truncated`:
+
+```julia
+using ReverseDiff
+
+f(t) = logpdf_ad_safe(
+    censored(Normal(t[1], t[2]); lower = 0.0, upper = 2.5), 2.5
+)
+tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, [2.5, 1.0]))
+ReverseDiff.gradient!(zeros(2), tape, [0.1, 0.1])
+```
+
+```ansi
+2-element Vector{Float64}:
+  240.4152323073574
+ 5769.965575376576
+```
+
+## Which backends are supported?
+
+ForwardDiff, ReverseDiff, Enzyme (forward and reverse), and Mooncake (forward and reverse), plus ChainRulesCore for packages that consume its rules. Each backend's derivative rule ships as a package extension loaded when the backend is present. The per-backend badges in the [README](https://github.com/EpiAware/EpiAwareADTools.jl#readme) track their status on every CI run.
+
+## Why is my Enzyme forward gradient wrong with a global?
+
+Enzyme forward can take an ordinary global as its own derivative, with no error. It happens when the global is passed by keyword, or put in a tuple or `NamedTuple`. Turning on runtime activity can hide an error and leave the wrong value.
+
+Here `D` is an ordinary global, passed by keyword in one function and by position in the other:
+
+```julia
+using EpiAwareADTools, Distributions, Enzyme, ForwardDiff
+
+D = 10.0
+by_keyword(p) = logpdf(truncated(LogNormal(p[1], p[2]); upper = D), 3.0)
+by_position(p) = logpdf(truncated(LogNormal(p[1], p[2]), nothing, D), 3.0)
+
+forward(f) = collect(only(Enzyme.gradient(Enzyme.Forward, f, [1.0, 0.5])))
+
+(
+    keyword = forward(by_keyword),
+    position = forward(by_position),
+    right = ForwardDiff.gradient(by_keyword, [1.0, 0.5]),
+)
+```
+
+```ansi
+(keyword = [0.39444915467243913, -1.8789833539007967], position = [0.4213756317934283, -1.8520568767798076], right = [0.4213756317934283, -1.8520568767798076])
+```
+
+Passing by position is not enough in general, as a tuple built from a global goes wrong too. With Enzyme forward, do not read data or settings from ordinary globals in the function you differentiate. Make them `const`, or build the function inside another one that takes them as arguments:
+
+```julia
+upper_truncated(D) = p -> logpdf(truncated(LogNormal(p[1], p[2]); upper = D), 3.0)
+
+forward(upper_truncated(D))
+```
+
+```ansi
+2-element Vector{Float64}:
+  0.4213756317934283
+ -1.8520568767798076
+```
+
+## What do `primal` and `primal_distribution` do?
+
+They strip an AD wrapper back to its underlying value, so a hyperparameter that should not be differentiated stays off the tape. `primal` reduces a wrapped scalar; `primal_distribution` rebuilds a distribution from primal parameters:
+
+```julia
+using EpiAwareADTools, Distributions
+using EpiAwareADTools: primal, primal_distribution
+
+primal(3.0), primal_distribution(Gamma(2.0, 1.5))
+```
+
+```ansi
+(3.0, Gamma(2.0, 1.5))
+```
+
+A numeric integration window or a clamp location is a typical use: compute it on primal values so the bound is a non-differentiated constant on every backend. See [Tape-strip: `primal`](/tools/tape-strip#tape-strip) for the backend details.
+
+## Can I add a hook for my own distribution type?
+
+Yes. The hooks are extension points: add a method of `cdf_ad_safe` (and companions) for your component type in your own package. The generic fall-through means you only add methods for the types whose stock evaluation is not AD-safe. See [Adding a workaround](/developer/adding-a-tool#adding-a-tool) for the contract.
+
+## Why does the package exist as a separate package?
+
+So the same fix is not duplicated across ConvolvedDistributions.jl, CensoredDistributions.jl, and other consumers, and so each fix has one documented owner. When an upstream fix lands, the matching entry is removed here rather than left to rot in several places.
+
+## How do I cite EpiAwareADTools?
+
+See the citation section of the [README](https://github.com/EpiAware/EpiAwareADTools.jl#supporting-and-citing).
+
+## I want to contribute to development
+
+See the [Contributing guide](/developer/contributing#developer-contributing) and [Developer FAQ](/developer/faq#developer-faq) for development-specific questions and guidelines.
+
+## Getting help
+
+Still have questions?
+- **Usage questions**: the [Julia Discourse](https://discourse.julialang.org/) (the SciML or usage categories) or the [epinowcast community forum](https://community.epinowcast.org), our home for epidemiological modelling questions
+
+- **Bug reports and feature requests**: [GitHub Issues](https://github.com/EpiAware/EpiAwareADTools.jl/issues)
