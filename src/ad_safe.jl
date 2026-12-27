@@ -243,9 +243,25 @@ function logcdf_ad_safe(dist::LogNormal, u::Real)
     end
 end
 
+# Far above its scale a `Weibull` law has all its mass below the time, and
+# `(x / θ)^α` overflows, as does its derivative. A time that far out is taken
+# as one where the power is large but finite. `log(r) <= r - 1`, so nothing
+# overflows while `α (r - 1) <= 500`, the one test a usual call makes.
+@inline function _weibull_point(θ::Real, α::Real, x::Real)
+    s = _plain(θ)
+    _plain(α) * (_plain(x) - s) <= 500 * s && return x
+    return _far_weibull_point(θ, α, x)
+end
+
+@noinline function _far_weibull_point(θ::Real, α::Real, x::Real)
+    shape = primal(α)
+    most = primal(θ) * exp((600 - log(max(1, shape))) / shape)
+    return most < _plain(x) < Inf ? oftype(float(x), most) : x
+end
+
 function logcdf_ad_safe(dist::Weibull, u::Real)
     return _on_support(-Inf, 0, u, dist.α, dist.θ) do v, α, θ
-        logcdf(Weibull(α, θ; check_args = false), v)
+        logcdf(Weibull(α, θ; check_args = false), _weibull_point(θ, α, v))
     end
 end
 
@@ -380,7 +396,7 @@ end
 
 function cdf_ad_safe(dist::Weibull, u::Real)
     return _on_support(0, 1, u, dist.α, dist.θ) do v, α, θ
-        cdf(Weibull(α, θ; check_args = false), v)
+        cdf(Weibull(α, θ; check_args = false), _weibull_point(θ, α, v))
     end
 end
 
@@ -505,7 +521,7 @@ end
 
 function logccdf_ad_safe(dist::Weibull, u::Real)
     return _on_support(0, -Inf, u, dist.α, dist.θ) do v, α, θ
-        logccdf(Weibull(α, θ; check_args = false), v)
+        logccdf(Weibull(α, θ; check_args = false), _weibull_point(θ, α, v))
     end
 end
 
@@ -626,7 +642,7 @@ end
 
 function ccdf_ad_safe(dist::Weibull, u::Real)
     return _on_support(1, 0, u, dist.α, dist.θ) do v, α, θ
-        ccdf(Weibull(α, θ; check_args = false), v)
+        ccdf(Weibull(α, θ; check_args = false), _weibull_point(θ, α, v))
     end
 end
 
@@ -753,7 +769,7 @@ _no_density(d::Union{Gamma, Erlang}, v) = _beyond_scale(d.θ, v)
 end
 
 @inline function _positive_logpdf(d, v::Real)
-    _has_density(d, v) && return logpdf(d, v)
+    _has_density(d, v) && return logpdf(d, _density_point(d, v))
     return _edge_density(d, v)
 end
 
@@ -765,6 +781,9 @@ end
     _plain(v) == 0 && return convert(S, _logpdf_at_zero(d, v))::S
     return convert(S, -Inf)::S
 end
+
+_density_point(d, v) = v
+_density_point(d::Weibull, v) = _weibull_point(d.θ, d.α, v)
 
 # Inside the support of a positive family, where its log density is its own.
 function _has_density(d, v::Real)
@@ -816,7 +835,8 @@ end
     _holds_tape((dist, t)) &&
         return _replayed(_density_exp, _log_density(dist, t))
     T = _boundary_type(dist, t)
-    _has_density(dist, t) && return _as_float(T, exp(logpdf(dist, t)))
+    _has_density(dist, t) &&
+        return _as_float(T, exp(logpdf(dist, _density_point(dist, t))))
     return _as_float(T, _density_exp(_edge_density(dist, t)))
 end
 

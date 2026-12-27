@@ -9,11 +9,11 @@
 _underflow_floor(::Type{T}) where {T <: AbstractFloat} = sqrt(floatmin(T))
 
 # Number of terms a positive series with leading term ratio `ρ` needs to reach
-# machine precision. The ratio approaches one for large shapes, so a fixed cap
-# would truncate silently.
+# machine precision. The ratio approaches one for large shapes, where the cap
+# of a million terms bounds the time one call takes.
 function _series_budget(ρ::Real)
     ρ < 1 || return 100_000
-    return clamp(ceil(Int, 50 / -log(ρ)), 100_000, 100_000_000)
+    return clamp(ceil(Int, 50 / -log(ρ)), 100_000, 1_000_000)
 end
 
 @doc """
