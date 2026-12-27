@@ -87,6 +87,23 @@ right = ForwardDiff.gradient(by_keyword, [1.0, 0.5]) # hide
 nothing # hide
 ```
 
+## Why is my gradient `NaN` for a law truncated below its start?
+
+A lower bound below the start of a law, such as `lower = 0` for a shifted delay, makes `Distributions` take the log CDF where it is `-Inf`.
+`truncated` then gives `NaN` gradients on ForwardDiff, ReverseDiff and Enzyme forward, though the value is right.
+`truncated_ad_safe` takes the same arguments and gives the gradient:
+
+```@example faq
+using ForwardDiff, Distributions, EpiAwareADTools
+
+stock(θ) = logpdf(truncated(Exponential(θ[1]) + θ[2]; lower = 0.0), 3.0)
+safe(θ) = logpdf(
+    truncated_ad_safe(Exponential(θ[1]) + θ[2]; lower = 0.0), 3.0
+)
+x = [2.0, 1.0]
+(ForwardDiff.gradient(stock, x), ForwardDiff.gradient(safe, x))
+```
+
 ## What do `primal` and `primal_distribution` do?
 
 They strip an AD wrapper back to its underlying value, so a hyperparameter that should not be differentiated stays off the tape.
