@@ -540,15 +540,78 @@ end
             @test all(isfinite, DI.gradient(f, backend, p))
         end
     end
-    # Elsewhere the values are those of `Distributions`.
+    # Elsewhere the values are those of `Distributions`, taken in `BigFloat`
+    # as `(t / θ)^α` underflows in `Float64` at the first time.
     d = Weibull(1.7, 2.3)
+    exact = Weibull(big(1.7), big(2.3))
     for (hook, stock) in (
             (cdf_ad_safe, cdf), (logcdf_ad_safe, logcdf),
             (ccdf_ad_safe, ccdf), (logccdf_ad_safe, logccdf),
             (pdf_ad_safe, pdf), (logpdf_ad_safe, logpdf),
         )
         for t in (1.0e-200, 0.4, 2.3, 9.0)
-            @test hook(d, t) ≈ stock(d, t) rtol = 1.0e-14
+            @test hook(d, t) ≈ Float64(stock(exact, big(t))) rtol = 1.0e-14
+        end
+    end
+end
+
+@testitem "Weibull and LogLogistic hooks far into their tails" tags = [
+    :ad, :forwarddiff, :reversediff_tape, :mooncake_reverse, :enzyme_reverse,
+    :mooncake_forward, :enzyme_forward,
+] begin
+    using EpiAwareADTools, Distributions
+    using ADTypes, ForwardDiff, ReverseDiff, Enzyme, Mooncake
+    import DifferentiationInterface as DI
+
+    backends = (
+        AutoForwardDiff(), AutoReverseDiff(), AutoReverseDiff(compile = true),
+        AutoMooncake(; config = nothing),
+        AutoMooncakeForward(; config = nothing),
+        AutoEnzyme(; mode = Enzyme.Reverse, function_annotation = Enzyme.Const),
+        AutoEnzyme(; mode = Enzyme.Forward, function_annotation = Enzyme.Const),
+    )
+    weibull(p) = Weibull(p[1], p[2]; check_args = false)
+    loglogistic(p) = LogLogistic(p[1], p[2]; check_args = false)
+
+    # `(x / θ)^α` underflows, so the log CDF is `α log(x / θ)`.
+    for x in (1.0e-30, 1.0e-3), backend in backends
+        f = p -> logcdf_ad_safe(weibull(p), x)
+        @test f([100.0, 9.9]) ≈ 100 * log(x / 9.9)
+        @test DI.gradient(f, backend, [100.0, 9.9]) ≈
+            [log(x / 9.9), -100 / 9.9]
+    end
+
+    # The CDF and density are flat where they round to zero or one.
+    cases = [
+        (cdf_ad_safe, 1.0e-9, 0.0), (cdf_ad_safe, 1.0e30, 1.0),
+        (ccdf_ad_safe, 1.0e-30, 1.0), (ccdf_ad_safe, 1.0e30, 0.0),
+        (pdf_ad_safe, 1.0e-9, 0.0), (pdf_ad_safe, 1.0e30, 0.0),
+    ]
+    for (hook, x, want) in cases, backend in backends
+        f = p -> hook(loglogistic(p), x)
+        @test f([5.0, 38.0]) ≈ want atol = 1.0e-200
+        @test all(g -> abs(g) < 1.0e-200, DI.gradient(f, backend, [5.0, 38.0]))
+    end
+
+    # A compiled tape chooses the side of the median again on each replay.
+    for hook in (cdf_ad_safe, ccdf_ad_safe, pdf_ad_safe)
+        f = p -> hook(loglogistic(p), 2.0)
+        tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, [1.0, 3.0]))
+        for p in ([1.0, 3.0], [5.0, 38.0], [5.0, 900.0], [0.001, 900.0])
+            got = ReverseDiff.gradient!(similar(p), tape, p)
+            @test got ≈ ForwardDiff.gradient(f, p)
+            @test !any(isnan, got)
+        end
+    end
+
+    # `Float32` powers overflow far sooner.
+    for x in (100.0f0, 1.0f4), backend in (AutoForwardDiff(), AutoReverseDiff())
+        for hook in (
+                cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe,
+                pdf_ad_safe, logpdf_ad_safe,
+            )
+            f = p -> hook(weibull(p), x)
+            @test !any(isnan, DI.gradient(f, backend, Float32[100, 9.9]))
         end
     end
 end
