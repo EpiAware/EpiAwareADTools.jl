@@ -247,6 +247,8 @@ end
 # step: a float times or divided into an integer range goes through it. Base
 # rounds both to fractions there, so Enzyme's own derivative is zero with no
 # error. The tangent is the range of the tangents, laid out as the primal is.
+# Remove once Enzyme differentiates this function itself; its own method of the
+# same signature would be overwritten here, which precompilation rejects.
 function _range_tangent(r::StepRangeLen{T, R, S}, da, dstep) where {T, R, S}
     ref = R(da + (r.offset - 1) * dstep)
     return typeof(r)(ref, S(dstep), r.len, r.offset)
@@ -327,7 +329,9 @@ _cotangent(::Const, grads::Tuple{Any}) = nothing
 # `Base.range_start_stop_length`, behind `range(start, stop; length)`. Enzyme
 # has its own rules, which negate the start's derivative in forward mode and
 # take the range to hold its start first, which one crossing zero does not.
-# These are narrower, in the length being constant, so they take its place.
+# These are narrower, in the length being constant, so they take its place
+# without overwriting a method of Enzyme's. Remove them once Enzyme's rules
+# agree with ForwardDiff: until then a fix there is shadowed by these.
 function EnzymeRules.forward(
         config::FwdConfig, func::Const{typeof(Base.range_start_stop_length)},
         ::Type{<:Enzyme.Annotation}, start::Enzyme.Annotation{T},
