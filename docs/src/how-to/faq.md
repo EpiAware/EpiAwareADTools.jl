@@ -49,6 +49,7 @@ The per-backend badges in the [README](https://github.com/EpiAware/EpiAwareADToo
 
 Update Enzyme to 0.13.228 or later before running chains on threads, as earlier versions can crash Julia or silently give wrong gradients when gradients run on several threads.
 Check the version you have with `using Enzyme; pkgversion(Enzyme)`.
+On Julia 1.12 parallel chains with Enzyme can still crash on the newest version, so use Julia 1.13 or Mooncake there.
 
 ## [Why is my Enzyme forward gradient wrong with a global?](@id enzyme-globals)
 
