@@ -59,7 +59,7 @@ julia> EpiAwareADTools.primal(3.0)
 # package's own internals from here.
 using Distributions: Distributions, Exponential, Gamma, Beta,
     Normal, LogNormal, Weibull, TDist, Skellam, Erlang, InverseGamma, Chi,
-    Chisq,
+    Chisq, LogLogistic,
     BetaPrime, FDist, Continuous, Truncated, UnivariateDistribution,
     ContinuousUnivariateDistribution,
     DiscreteUnivariateDistribution, Poisson, NegativeBinomial, Binomial,
@@ -68,6 +68,7 @@ using Distributions: Distributions, Exponential, Gamma, Beta,
     censored
 
 using SpecialFunctions: gamma_inc, loggamma, digamma, beta_inc, logbeta
+using LogExpFunctions: log1mexp
 using LinearAlgebra: LinearAlgebra, tril
 
 # DocStringExtensions symbols for the @template conventions registered by
