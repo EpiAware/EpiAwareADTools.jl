@@ -45,6 +45,11 @@ ForwardDiff, ReverseDiff, Enzyme (forward and reverse), and Mooncake (forward an
 Each backend's derivative rule ships as a package extension loaded when the backend is present.
 The per-backend badges in the [README](https://github.com/EpiAware/EpiAwareADTools.jl#readme) track their status on every CI run.
 
+## Which Enzyme version do I need to run chains on threads?
+
+Update Enzyme to 0.13.228 or later before running chains on threads, as earlier versions can crash Julia or silently give wrong gradients when gradients run on several threads.
+Check the version you have with `using Enzyme; pkgversion(Enzyme)`.
+
 ## [Why is my Enzyme forward gradient wrong with a global?](@id enzyme-globals)
 
 Enzyme forward can take an ordinary global as its own derivative, with no error.
