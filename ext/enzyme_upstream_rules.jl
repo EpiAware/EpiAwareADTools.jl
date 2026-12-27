@@ -18,9 +18,8 @@ EnzymeRules.@easy_rule(
 EnzymeRules.@easy_rule(
     gamma_inc(a::Real, x::Real, ind::Integer),
     @setup(
-        _vp = _gamma_cdf_value_and_partials(a, one(a), x),
-        da = _vp[2],
-        dx = _vp[4],
+        da = MeasureBase._gamma_cdf_dshape(a, x),
+        dx = pdf(Gamma(a, one(a)), x),
     ),
     (da, dx, @Constant),
     (-da, -dx, @Constant)
@@ -32,7 +31,5 @@ EnzymeRules.@easy_rule(
 # `EnzymeSpecialFunctionsExt` ships no `gamma` rule and instead mis-lowers
 # `gamma(x)` to the `loggamma` known-op, returning `ψ(x)` — wrong by a factor
 # of `Γ(x)` in both modes (an upstream Enzyme bug). The
-# `_gamma_cdf_value_and_partials` helper calls `pdf(Gamma(...))`, which uses
-# `gamma` outside the `_gamma_cdf` rule, so this keeps the shape partial
-# correct.
+# stock `Gamma` density calls it.
 EnzymeRules.@easy_rule(gamma(x::Real), (Ω * digamma(x),))

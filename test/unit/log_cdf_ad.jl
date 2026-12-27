@@ -48,66 +48,6 @@ end
         EpiAwareADTools._beta_logcdf(60.0, 2.0, 0.7) rtol = 1.0e-12
 end
 
-@testitem "log-space value_and_partials match finite differences" begin
-    using EpiAwareADTools
-
-    function fd(f, args...; h = 1.0e-6)
-        out = zeros(length(args))
-        for i in eachindex(args)
-            up = collect(args)
-            dn = collect(args)
-            δ = h * max(1, abs(args[i]))
-            up[i] += δ
-            dn[i] -= δ
-            out[i] = (f(up...) - f(dn...)) / (2δ)
-        end
-        return out
-    end
-
-    for (f, vp, args) in (
-            (
-                EpiAwareADTools._gamma_logcdf,
-                EpiAwareADTools._gamma_logcdf_value_and_partials,
-                (60.0, 1.0, 1.0e-8),
-            ),
-            (
-                EpiAwareADTools._beta_logcdf,
-                EpiAwareADTools._beta_logcdf_value_and_partials,
-                (60.0, 2.0, 1.0e-8),
-            ),
-            (
-                EpiAwareADTools._beta_logccdf,
-                EpiAwareADTools._beta_logccdf_value_and_partials,
-                (2.0, 60.0, 1 - 1.0e-8),
-            ),
-        )
-        v, ∂... = vp(args...)
-        @test v ≈ f(args...)
-        @test all(isfinite, ∂)
-    end
-
-    # Moderate regime, where central differences are accurate.
-    for (f, vp, args) in (
-            (
-                EpiAwareADTools._gamma_logcdf,
-                EpiAwareADTools._gamma_logcdf_value_and_partials,
-                (3.0, 1.5, 2.0),
-            ),
-            (
-                EpiAwareADTools._beta_logcdf,
-                EpiAwareADTools._beta_logcdf_value_and_partials,
-                (2.0, 3.0, 0.4),
-            ),
-            (
-                EpiAwareADTools._beta_logccdf,
-                EpiAwareADTools._beta_logccdf_value_and_partials,
-                (2.0, 3.0, 0.8),
-            ),
-        )
-        _, ∂... = vp(args...)
-        @test collect(∂) ≈ fd(f, args...) rtol = 1.0e-5
-    end
-end
 
 @testitem "log-space evaluators are type stable" begin
     using EpiAwareADTools: _gamma_logcdf, _beta_logcdf, _beta_logccdf
@@ -120,23 +60,6 @@ end
     end
 end
 
-@testitem "log-space series do not truncate at large shapes" begin
-    using EpiAwareADTools
-    using SpecialFunctions: gamma_inc
-
-    # The probability is near 1e-160: representable, below the series floor,
-    # and the series needs more terms than a fixed cap would allow.
-    k = 1.0e11
-    x = k - 9.0e6
-    @test EpiAwareADTools._gamma_logcdf(k, 1.0, x) ≈
-        log(gamma_inc(k, x)[1]) rtol = 1.0e-4
-
-    # The value the AD rules see is the value of the non-AD path.
-    α = 1.0e12
-    xb = 0.5 - 19.5 * 0.5 / sqrt(2α + 1)
-    @test first(EpiAwareADTools._beta_logcdf_value_and_partials(α, α, xb)) ==
-        EpiAwareADTools._beta_logcdf(α, α, xb)
-end
 
 @testitem "Gamma log survival past underflow at a large shape" begin
     using EpiAwareADTools: _gamma_logccdf

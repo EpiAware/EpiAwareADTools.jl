@@ -67,6 +67,7 @@ using Distributions: Distributions, Exponential, Gamma, Beta,
     partype, shape, scale, pdf, logpdf, cdf, logcdf, ccdf, logccdf, quantile,
     censored
 
+using MeasureBase: MeasureBase, smf, csmf, logsmf, logcsmf
 using SpecialFunctions: gamma_inc, loggamma, digamma, beta_inc, logbeta
 using LinearAlgebra: LinearAlgebra, tril
 
@@ -100,17 +101,8 @@ public track_rrule
 # Tape-strip helpers: reduce an AD-wrapped scalar/distribution to its primal.
 include("map_params.jl")
 include("primal.jl")
-# Gamma-CDF analytic derivative machinery (internal): the series shape
-# partial, the AD-safe `_gamma_cdf`, and the shared value-and-partials helper
-# the per-backend extensions consume.
-include("gamma_ad.jl")
-# Beta-CDF analytic derivative machinery (internal): the continued-fraction
-# shape partials, the AD-safe `_beta_cdf`, and the shared value-and-partials
-# helper the per-backend extensions consume.
-include("beta_ad.jl")
-# Log-space Gamma and Beta CDFs and the Beta log survival, for the regime where
-# the probability underflows.
-include("log_cdf_ad.jl")
+include("replayed.jl")
+include("measure_tails.jl")
 # Student-t CDF machinery (internal): `_t_cdf` and its log/survival
 # companions, composed over `_beta_cdf` so they inherit its per-backend rules
 # rather than carrying their own.
@@ -128,7 +120,6 @@ include("count_cdfs.jl")
 # The user-facing differentiation opt-out: _NonDifferentiable/nondifferentiable.
 include("nondifferentiable.jl")
 include("track_rrule.jl")
-include("replayed.jl")
 include("forward_differentiated.jl")
 include("edges.jl")
 # The streaming log-sum-exp accumulator over an unbounded discrete support.

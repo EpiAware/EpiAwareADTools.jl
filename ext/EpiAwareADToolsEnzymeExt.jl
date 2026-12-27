@@ -1,19 +1,15 @@
 module EpiAwareADToolsEnzymeExt
 
-using EpiAwareADTools: primal, _gamma_cdf, _gamma_cdf_value_and_partials,
-    _gamma_logccdf, _gamma_logccdf_value_and_partials,
-    _gamma_logcdf, _gamma_logcdf_value_and_partials,
-    _beta_logcdf, _beta_logcdf_value_and_partials,
-    _beta_logccdf, _beta_logccdf_value_and_partials,
-    _beta_cdf, _beta_cdf_value_and_partials,
-    _skellam_cdf, _skellam_cdf_value_and_partials,
+using EpiAwareADTools: primal, _skellam_cdf, _skellam_cdf_value_and_partials,
     _NonDifferentiable, matrix_exp, matrix_expm1, matrix_exp_frechet
 using EpiAwareADTools: EpiAwareADTools
 using Enzyme: Enzyme, BatchDuplicated, Const, Duplicated
 using Enzyme.EnzymeRules: EnzymeRules, AugmentedReturn, FwdConfig,
     RevConfigWidth, needs_primal, needs_shadow
 using LinearAlgebra: dot
+using Distributions: Gamma, pdf
 using LogExpFunctions: xlog1py
+using EpiAwareADTools: MeasureBase
 using SpecialFunctions: gamma, gamma_inc, digamma
 
 # `primal` is a tape-strip returning a non-differentiable primal value, so it is
@@ -31,94 +27,7 @@ EnzymeRules.inactive(::typeof(primal), args...) = nothing
 # captured value's contribution (see `nondifferentiable`'s docstring).
 EnzymeRules.inactive(::_NonDifferentiable, args...) = nothing
 
-# `EnzymeRules.@easy_rule` expands into both the reverse-mode
-# (`augmented_primal` / `reverse`) and forward-mode (`forward`) rules for
-# `_gamma_cdf`. The analytical (dk, dθ, dx) come from
-# `_gamma_cdf_value_and_partials` in `src/gamma_ad.jl`, the single
-# source-of-truth helper shared with the ChainRules rrule and the ForwardDiff
-# Dual path. Routing `_gamma_cdf` through this rule avoids Enzyme
-# differentiating `SpecialFunctions.gamma_inc` directly.
-EnzymeRules.@easy_rule(
-    _gamma_cdf(k::Real, θ::Real, x::Real),
-    @setup(
-        _vp = _gamma_cdf_value_and_partials(k, θ, x),
-        dk = _vp[2],
-        dθ = _vp[3],
-        dx = _vp[4],
-    ),
-    (dk, dθ, dx)
-)
-
-# `EnzymeRules.@easy_rule` for `_gamma_logccdf`, the `_gamma_cdf` rule's
-# log-space survival counterpart. The analytical (dk, dθ, dx) come from
-# `_gamma_logccdf_value_and_partials` in `src/gamma_ad.jl`, the same
-# source-of-truth helper the ChainRules rrule and the ForwardDiff Dual path
-# use.
-EnzymeRules.@easy_rule(
-    _gamma_logccdf(k::Real, θ::Real, x::Real),
-    @setup(
-        _vp = _gamma_logccdf_value_and_partials(k, θ, x),
-        dk = _vp[2],
-        dθ = _vp[3],
-        dx = _vp[4],
-    ),
-    (dk, dθ, dx)
-)
-
 include("enzyme_upstream_rules.jl")
-
-# `EnzymeRules.@easy_rule` for the log-space CDFs `_gamma_logcdf`,
-# `_beta_logcdf` and `_beta_logccdf`, with the partials from the matching
-# `_value_and_partials` helpers in `src/log_cdf_ad.jl`.
-EnzymeRules.@easy_rule(
-    _gamma_logcdf(k::Real, θ::Real, x::Real),
-    @setup(
-        _vp = _gamma_logcdf_value_and_partials(k, θ, x),
-        dk = _vp[2],
-        dθ = _vp[3],
-        dx = _vp[4],
-    ),
-    (dk, dθ, dx)
-)
-EnzymeRules.@easy_rule(
-    _beta_logcdf(α::Real, β::Real, x::Real),
-    @setup(
-        _vp = _beta_logcdf_value_and_partials(α, β, x),
-        dα = _vp[2],
-        dβ = _vp[3],
-        dx = _vp[4],
-    ),
-    (dα, dβ, dx)
-)
-EnzymeRules.@easy_rule(
-    _beta_logccdf(α::Real, β::Real, x::Real),
-    @setup(
-        _vp = _beta_logccdf_value_and_partials(α, β, x),
-        dα = _vp[2],
-        dβ = _vp[3],
-        dx = _vp[4],
-    ),
-    (dα, dβ, dx)
-)
-
-# `EnzymeRules.@easy_rule` for `_beta_cdf`, the `_gamma_cdf` rule's
-# counterpart. The analytical (dα, dβ, dx) come from
-# `_beta_cdf_value_and_partials` in `src/beta_ad.jl`, the same
-# source-of-truth helper the ChainRules rrule and the ForwardDiff Dual path
-# use. Routing `_beta_cdf` through this rule avoids Enzyme differentiating
-# `SpecialFunctions.beta_inc` directly, and, since Enzyme never traces into
-# the helper, the `gamma(x)` mis-lowering noted above cannot affect the
-# `pdf(Beta(...))` call it makes for `dx` either.
-EnzymeRules.@easy_rule(
-    _beta_cdf(α::Real, β::Real, x::Real),
-    @setup(
-        _vp = _beta_cdf_value_and_partials(α, β, x),
-        dα = _vp[2],
-        dβ = _vp[3],
-        dx = _vp[4],
-    ),
-    (dα, dβ, dx)
-)
 
 # `EnzymeRules.@easy_rule` for `_skellam_cdf(μ1, μ2, k)`. Avoiding Enzyme's
 # direct traversal of `nchisqcdf`'s Rmath foreigncall keeps `cdf_ad_safe` /

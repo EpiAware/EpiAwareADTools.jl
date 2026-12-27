@@ -4,8 +4,7 @@ import EpiAwareADTools: primal, track_rrule, primal_distribution,
     _primal_quantile, _replayed, _is_taped, _held_on_tape,
     _holds_tape,
     _on_tape, _parameters, _with_parameters,
-    _value_and_columns, _among, _refuse_replay, _gamma_cdf, _gamma_logccdf,
-    _beta_cdf, _skellam_cdf, _gamma_logcdf, _beta_logcdf, _beta_logccdf,
+    _value_and_columns, _among, _refuse_replay, _skellam_cdf,
     matrix_exp, matrix_expm1, psd_sqrt, matrix_exp_scaled, _exp_scaled_packed,
     truncated_ad_safe
 using ChainRulesCore: ChainRulesCore
@@ -577,23 +576,6 @@ end
     )
     ReverseDiff.unseed!(instruction.output)
     return nothing
-end
-
-# One method per non-trivial subset of tracked and untracked arguments, on the
-# rules in `EpiAwareADToolsChainRulesCoreExt`.
-for f in (
-            :_gamma_cdf, :_gamma_logccdf, :_gamma_logcdf, :_beta_cdf,
-            :_beta_logcdf, :_beta_logccdf,
-        ),
-        (A, B, C) in (
-            (:TrackedReal, :TrackedReal, :TrackedReal),
-            (:TrackedReal, :TrackedReal, :Real),
-            (:TrackedReal, :Real, :TrackedReal),
-            (:Real, :TrackedReal, :TrackedReal), (:TrackedReal, :Real, :Real),
-            (:Real, :TrackedReal, :Real), (:Real, :Real, :TrackedReal),
-        )
-
-    @eval $f(a::$A, b::$B, x::$C) = track_rrule($f, a, b, x)
 end
 
 function _skellam_cdf(μ1::TrackedReal, μ2::TrackedReal, k::Integer)
