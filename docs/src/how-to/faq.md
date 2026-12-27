@@ -87,6 +87,22 @@ right = ForwardDiff.gradient(by_keyword, [1.0, 0.5]) # hide
 nothing # hide
 ```
 
+## [Why is my Enzyme gradient zero with a scaled integer range?](@id enzyme-ranges)
+
+Without this package loaded, Enzyme gives a zero gradient, with no error, for a fitted number times or divided into an integer range, such as `r .* (1:40)`.
+It happens where the number is a simple fraction, such as 0.05 or 1.2, because Base then builds the range from integers.
+`range(start, stop; length)` also has a wrong gradient in `start`.
+EpiAwareADTools has a rule for each, so loading it is enough:
+
+```@example faq
+using EpiAwareADTools, Enzyme
+
+total(r) = sum(abs2, collect(r[1] .* (1:40)))
+Enzyme.gradient(Enzyme.Reverse, total, [0.05])
+```
+
+Without the package, write the days as a vector, as in `r .* collect(1:40)`.
+
 ## Why is my gradient `NaN` for a law truncated below its start?
 
 A lower bound below the start of a law, such as `lower = 0` for a shifted delay, makes `Distributions` take the log CDF where it is `-Inf`.
