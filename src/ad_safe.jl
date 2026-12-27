@@ -246,22 +246,63 @@ end
 # Far above its scale a `Weibull` law has all its mass below the time, and
 # `(x / θ)^α` overflows, as does its derivative. A time that far out is taken
 # as one where the power is large but finite. `log(r) <= r - 1`, so nothing
-# overflows while `α (r - 1) <= 500`, the one test a usual call makes.
+# overflows while `α (r - 1) <= near`, the one test a usual call makes.
 @inline function _weibull_point(θ::Real, α::Real, x::Real)
     s = _plain(θ)
-    _plain(α) * (_plain(x) - s) <= 500 * s && return x
+    px = _plain(x)
+    near = first(_power_limits(typeof(float(px - s))))
+    _plain(α) * (px - s) <= near * s && return x
     return _far_weibull_point(θ, α, x)
 end
 
+# The largest powers safe to leave alone, and to bring a far time back to.
+@inline _power_limits(::Type) = (500, 600)
+@inline _power_limits(::Type{Float32}) = (60, 75)
+
 @noinline function _far_weibull_point(θ::Real, α::Real, x::Real)
     shape = primal(α)
-    most = primal(θ) * exp((600 - log(max(1, shape))) / shape)
+    far = last(_power_limits(typeof(float(_plain(x) - _plain(θ)))))
+    most = primal(θ) * exp((far - log(max(1, shape))) / shape)
     return most < _plain(x) < Inf ? oftype(float(x), most) : x
 end
 
 function logcdf_ad_safe(dist::Weibull, u::Real)
     return _on_support(-Inf, 0, u, dist.α, dist.θ) do v, α, θ
-        logcdf(Weibull(α, θ; check_args = false), _weibull_point(θ, α, v))
+        w = _weibull_point(θ, α, v)
+        z = (w / θ)^α
+        # A power that underflows leaves `-Inf` with a `NaN` gradient, where
+        # the log CDF is the log of the power.
+        _plain(z) < floatmin(typeof(_plain(z))) && return α * log(w / θ)
+        return log1mexp(-z)
+    end
+end
+
+# `(x / α)^β` overflows far into one tail of a `LogLogistic` law, with a `NaN`
+# gradient. The power taken on the side of the median that `x` is on is at
+# most `1`.
+@inline function _loglogistic_power(α::Real, β::Real, x::Real)
+    below = _plain(x) < _plain(α)
+    return below, below ? (x / α)^β : (α / x)^β
+end
+
+function cdf_ad_safe(dist::LogLogistic, u::Real)
+    return _on_support(0, 1, u, dist.α, dist.β) do v, α, β
+        below, s = _loglogistic_power(α, β, v)
+        return (below ? s : one(s)) / (1 + s)
+    end
+end
+
+function ccdf_ad_safe(dist::LogLogistic, u::Real)
+    return _on_support(1, 0, u, dist.α, dist.β) do v, α, β
+        below, s = _loglogistic_power(α, β, v)
+        return (below ? one(s) : s) / (1 + s)
+    end
+end
+
+function pdf_ad_safe(dist::LogLogistic, t::Real)
+    return _on_support(0, 0, t, dist.α, dist.β) do v, α, β
+        _, s = _loglogistic_power(α, β, v)
+        return β / v * (s / (1 + s)^2)
     end
 end
 
