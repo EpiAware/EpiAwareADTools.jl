@@ -120,6 +120,16 @@ x = [2.0, 1.0]
 (ForwardDiff.gradient(stock, x), ForwardDiff.gradient(safe, x))
 ```
 
+## Why is the gradient of my Wren model many times slower than expected?
+
+A `@wren` model that reads a prior or data from a plain global, such as `share = Beta(49.5, 49.5)`, has slow gradients and gives no message.
+Declare the global `const`, or pass the value to the model as an argument.
+
+## Why does a list comprehension in my Wren model fail on Enzyme and Mooncake?
+
+A comprehension inside `@wren` that reads a parameter, such as `[a * i for i in 1:n]`, errors on both backends.
+Move that line into an ordinary function and call the function from the model.
+
 ## What do `primal` and `primal_distribution` do?
 
 They strip an AD wrapper back to its underlying value, so a hyperparameter that should not be differentiated stays off the tape.
