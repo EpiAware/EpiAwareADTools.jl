@@ -111,3 +111,18 @@ end
     @test safe_partype(Normal(d, 1.0)) <: ForwardDiff.Dual
     @test safe_partype(_Wrapper(Normal(d, 1.0), [1.0], "a")) <: ForwardDiff.Dual
 end
+
+@testitem "safe_partype infers through wrappers of a mixture" begin
+    using EpiAwareADTools: safe_partype
+    using Distributions: Gamma, MixtureModel, truncated, censored
+    using Test: @inferred
+
+    # The weights are `Float64`, so the mixture is too.
+    mixture = MixtureModel([Gamma(2.0f0, 1.0f0), Gamma(3.0f0, 1.0f0)])
+    for d in (
+            truncated(mixture; upper = 5.0f0), censored(mixture; upper = 5.0f0),
+            2.0f0 * mixture + 1.0f0,
+        )
+        @test @inferred(safe_partype(d)) === Float64
+    end
+end

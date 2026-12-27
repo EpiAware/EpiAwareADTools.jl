@@ -147,6 +147,16 @@ function safe_partype(d::Distributions.UnivariateMixture)
         eltype(Distributions.probs(d))
     )
 end
+# These ask `partype` of what they hold, which does not infer for a mixture.
+function safe_partype(d::Distributions.Truncated{<:Any, <:Any, T}) where {T}
+    return promote_type(safe_partype(d.untruncated), T)
+end
+function safe_partype(d::Distributions.Censored{<:Any, <:Any, T}) where {T}
+    return promote_type(safe_partype(d.uncensored), T)
+end
+function safe_partype(d::Distributions.AffineDistribution{T}) where {T}
+    return promote_type(safe_partype(d.ρ), T)
+end
 safe_partype(d::Real) = typeof(d)
 safe_partype(d::AbstractArray{T}) where {T <: Real} = T
 @inline safe_partype(d) = _fold_field_partypes(d, Val(fieldcount(typeof(d))))
