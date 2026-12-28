@@ -552,3 +552,26 @@ end
         @inferred _value_and_gradient(logpdf, make(p), make(p), (0.8,))
     end
 end
+
+@testitem "second derivatives through forward_differentiated" tags = [
+    :ad, :enzyme_reverse, :mooncake_reverse,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff
+    using ADTypes, Enzyme, Mooncake
+    import DifferentiationInterface as DI
+    using EpiAwareADTools: forward_differentiated
+
+    functions = (
+        p -> quantile_ad_safe(Gamma(p[1], p[2]), 0.6),
+        p -> forward_differentiated(logpdf_ad_safe, Gamma(p[1], p[2]), 0.7),
+    )
+    backends = (
+        AutoEnzyme(; mode = Enzyme.Reverse, function_annotation = Enzyme.Const),
+        AutoMooncake(; config = nothing),
+    )
+    p = [1.4, 0.6]
+    for f in functions, backend in backends
+        so = DI.SecondOrder(backend, AutoForwardDiff())
+        @test DI.hessian(f, so, p) ≈ ForwardDiff.hessian(f, p) rtol = 1.0e-7
+    end
+end

@@ -54,7 +54,8 @@ function forward_differentiated(
         return _on_tape(f, dist, map(_unwrap, args)...)
     # A law held in plain bits has a few scalar fields. Others, such as one
     # with array parameters, are differentiated by the backend as usual.
-    isbits(dist) && return _ruled(f, dist, args...)
+    isbits(dist) && _plain_numbers(typeof((dist, args))) &&
+        return _ruled(f, dist, args...)
     return _with_values(f, dist, args...)
 end
 
@@ -121,6 +122,18 @@ function _has_capture(@nospecialize(T), seen)
     isconcretetype(T) || return false
     push!(seen, T)
     return any(F -> _has_capture(F, seen), fieldtypes(T))
+end
+
+# Whether every number a type holds is a plain one. A dual number is not: the
+# rules differentiate a law's floats, so a second derivative, where an outer
+# ForwardDiff pass has put duals in the law, is left to the backend.
+@generated _plain_numbers(::Type{T}) where {T} = _only_plain(T)
+function _only_plain(@nospecialize(T))
+    T <: Union{AbstractFloat, Integer} && return true
+    T <: Real && return false
+    T <: AbstractArray && return _only_plain(eltype(T))
+    isconcretetype(T) || return true
+    return all(i -> _only_plain(fieldtype(T, i)), 1:fieldcount(T))
 end
 
 # Whether anything in `x` is on a ReverseDiff tape. It follows the fields, so
