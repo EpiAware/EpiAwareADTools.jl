@@ -72,3 +72,38 @@
         @test x ≈ a .+ da
     end
 end
+
+# The branch leaves Enzyme to find out at run time that `d` is the data, so the
+# rule gets the data as its own shadow.
+@testitem "a model's data are unchanged by a gradient" tags = [
+    :ad, :enzyme_reverse,
+] begin
+    using EpiAwareADTools, Distributions, Enzyme, ForwardDiff
+    using ADTypes: AutoEnzyme
+    import DifferentiationInterface
+    using DynamicPPL: DynamicPPL, @model, @addlogprob!
+    using LogDensityProblems: logdensity_and_gradient
+    using EpiAwareADTools: forward_differentiated
+
+    densities(d, x) = [logpdf(d, t) for t in x]
+    total(s, x) = sum(forward_differentiated(densities, Gamma(s, 1.0), x))
+    @model function fit(y)
+        s ~ LogNormal(0.0, 1.0)
+        d = s < 0 ? s .* y : y
+        @addlogprob! total(s, d)
+    end
+
+    y = [1.0, 2.0, 3.0]
+    held = copy(y)
+    mode = Enzyme.set_runtime_activity(Enzyme.Reverse)
+    density = DynamicPPL.LogDensityFunction(
+        fit(y), DynamicPPL.getlogjoint_internal;
+        adtype = AutoEnzyme(; mode, function_annotation = Enzyme.Const)
+    )
+    # The density takes `s` itself.
+    _, gradient = logdensity_and_gradient(density, [2.0])
+    @test gradient[1] ≈ ForwardDiff.derivative(
+        s -> logpdf(LogNormal(0.0, 1.0), s) + total(s, held), 2.0
+    )
+    @test y == held
+end
