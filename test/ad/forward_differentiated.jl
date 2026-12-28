@@ -502,4 +502,16 @@ end
     # The route allocates nothing that depends on a type found at run time.
     d = law(θ)
     @inferred _value_and_gradient(point, d, d, (2.0,))
+
+    # Laws nested two deep, which the rule must infer for Enzyme to take it.
+    nested(θ) = censored(
+        truncated(Normal(θ[1], θ[2]), -5.0, 5.0); lower = -4.0
+    )
+    shifted(θ) = θ[3] * truncated(Normal(θ[1], θ[2]), -5.0, 5.0) + 1.0
+    p = [1.4, 0.6, 2.0]
+    for make in (nested, shifted), backend in backends
+        f = q -> forward_differentiated(logpdf, make(q), 0.8)
+        @test DI.gradient(f, backend, p) ≈ ForwardDiff.gradient(f, p)
+        @inferred _value_and_gradient(logpdf, make(p), make(p), (0.8,))
+    end
 end

@@ -191,17 +191,6 @@ _number_argument(::Union{Real, Nothing, Constant{<:Union{Real, Nothing}}}) =
 _number_argument(_) = false
 _number_arguments(args::Tuple) = all(_number_argument, args)
 
-# The floats in a law's fields, or among the arguments, as a tuple.
-_floats(x::AbstractFloat) = (Float64(x),)
-_floats(::Union{Integer, Nothing, Constant}) = ()
-_floats(x::Tuple) = _join(map(_floats, x))
-@generated function _floats(x::T) where {T}
-    fields = [:(_floats(getfield(x, $i))...) for i in 1:fieldcount(T)]
-    return Expr(:tuple, fields...)
-end
-_join(::Tuple{}) = ()
-_join(x::Tuple) = (first(x)..., _join(Base.tail(x))...)
-
 # `args` with each float taken in order from `values`, after `used` of them.
 _fill_args(values, used) = ()
 function _fill_args(values, used, a::T, rest...) where {T <: AbstractFloat}
@@ -259,36 +248,40 @@ function _partials(out, ::NTuple{N, Float64}) where {N}
     return ntuple(i -> Float64(_dual_partial(out, i)), Val(N))
 end
 
-# The floats in a law's fields, which are what a reverse rule differentiates:
-# unlike its `params`, they are what the backend holds cotangents for.
-_fields!(out, x::AbstractFloat) = push!(out, x)
-_fields!(out, ::Union{Integer, Nothing}) = out
-function _fields!(out, x::T) where {T}
-    for i in 1:fieldcount(T)
-        _fields!(out, getfield(x, i))
+# The floats in a law's fields are what a reverse rule differentiates: unlike
+# its `params`, they are what the backend holds cotangents for.
+#
+# The three walks over those fields are generated, each visiting every nested
+# field at once. A walk that calls itself for each field is not inferred for a
+# law nested two deep, and the Enzyme rule then has no type to return.
+_fields(x) = collect(Float64, _floats(x))
+
+@generated _floats(x) = Expr(:tuple, _float_paths!(Any[], x, :x)...)
+function _float_paths!(out, @nospecialize(T), path)
+    if T <: AbstractFloat
+        push!(out, :(Float64($path)))
+    elseif !(T <: Union{Integer, Nothing, Constant})
+        for i in 1:fieldcount(T)
+            _float_paths!(out, fieldtype(T, i), :(getfield($path, $i)))
+        end
     end
     return out
 end
-_fields(x) = _fields!(Float64[], x)
 
 # `x` with its floats taken in order from `values`, building each struct
 # directly, so that a field stored differently from its parameter stays itself.
-_from_fields(x, values) = _refill(x, values, Ref(0))
-_refill(x::T, values, used) where {T <: AbstractFloat} =
-    _as_field(T, values[used[] += 1])
-_refill(x::Union{Integer, Nothing}, values, used) = x
-_refill(x::Tuple, values, used) = map(v -> _refill(v, values, used), x)
-@generated function _refill(x::T, values, used) where {T}
-    fieldcount(T) == 0 && return :x
-    names = [Symbol(:f, i) for i in 1:fieldcount(T)]
-    fills = [
-        :($(names[i]) = _refill(getfield(x, $i), values, used))
-            for i in 1:fieldcount(T)
-    ]
-    return quote
-        $(fills...)
-        _build(T, ($(names...),))
+@generated _from_fields(x, values) = _fill_expr!(Ref(0), x, :x)
+function _fill_expr!(used, @nospecialize(T), path)
+    if T <: AbstractFloat
+        used[] += 1
+        return :(_as_field($T, values[$(used[])]))
     end
+    (T <: Union{Integer, Nothing} || fieldcount(T) == 0) && return path
+    fields = map(1:fieldcount(T)) do i
+        _fill_expr!(used, fieldtype(T, i), :(getfield($path, $i)))
+    end
+    T <: Tuple && return Expr(:tuple, fields...)
+    return :(_build($T, $(Expr(:tuple, fields...))))
 end
 
 _as_field(::Type{T}, v::Union{Float16, Float32, Float64}) where {T} = T(v)
@@ -304,15 +297,18 @@ end
     return Expr(:new, R, [:(getfield(fields, $i)) for i in 1:fieldcount(R)]...)
 end
 
-_number_type(x::AbstractFloat) = typeof(x)
-_number_type(x::Real) = x isa Integer ? Bool : typeof(x)
-_number_type(x::Tuple) = promote_type(Bool, map(_number_type, x)...)
-_number_type(::Nothing) = Bool
-function _number_type(x::T) where {T}
-    fieldcount(T) == 0 && return Bool
-    return promote_type(
-        Bool, ntuple(i -> _number_type(getfield(x, i)), fieldcount(T))...
-    )
+# The number type that holds every number in `x`.
+@generated _number_type(x) =
+    Expr(:call, :promote_type, Bool, _number_types!(Any[], x)...)
+function _number_types!(out, @nospecialize(T))
+    if T <: Real
+        T <: Integer || push!(out, T)
+    elseif T !== Nothing
+        for i in 1:fieldcount(T)
+            _number_types!(out, fieldtype(T, i))
+        end
+    end
+    return out
 end
 
 # `T` with each float type parameter replaced by `S`. Generated, so that a law
