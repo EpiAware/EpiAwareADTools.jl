@@ -109,3 +109,20 @@ end
         [1.5]
     ) ≈ [2.0]
 end
+
+@testitem "a guard on primal is right after a call under Enzyme reverse" tags = [
+    :ad, :enzyme, :enzyme_reverse,
+] begin
+    using EpiAwareADTools: primal
+    using Enzyme: Enzyme
+
+    # Without `primal`, Enzyme reverse takes the wrong branch here, with no
+    # error, as the guard tests an infinite value from a call it did not inline.
+    @noinline top(r) = r[1] > 0 ? Inf : r[1]
+    function guarded(r)
+        x = top(r)
+        return isfinite(primal(x)) ? x + r[1] : 2 * r[1] + r[2]
+    end
+    g = Enzyme.gradient(Enzyme.Reverse, Enzyme.Const(guarded), [1.5, 0.5])
+    @test g[1] == [2.0, 1.0]
+end
