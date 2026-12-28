@@ -615,3 +615,35 @@ end
         end
     end
 end
+
+@testitem "ends of a shifted and scaled law on Mooncake" tags = [
+    :ad, :mooncake, :mooncake_reverse, :mooncake_forward,
+] begin
+    using EpiAwareADTools, Distributions
+    using ADTypes, ForwardDiff, Mooncake
+    import DifferentiationInterface as DI
+
+    backends = (
+        AutoMooncake(; config = nothing),
+        AutoMooncakeForward(; config = nothing),
+    )
+    laws = (
+        p -> Gamma(2.0, 1.0), p -> Gumbel(), p -> Beta(2.0, 2.0),
+        # Ends that move with a parameter.
+        p -> Uniform(p[3], p[4]),
+    )
+    p = [1.5, 0.5, 1.0, 4.0]
+    for law in laws, sign in (1.0, -1.0), end_ in (minimum, maximum)
+        q = [sign * p[1], p[2], p[3], p[4]]
+        # An infinite end is left unused, and a clamp of it is flat.
+        guarded(r) = (
+            x = end_(r[1] * law(r) + r[2]);
+            isfinite(x) ? x + r[1] : 2 * r[1] + r[2]
+        )
+        clamped(r) = min(max(end_(r[1] * law(r) + r[2]), -10.0), 10.0) + r[1]
+        for f in (guarded, clamped), backend in backends
+            @test DI.gradient(f, backend, q) ≈ ForwardDiff.gradient(f, q)
+        end
+        @test end_(q[1] * law(q) + q[2]) isa Float64
+    end
+end

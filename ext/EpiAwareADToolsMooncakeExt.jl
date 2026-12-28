@@ -1,6 +1,6 @@
 module EpiAwareADToolsMooncakeExt
 
-using Distributions: Skellam, cdf, pdf
+using Distributions: AffineDistribution, Skellam, cdf, pdf
 using EpiAwareADTools: primal, _gamma_cdf, _gamma_ccdf, _gamma_logccdf,
     _beta_cdf, _skellam_cdf, _NonDifferentiable, _gamma_logcdf, _beta_logcdf,
     _beta_logccdf, matrix_exp, matrix_expm1, psd_sqrt
@@ -127,5 +127,23 @@ Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
 Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
     typeof(psd_sqrt), Matrix{<:Base.IEEEFloat},
 }
+
+# An infinite end of a shifted and scaled law does not move with the scale, but
+# the cotangent of `σ * Inf` is `Inf` times zero. Mooncake differentiates these
+# in place of the Distributions methods.
+function _affine_end(μ, σ, x)
+    isfinite(x) && return μ + σ * x
+    return μ + primal(σ) * x
+end
+
+Mooncake.@mooncake_overlay function Base.minimum(d::AffineDistribution)
+    x = d.σ > 0 ? minimum(d.ρ) : maximum(d.ρ)
+    return _affine_end(d.μ, d.σ, x)
+end
+
+Mooncake.@mooncake_overlay function Base.maximum(d::AffineDistribution)
+    x = d.σ > 0 ? maximum(d.ρ) : minimum(d.ρ)
+    return _affine_end(d.μ, d.σ, x)
+end
 
 end
