@@ -491,3 +491,64 @@ end
         @test ReverseDiff.gradient(ruled, θ) ≈ fd rtol = 1.0e-6
     end
 end
+
+@testitem "forward_differentiated number route: ties and types" tags = [
+    :ad, :enzyme_reverse, :mooncake_reverse,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff
+    using ADTypes, Enzyme, Mooncake
+    import DifferentiationInterface as DI
+    using EpiAwareADTools: forward_differentiated, Constant,
+        _value_and_gradient
+
+    point(d, x) = cdf_ad_safe(d, x)
+    density(d, x) = logpdf_ad_safe(d, x)
+    two(d, x, y) = x * cdf_ad_safe(d, y) + y
+    law(θ) = truncated_ad_safe(
+        Gamma(θ[1], θ[2]); lower = θ[3], upper = θ[4]
+    )
+    θ = [2.0, 1.5, 1.0, 4.0]
+    functions = (
+        # A point tied to a bound of the law, or to a constant.
+        θ -> forward_differentiated(point, law(θ), θ[4]),
+        θ -> forward_differentiated(point, law(θ), θ[3]),
+        θ -> forward_differentiated(point, law(θ), 4.0),
+        θ -> forward_differentiated(two, Gamma(θ[1], θ[2]), θ[3], θ[4]),
+        θ -> forward_differentiated(point, Gamma(θ[1], θ[2]), Constant(2.0)),
+        θ -> forward_differentiated(point, Gamma(2.0, 1.0), θ[3]),
+        θ -> forward_differentiated(density, Gamma(θ[1], θ[2]), -1.0),
+    )
+    backends = (
+        AutoEnzyme(; mode = Enzyme.Reverse, function_annotation = Enzyme.Const),
+        AutoMooncake(; config = nothing),
+    )
+    for f in functions, backend in backends
+        @test DI.gradient(f, backend, θ) ≈ ForwardDiff.gradient(f, θ)
+    end
+
+    narrow = Float32[2.0, 1.5, 0.7]
+    f(θ) = forward_differentiated(density, Gamma(θ[1], θ[2]), θ[3])
+    for backend in backends
+        g = DI.gradient(f, backend, narrow)
+        @test eltype(g) == Float32
+        @test g ≈ ForwardDiff.gradient(f, narrow)
+    end
+
+    # The route allocates nothing that depends on a type found at run time.
+    d = law(θ)
+    @inferred _value_and_gradient(point, d, d, (2.0,))
+
+    # Laws nested two and three deep, which the rule must infer for Enzyme to
+    # take it.
+    nested(θ) = censored(
+        truncated(Normal(θ[1], θ[2]), -5.0, 5.0); lower = -4.0
+    )
+    shifted(θ) = θ[3] * truncated(Normal(θ[1], θ[2]), -5.0, 5.0) + 1.0
+    p = [1.4, 0.6, 2.0]
+    deeper(θ) = censored(shifted(θ); lower = -4.0)
+    for make in (nested, shifted, deeper), backend in backends
+        f = q -> forward_differentiated(logpdf, make(q), 0.8)
+        @test DI.gradient(f, backend, p) ≈ ForwardDiff.gradient(f, p)
+        @inferred _value_and_gradient(logpdf, make(p), make(p), (0.8,))
+    end
+end

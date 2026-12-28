@@ -51,6 +51,17 @@ Update Enzyme to 0.13.228 or later before running chains on threads, as earlier 
 Check the version you have with `using Enzyme; pkgversion(Enzyme)`.
 On Julia 1.12 parallel chains with Enzyme can still crash on the newest version, so use Julia 1.13 or Mooncake there.
 
+## Why does Julia crash during a long fit with Enzyme forward?
+
+In a long fit, Enzyme's forward mode can crash Julia when the model builds small arrays, such as `[a, b, c]` or a `vcat` of numbers.
+Its values are right until then.
+Fit with Enzyme reverse or Mooncake.
+
+## Why is the Hessian of a `Skellam` density wrong with Enzyme reverse over ForwardDiff?
+
+Enzyme reverse over ForwardDiff gives a wrong second derivative of the `Skellam` density, with no error.
+Use ForwardDiff for that Hessian.
+
 ## [Why is my Enzyme forward gradient wrong with a global?](@id enzyme-globals)
 
 Enzyme forward can take an ordinary global as its own derivative, with no error.

@@ -15,3 +15,36 @@
         @test forward_differentiated(f, d, Constant(days)) == f(d, days)
     end
 end
+
+@testitem "the typed route gives the value and gradient" begin
+    using EpiAwareADTools: _value_and_gradient, _floats, _from_fields,
+        Constant
+    using Distributions: Gamma, Normal, truncated, censored, logpdf
+    using ForwardDiff: ForwardDiff
+
+    law(p) = censored(
+        truncated(Normal(p[1], p[2]), p[3], 5.0); lower = -4.0
+    )
+    p = [1.4, 0.6, -5.0]
+    d = law(p)
+    x = 0.8
+    # The floats of the law in field order, then those of the arguments.
+    θ = [_floats(d)..., x]
+    value, g = _value_and_gradient(logpdf, d, d, (x,))
+    @test value == logpdf(d, x)
+    rebuilt(v) = logpdf(_from_fields(d, v), v[end])
+    @test collect(g) ≈ ForwardDiff.gradient(rebuilt, θ)
+
+    # A point tied to a bound of the law takes one input at a time.
+    g2 = Gamma(2.0, 1.5)
+    bounded = truncated(g2; lower = 1.0, upper = 4.0)
+    value, g = _value_and_gradient(logpdf, bounded, bounded, (4.0,))
+    @test value == logpdf(bounded, 4.0)
+    @test all(isfinite, g)
+
+    # A constant argument and a law that is not differentiated.
+    two(d, x, y) = logpdf(d, x) * y
+    value, g = _value_and_gradient(two, nothing, g2, (Constant(2.0), 3.0))
+    @test value == logpdf(g2, 2.0) * 3.0
+    @test collect(g) == [logpdf(g2, 2.0)]
+end

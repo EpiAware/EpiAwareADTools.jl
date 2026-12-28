@@ -2,7 +2,8 @@ module EpiAwareADToolsMooncakeForwardDiffExt
 
 using Distributions: Distribution
 using EpiAwareADTools: _ruled, _fields, _from_fields, Constant, _unwrap,
-    _value_and_columns, _among
+    _value_and_columns, _among, _fill_args, _number_arguments,
+    _value_and_gradient, _floats
 using ForwardDiff: ForwardDiff
 using Mooncake: Mooncake, CoDual, NoRData, NoTangent
 
@@ -15,14 +16,6 @@ const _Arg = Union{_Scalar, Nothing, AbstractArray{<:Integer}, Constant}
 
 _extra(a::AbstractFloat) = (a,)
 _extra(a) = ()
-
-_rebuild_args(values, used) = ()
-function _rebuild_args(values, used, a::AbstractFloat, rest...)
-    return (values[used + 1], _rebuild_args(values, used + 1, rest...)...)
-end
-function _rebuild_args(values, used, a, rest...)
-    return (_unwrap(a), _rebuild_args(values, used, rest...)...)
-end
 
 _arg_rdata(g, used) = ()
 function _arg_rdata(g, used, a::T, rest...) where {T <: AbstractFloat}
@@ -47,6 +40,20 @@ function _tangent(x::T) where {T}
     return Mooncake.Tangent(fields)
 end
 
+function _typed_rule(f::F, law::D, vals::A) where {F, D, A}
+    value, J = _value_and_gradient(f, law, law, vals)
+    n = length(_floats(law))
+    function forward_differentiated_pullback(dy)
+        g = map(Base.Fix2(*, dy), J)
+        cotangent = _from_fields(law, g)::D
+        return (
+            NoRData(), NoRData(), Mooncake.rdata(_tangent(cotangent)),
+            _arg_rdata(g, n, vals...)...,
+        )
+    end
+    return Mooncake.zero_fcodual(value), forward_differentiated_pullback
+end
+
 Mooncake.@is_primitive(
     Mooncake.DefaultCtx, Mooncake.ReverseMode,
     Tuple{typeof(_ruled), Function, Distribution, Vararg{_Arg}}
@@ -61,7 +68,7 @@ function _value_and_jacobian(f::F, dist::D, args::A) where {F, D, A}
     out = Ref{Any}()
     function call(v)
         law = _from_fields(dist, v[1:n])
-        y = f(law, _rebuild_args(v, n, args...)...)
+        y = f(law, _fill_args(v, n, args...)...)
         out[] = y
         return y isa Real ? [y] : vec(y)
     end
@@ -77,7 +84,11 @@ function Mooncake.rrule!!(
     ) where {N}
     law = Mooncake.primal(dist)
     vals = map(Mooncake.primal, args)
-    value, J, n = _value_and_jacobian(Mooncake.primal(f), law, vals)
+    fn = Mooncake.primal(f)
+    R = Base.promote_op(fn, typeof(law), map(typeof ∘ _unwrap, vals)...)
+    R <: Base.IEEEFloat && _number_arguments(vals) &&
+        return _typed_rule(fn, law, vals)
+    value, J, n = _value_and_jacobian(fn, law, vals)
     # A vector result's cotangent accumulates in its fdata; a scalar's comes
     # in as the pullback's argument.
     out = Mooncake.zero_fcodual(value)

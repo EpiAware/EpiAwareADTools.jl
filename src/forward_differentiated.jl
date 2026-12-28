@@ -193,36 +193,105 @@ function _among(numbers, x::Tuple)
 end
 _among(numbers, x) = false
 
-# The floats in a law's fields, which are what a reverse rule differentiates:
-# unlike its `params`, they are what the backend holds cotangents for.
-_fields!(out, x::AbstractFloat) = push!(out, x)
-_fields!(out, ::Union{Integer, Nothing}) = out
-function _fields!(out, x::T) where {T}
-    for i in 1:fieldcount(T)
-        _fields!(out, getfield(x, i))
+# The Enzyme and Mooncake rules take a number result from a law in plain bits
+# and number arguments through tuples and one pass of fixed-size duals, which
+# allocates nothing and finds no type at run time.
+_number_argument(::Union{Real, Nothing, Constant{<:Union{Real, Nothing}}}) =
+    true
+_number_argument(_) = false
+_number_arguments(args::Tuple) = all(_number_argument, args)
+
+# `args` with each float taken in order from `values`, after `used` of them.
+_fill_args(values, used) = ()
+function _fill_args(values, used, a::T, rest...) where {T <: AbstractFloat}
+    value = _as_field(T, values[used + 1])
+    return (value, _fill_args(values, used + 1, rest...)...)
+end
+function _fill_args(values, used, a, rest...)
+    return (_unwrap(a), _fill_args(values, used, rest...)...)
+end
+
+# The dual numbers of one pass, which the ForwardDiff extension provides. Only
+# the rules that load with ForwardDiff call these.
+_dual_tag(args...) = error("duals without ForwardDiff loaded")
+_dual(args...) = error("duals without ForwardDiff loaded")
+_dual_value(args...) = error("duals without ForwardDiff loaded")
+_dual_partial(args...) = error("duals without ForwardDiff loaded")
+
+# The value of `f` and its gradient in the floats of `law` and `args`, for
+# `law === nothing` in those of `args` alone, with `dist` as it stands.
+function _value_and_gradient(f::F, law, dist, args::A) where {F, A <: Tuple}
+    inputs = law === nothing ? () : _floats(law)
+    n = length(inputs)
+    θ = (inputs..., _floats(args)...)
+    function call(v)
+        d = law === nothing ? dist : _from_fields(law, v)
+        return f(d, _fill_args(v, n, args...)...)
+    end
+    y = call(θ)
+    # A comparison of equal values is settled by the partials, as in
+    # `_value_and_columns`, so a tie takes each input on its own.
+    if !_among(_floats(dist), map(_unwrap, args))
+        out = _dual_pass(call, θ, _identity_row)
+        isapprox(_dual_value(out), y; rtol = 1.0e-10, nans = true) &&
+            return y, _partials(out, θ)
+    end
+    g = ntuple(Val(length(θ))) do i
+        Float64(_dual_partial(_dual_pass(call, θ, _Only(i)), 1))
+    end
+    return y, g
+end
+
+# `call` at duals of `θ`, the partials of input `i` given by `row(i, Val(N))`.
+function _dual_pass(call::F, θ::NTuple{N, Float64}, row::R) where {F, N, R}
+    Tag = _dual_tag(call)
+    return call(ntuple(i -> _dual(Tag, θ[i], row(i, Val(N))), Val(N)))
+end
+
+_identity_row(i, ::Val{N}) where {N} = ntuple(j -> Float64(i == j), Val(N))
+struct _Only
+    input::Int
+end
+(o::_Only)(i, ::Val) = (Float64(i == o.input),)
+
+function _partials(out, ::NTuple{N, Float64}) where {N}
+    return ntuple(i -> Float64(_dual_partial(out, i)), Val(N))
+end
+
+# The floats in a law's fields are what a reverse rule differentiates: unlike
+# its `params`, they are what the backend holds cotangents for.
+#
+# The three walks over those fields are generated, each visiting every nested
+# field at once. A walk that calls itself for each field is not inferred for a
+# law nested two deep, and the Enzyme rule then has no type to return.
+_fields(x) = collect(Float64, _floats(x))
+
+@generated _floats(x) = Expr(:tuple, _float_paths!(Any[], x, :x)...)
+function _float_paths!(out, @nospecialize(T), path)
+    if T <: AbstractFloat
+        push!(out, :(Float64($path)))
+    elseif !(T <: Union{Integer, Nothing, Constant})
+        for i in 1:fieldcount(T)
+            _float_paths!(out, fieldtype(T, i), :(getfield($path, $i)))
+        end
     end
     return out
 end
-_fields(x) = _fields!(Float64[], x)
 
 # `x` with its floats taken in order from `values`, building each struct
 # directly, so that a field stored differently from its parameter stays itself.
-_from_fields(x, values) = _refill(x, values, Ref(0))
-_refill(x::T, values, used) where {T <: AbstractFloat} =
-    _as_field(T, values[used[] += 1])
-_refill(x::Union{Integer, Nothing}, values, used) = x
-_refill(x::Tuple, values, used) = map(v -> _refill(v, values, used), x)
-@generated function _refill(x::T, values, used) where {T}
-    fieldcount(T) == 0 && return :x
-    names = [Symbol(:f, i) for i in 1:fieldcount(T)]
-    fills = [
-        :($(names[i]) = _refill(getfield(x, $i), values, used))
-            for i in 1:fieldcount(T)
-    ]
-    return quote
-        $(fills...)
-        _build(T, ($(names...),))
+@generated _from_fields(x, values) = _fill_expr!(Ref(0), x, :x)
+function _fill_expr!(used, @nospecialize(T), path)
+    if T <: AbstractFloat
+        used[] += 1
+        return :(_as_field($T, values[$(used[])]))
     end
+    (T <: Union{Integer, Nothing} || fieldcount(T) == 0) && return path
+    fields = map(1:fieldcount(T)) do i
+        _fill_expr!(used, fieldtype(T, i), :(getfield($path, $i)))
+    end
+    T <: Tuple && return Expr(:tuple, fields...)
+    return :(_build($T, $(Expr(:tuple, fields...))))
 end
 
 _as_field(::Type{T}, v::Union{Float16, Float32, Float64}) where {T} = T(v)
@@ -238,26 +307,32 @@ end
     return Expr(:new, R, [:(getfield(fields, $i)) for i in 1:fieldcount(R)]...)
 end
 
-_number_type(x::AbstractFloat) = typeof(x)
-_number_type(x::Real) = x isa Integer ? Bool : typeof(x)
-_number_type(x::Tuple) = promote_type(Bool, map(_number_type, x)...)
-_number_type(::Nothing) = Bool
-function _number_type(x::T) where {T}
-    fieldcount(T) == 0 && return Bool
-    return promote_type(
-        Bool, ntuple(i -> _number_type(getfield(x, i)), fieldcount(T))...
-    )
+# The number type that holds every number in `x`.
+@generated _number_type(x) =
+    Expr(:call, :promote_type, Bool, _number_types!(Any[], x)...)
+function _number_types!(out, @nospecialize(T))
+    if T <: Real
+        T <: Integer || push!(out, T)
+    elseif T !== Nothing
+        for i in 1:fieldcount(T)
+            _number_types!(out, fieldtype(T, i))
+        end
+    end
+    return out
 end
 
-# `T` with each float type parameter replaced by `S`.
-function _retype(::Type{T}, ::Type{S}) where {T, S}
+# `T` with each float type parameter replaced by `S`. Generated, so that a law
+# is rebuilt without finding its type at run time, under Enzyme's compiler too.
+@generated _retype(::Type{T}, ::Type{S}) where {T, S} = _retyped(T, S)
+
+function _retyped(@nospecialize(T), @nospecialize(S))
     (T isa DataType && !isempty(T.parameters)) || return T
     return T.name.wrapper{map(p -> _retype_parameter(p, S), T.parameters)...}
 end
-_retype_parameter(p, S) = p
-function _retype_parameter(p::Type, ::Type{S}) where {S}
+_retype_parameter(@nospecialize(p), @nospecialize(S)) = p
+function _retype_parameter(p::Type, @nospecialize(S))
     p <: AbstractFloat && return S
-    return _retype(p, S)
+    return _retyped(p, S)
 end
 
 # The parameters of a law in the order `map_params` visits them.

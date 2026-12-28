@@ -1,7 +1,8 @@
 module EpiAwareADToolsEnzymeForwardDiffExt
 
 using EpiAwareADTools: EpiAwareADTools, _ruled, _fields, _from_fields,
-    Constant, _unwrap, _value_and_columns, _among
+    Constant, _unwrap, _value_and_columns, _among, _floats,
+    _number_arguments, _value_and_gradient
 using Enzyme: Enzyme, Active, Annotation, Const, Duplicated
 using Enzyme.EnzymeRules: EnzymeRules, AugmentedReturn, RevConfig
 using ForwardDiff: ForwardDiff
@@ -62,11 +63,29 @@ function _value_and_jacobian(f::F, dist::Annotation, args::A) where {F, A}
     return y::R, J
 end
 
+# An argument as `f` receives it, marked when it carries no derivative.
+_argument(a::Const) = Constant(_unwrap(a.val))
+_argument(a::Annotation) = a.val
+
+# Whether the typed route takes the call, which the types alone decide.
+function _typed(f, dist, args::Tuple)
+    vals = map(_argument, args)
+    R = Base.promote_op(f, typeof(dist.val), map(typeof ∘ _unwrap, vals)...)
+    return R <: Base.IEEEFloat && _number_arguments(vals)
+end
+
 function EnzymeRules.augmented_primal(
         config::RevConfig, ::Const{typeof(_ruled)}, ::Type{RT}, f::Const,
         dist::Union{Const, Active}, args::Vararg{Annotation, N}
     ) where {RT, N}
-    value, J = _value_and_jacobian(f.val, dist, args)
+    value, J = if _typed(f.val, dist, args)
+        law = dist isa Const ? nothing : dist.val
+        _value_and_gradient(
+            f.val, law, dist.val, map(_argument, args)
+        )
+    else
+        _value_and_jacobian(f.val, dist, args)
+    end
     primal = EnzymeRules.needs_primal(config) ? value : nothing
     shadow = EnzymeRules.needs_shadow(config) ? Enzyme.make_zero(value) :
         nothing
@@ -109,6 +128,13 @@ function EnzymeRules.reverse(
         dist::Union{Const, Active}, args::Vararg{Annotation, N}
     ) where {N}
     J, shadow = tape
+    if J isa Tuple
+        g = map(Base.Fix2(*, dret.val), J)
+        n = dist isa Const ? 0 : length(_floats(dist.val))
+        law = dist isa Const ? nothing :
+            _from_fields(dist.val, g)::typeof(dist.val)
+        return (nothing, law, _pull_args(g, n, args...)...)
+    end
     if dret isa Active
         g = vec(J) .* dret.val
     elseif shadow === nothing
