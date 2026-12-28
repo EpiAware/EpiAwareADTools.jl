@@ -68,7 +68,7 @@ using Distributions: Distributions, Exponential, Gamma, Beta,
     censored
 
 using SpecialFunctions: gamma_inc, loggamma, digamma, beta_inc, logbeta
-using LogExpFunctions: log1mexp
+using LogExpFunctions: log1mexp, logistic
 using LinearAlgebra: LinearAlgebra, tril
 
 # DocStringExtensions symbols for the @template conventions registered by
