@@ -73,6 +73,8 @@ end
 ] begin
     using ADTypes: AutoReverseDiff
     using DifferentiationInterface: gradient
+    # As for Mooncake below, the item loads its backend itself.
+    using ReverseDiff: ReverseDiff
     using EpiAwareADTools: primal
 
     g(v) = 2 * v[1] + 3 * primal(v[1])
