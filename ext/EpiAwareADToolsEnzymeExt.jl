@@ -247,8 +247,14 @@ end
 # step: a float times or divided into an integer range goes through it. Base
 # rounds both to fractions there, so Enzyme's own derivative is zero with no
 # error. The tangent is the range of the tangents, laid out as the primal is.
-# Remove once Enzyme differentiates this function itself; its own method of the
-# same signature would be overwritten here, which precompilation rejects.
+# Remove once Enzyme differentiates this function itself.
+#
+# Precompilation fails if an extension overwrites a method. The length of each
+# range rule is narrowed to a union with a type of this module, which no rule
+# of Enzyme's can name, so a fix there never breaks loading.
+struct _NoLength <: Integer end
+const _Length = Const{<:Union{Base.BitInteger, _NoLength}}
+
 function _range_tangent(r::StepRangeLen{T, R, S}, da, dstep) where {T, R, S}
     ref = R(da + (r.offset - 1) * dstep)
     return typeof(r)(ref, S(dstep), r.len, r.offset)
@@ -261,7 +267,7 @@ _dval(x::BatchDuplicated, i) = x.dval[i]
 function EnzymeRules.forward(
         config::FwdConfig, func::Const{typeof(Base.range_start_step_length)},
         ::Type{<:Enzyme.Annotation}, a::Enzyme.Annotation{T},
-        step::Enzyme.Annotation{T}, len::Const{<:Integer}
+        step::Enzyme.Annotation{T}, len::_Length
     ) where {T <: Base.IEEEFloat}
     r = func.val(a.val, step.val, len.val)
     needs_shadow(config) || return needs_primal(config) ? r : nothing
@@ -278,7 +284,7 @@ function EnzymeRules.augmented_primal(
         config::EnzymeRules.RevConfig,
         func::Const{typeof(Base.range_start_step_length)}, ::Type{RT},
         a::Enzyme.Annotation{T}, step::Enzyme.Annotation{T},
-        len::Const{<:Integer}
+        len::_Length
     ) where {RT, T <: Base.IEEEFloat}
     r = func.val(a.val, step.val, len.val)
     primal = needs_primal(config) ? r : nothing
@@ -286,8 +292,6 @@ function EnzymeRules.augmented_primal(
     return AugmentedReturn(primal, shadow, r.offset)
 end
 
-# The cotangents of the start and step from that of the range, whose elements
-# are `ref + (i - offset) * step`.
 # The cotangent of the range in direction `i`. Several directions at once arrive
 # as a tuple, and none when the range is unused.
 _cotangent_in(dret::Enzyme.Active, i) = dret.val
@@ -295,6 +299,8 @@ _cotangent_in(dret::Tuple, i) = dret[i].val
 _cotangent_in(dret::Type, i) = nothing
 _range_pullback(::Type{T}, ::Nothing, offset) where {T} = (zero(T), zero(T))
 
+# The cotangents of the start and step from that of the range, whose elements
+# are `ref + (i - offset) * step`.
 # The cotangent of a double-width number lands on both its parts, and the high
 # one holds it, as in Enzyme's rules for float ranges.
 function _range_pullback(::Type{T}, g, offset) where {T}
@@ -308,7 +314,7 @@ function EnzymeRules.reverse(
         config::EnzymeRules.RevConfig,
         ::Const{typeof(Base.range_start_step_length)}, dret, offset,
         a::Enzyme.Annotation{T}, step::Enzyme.Annotation{T},
-        len::Const{<:Integer}
+        len::_Length
     ) where {T <: Base.IEEEFloat}
     N = EnzymeRules.width(config)
     grads = ntuple(Val(N)) do i
@@ -329,13 +335,12 @@ _cotangent(::Const, grads::Tuple{Any}) = nothing
 # `Base.range_start_stop_length`, behind `range(start, stop; length)`. Enzyme
 # has its own rules, which negate the start's derivative in forward mode and
 # take the range to hold its start first, which one crossing zero does not.
-# These are narrower, in the length being constant, so they take its place
-# without overwriting a method of Enzyme's. Remove them once Enzyme's rules
+# These are narrower, in the length being constant, so they take its place. Remove them once Enzyme's rules
 # agree with ForwardDiff: until then a fix there is shadowed by these.
 function EnzymeRules.forward(
         config::FwdConfig, func::Const{typeof(Base.range_start_stop_length)},
         ::Type{<:Enzyme.Annotation}, start::Enzyme.Annotation{T},
-        stop::Enzyme.Annotation{T}, len::Const{<:Integer}
+        stop::Enzyme.Annotation{T}, len::_Length
     ) where {T <: Base.IEEEFloat}
     r = func.val(start.val, stop.val, len.val)
     needs_shadow(config) || return needs_primal(config) ? r : nothing
@@ -353,7 +358,7 @@ function EnzymeRules.augmented_primal(
         config::EnzymeRules.RevConfig,
         func::Const{typeof(Base.range_start_stop_length)}, ::Type{RT},
         start::Enzyme.Annotation{T}, stop::Enzyme.Annotation{T},
-        len::Const{<:Integer}
+        len::_Length
     ) where {RT, T <: Base.IEEEFloat}
     r = func.val(start.val, stop.val, len.val)
     primal = needs_primal(config) ? r : nothing
@@ -365,7 +370,7 @@ function EnzymeRules.reverse(
         config::EnzymeRules.RevConfig,
         ::Const{typeof(Base.range_start_stop_length)}, dret, offset,
         start::Enzyme.Annotation{T}, stop::Enzyme.Annotation{T},
-        len::Const{<:Integer}
+        len::_Length
     ) where {T <: Base.IEEEFloat}
     N = EnzymeRules.width(config)
     grads = ntuple(Val(N)) do i
