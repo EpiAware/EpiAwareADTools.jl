@@ -10,6 +10,7 @@ using EpiAwareADTools: _gamma_cdf_value_and_partials,
 using Distributions: Distributions, Gamma, Beta, TDist, Erlang, InverseGamma,
     Chi, Chisq, BetaPrime, FDist
 using ForwardDiff: ForwardDiff, Dual, value, partials
+using EpiAwareADTools: EpiAwareADTools
 
 # Strip a ForwardDiff `Dual` to its primal value. Recurses through nested
 # `Dual`s so a higher-order tag chain still reduces to the scalar value.
@@ -221,5 +222,13 @@ for D in (
         Distributions.logccdf(d::$D{<:Dual}, x::Dual) = logccdf_ad_safe(d, x)
     end
 end
+
+
+EpiAwareADTools._dual_tag(f) = typeof(ForwardDiff.Tag(f, Float64))
+function EpiAwareADTools._dual(::Type{T}, v, partials::Tuple) where {T}
+    return ForwardDiff.Dual{T}(v, partials...)
+end
+EpiAwareADTools._dual_value(x) = ForwardDiff.value(x)
+EpiAwareADTools._dual_partial(x, i) = ForwardDiff.partials(x, i)
 
 end

@@ -50,6 +50,10 @@ The per-backend badges in the [README](https://github.com/EpiAware/EpiAwareADToo
 Update Enzyme to 0.13.228 or later before running chains on threads, as earlier versions can crash Julia or silently give wrong gradients when gradients run on several threads.
 Check the version you have with `using Enzyme; pkgversion(Enzyme)`.
 
+## Why does Julia crash in the garbage collector with Enzyme forward?
+
+Enzyme forward can crash it when the differentiated code makes an array whose length the compiler knows, such as `Vector{Float64}(undef, 30)`, so use Enzyme reverse or Mooncake for such code.
+
 ## [Why is my Enzyme forward gradient wrong with a global?](@id enzyme-globals)
 
 Enzyme forward can take an ordinary global as its own derivative, with no error.
