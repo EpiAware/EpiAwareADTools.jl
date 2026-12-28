@@ -72,3 +72,51 @@
         @test x ≈ a .+ da
     end
 end
+
+# Two models leave Enzyme to find out at run time that what reaches the rule is
+# the data, so the rule gets the data as its own shadow.
+@testitem "a model's data are unchanged by a gradient" tags = [
+    :ad, :enzyme_reverse,
+] begin
+    using EpiAwareADTools, Distributions, Enzyme, ForwardDiff
+    using ADTypes: AutoEnzyme
+    import DifferentiationInterface
+    using DynamicPPL: DynamicPPL, @model, @addlogprob!
+    using LogDensityProblems: logdensity_and_gradient
+    using EpiAwareADTools: forward_differentiated
+
+    densities(d, x) = [logpdf(d, t) for t in x]
+    total(s, x) = sum(forward_differentiated(densities, Gamma(s, 1.0), x))
+    struct Both
+        data::Matrix{Float64}
+        parameter::Vector{Float64}
+    end
+    @noinline hold(y, s) = Both(y, [s])
+    @model function branched(y)
+        s ~ LogNormal(0.0, 1.0)
+        d = s < 0 ? s .* y : y
+        @addlogprob! total(s, d)
+    end
+    @model function structured(y)
+        s ~ LogNormal(0.0, 1.0)
+        held = hold(y, s)
+        @addlogprob! total(held.parameter[1], held.data)
+    end
+
+    y0 = [1.0 3.0; 2.0 4.0]
+    expected = ForwardDiff.derivative(
+        s -> logpdf(LogNormal(0.0, 1.0), s) + total(s, y0), 2.0
+    )
+    mode = Enzyme.set_runtime_activity(Enzyme.Reverse)
+    adtype = AutoEnzyme(; mode, function_annotation = Enzyme.Const)
+    for model in (branched, structured)
+        y = copy(y0)
+        density = DynamicPPL.LogDensityFunction(
+            model(y), DynamicPPL.getlogjoint_internal; adtype
+        )
+        # The density takes `s` itself.
+        _, gradient = logdensity_and_gradient(density, [2.0])
+        @test gradient[1] ≈ expected
+        @test y == y0
+    end
+end
