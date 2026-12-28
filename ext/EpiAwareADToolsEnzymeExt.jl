@@ -404,7 +404,7 @@ function EnzymeRules.forward(
         ::Type{<:Duplicated}, A::Duplicated
     )
     Y = matrix_expm1(A.val)
-    dY = matrix_exp_frechet(A.val, A.dval)
+    dY = _rt_const(config, A) ? zero(Y) : matrix_exp_frechet(A.val, A.dval)
     needs_primal(config) && needs_shadow(config) &&
         return Duplicated(Y, dY)
     needs_shadow(config) && return dY
@@ -417,7 +417,10 @@ function EnzymeRules.forward(
         ::Type{<:BatchDuplicated}, A::BatchDuplicated
     )
     Y = matrix_expm1(A.val)
-    dY = map(d -> matrix_exp_frechet(A.val, d), A.dval)
+    dY = ntuple(Val(EnzymeRules.width(config))) do i
+        _rt_const(config, A, i) && return zero(Y)
+        return matrix_exp_frechet(A.val, A.dval[i])
+    end
     needs_primal(config) && needs_shadow(config) &&
         return BatchDuplicated(Y, dY)
     needs_shadow(config) && return dY
@@ -444,7 +447,8 @@ for f in (:matrix_exp, :matrix_expm1)
             )
             Aval, Ybar = tape
             isnothing(Ybar) && return (nothing,)
-            A.dval .+= matrix_exp_frechet(Aval', Ybar)
+            _rt_const(config, A) ||
+                (A.dval .+= matrix_exp_frechet(Aval', Ybar))
             fill!(Ybar, zero(eltype(Ybar)))
             return (nothing,)
         end
