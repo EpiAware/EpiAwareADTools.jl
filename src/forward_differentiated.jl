@@ -123,29 +123,11 @@ function _has_capture(@nospecialize(T), seen)
     return any(F -> _has_capture(F, seen), fieldtypes(T))
 end
 
-# Whether every number a type holds is a plain one, which a dual number is not.
-@generated _plain_numbers(::Type{T}) where {T} = _only_plain(T)
-function _only_plain(@nospecialize(T))
-    T <: Union{AbstractFloat, Integer} && return true
-    T <: Real && return false
-    T <: AbstractArray && return _only_plain(eltype(T))
-    isconcretetype(T) || return true
-    return all(i -> _only_plain(fieldtype(T, i)), 1:fieldcount(T))
-end
-
 # The Enzyme and Mooncake rules differentiate a law's floats, so a second
 # derivative, where an outer ForwardDiff pass has put duals in the law or the
-# arguments, stops here.
-function _refuse_duals(::Type{T}) where {T}
-    _plain_numbers(T) && return nothing
-    throw(
-        ArgumentError(
-            "Enzyme and Mooncake reverse cannot differentiate a \
-             `forward_differentiated` call over ForwardDiff. Use ForwardDiff \
-             over ForwardDiff for this second derivative."
-        )
-    )
-end
+# arguments, stops here. The ForwardDiff extension adds the method, and only
+# rules that load with ForwardDiff call it.
+_refuse_duals(args...) = error("duals without ForwardDiff loaded")
 
 # Whether anything in `x` is on a ReverseDiff tape. It follows the fields, so
 # for concrete types the answer is known when compiling.

@@ -231,4 +231,28 @@ end
 EpiAwareADTools._dual_value(x) = ForwardDiff.value(x)
 EpiAwareADTools._dual_partial(x, i) = ForwardDiff.partials(x, i)
 
+# Whether a type holds a dual number. `seen` stops the walk at a type that
+# refers to itself, as a tree of arrays of itself does.
+@generated _holds_dual(::Type{T}) where {T} = _has_dual(T, Any[])
+function _has_dual(@nospecialize(T), seen)
+    T isa Union && return _has_dual(T.a, seen) || _has_dual(T.b, seen)
+    (T isa DataType && !(T in seen)) || return false
+    T <: Dual && return true
+    push!(seen, T)
+    T <: AbstractArray && return _has_dual(eltype(T), seen)
+    isconcretetype(T) || return false
+    return any(F -> _has_dual(F, seen), fieldtypes(T))
+end
+
+function EpiAwareADTools._refuse_duals(::Type{T}) where {T}
+    _holds_dual(T) || return nothing
+    throw(
+        ArgumentError(
+            "Enzyme and Mooncake reverse cannot differentiate a \
+             `forward_differentiated` call over ForwardDiff. Use ForwardDiff \
+             over ForwardDiff for this second derivative."
+        )
+    )
+end
+
 end
