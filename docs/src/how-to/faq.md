@@ -49,6 +49,7 @@ The per-backend badges in the [README](https://github.com/EpiAware/EpiAwareADToo
 
 Update Enzyme to 0.13.228 or later before running chains on threads, as earlier versions can crash Julia or silently give wrong gradients when gradients run on several threads.
 Check the version you have with `using Enzyme; pkgversion(Enzyme)`.
+On Julia 1.12 parallel chains with Enzyme can still crash on the newest version, so use Julia 1.13 or Mooncake there.
 
 ## Why does Julia crash in the garbage collector with Enzyme forward?
 
@@ -96,6 +97,22 @@ right = ForwardDiff.gradient(by_keyword, [1.0, 0.5]) # hide
 nothing # hide
 ```
 
+## [Why is my Enzyme gradient zero with a scaled integer range?](@id enzyme-ranges)
+
+Without this package loaded, Enzyme gives a zero gradient, with no error, for a fitted number times or divided into an integer range, such as `r .* (1:40)`.
+It happens where the number is a simple fraction, such as 0.05 or 1.2, because Base then builds the range from integers.
+`range(start, stop; length)` also has a wrong gradient in `start`.
+EpiAwareADTools has a rule for each, so loading it is enough:
+
+```@example faq
+using EpiAwareADTools, Enzyme
+
+total(r) = sum(abs2, collect(r[1] .* (1:40)))
+Enzyme.gradient(Enzyme.Reverse, total, [0.05])
+```
+
+Without the package, write the days as a vector, as in `r .* collect(1:40)`.
+
 ## Why is my gradient `NaN` for a law truncated below its start?
 
 A lower bound below the start of a law, such as `lower = 0` for a shifted delay, makes `Distributions` take the log CDF where it is `-Inf`.
@@ -112,6 +129,16 @@ safe(θ) = logpdf(
 x = [2.0, 1.0]
 (ForwardDiff.gradient(stock, x), ForwardDiff.gradient(safe, x))
 ```
+
+## Why is the gradient of my Wren model many times slower than expected?
+
+A `@wren` model that reads a prior or data from a plain global, such as `share = Beta(49.5, 49.5)`, has slow gradients and gives no message.
+Declare the global `const`, or pass the value to the model as an argument.
+
+## Why does a list comprehension in my Wren model fail on Enzyme and Mooncake?
+
+A comprehension inside `@wren` that reads a parameter, such as `[a * i for i in 1:n]`, errors on both backends.
+Move that line into an ordinary function and call the function from the model.
 
 ## What do `primal` and `primal_distribution` do?
 

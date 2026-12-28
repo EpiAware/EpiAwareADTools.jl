@@ -37,6 +37,10 @@ EnzymeRules.@easy_rule(gamma(x::Real), (Ω * digamma(x),))
 
 Two `EnzymeRules.forward` methods (unbatched and batched) for `LinearAlgebra.dot(::AbstractVector{<:Real}, ::AbstractVector{<:Real})` supply forward-mode derivatives where BLAS dot products omit them, respecting runtime activity aliasing.
 
+Forward and reverse rules for `Base.range_start_step_length` and `Base.range_start_stop_length`, which build float ranges.
+Without the first, a fitted number times or divided into an integer range has a zero gradient.
+Enzyme has its own rules for the second, which get the derivative in `start` wrong, and these narrower ones replace them.
+
 One mode helper, `dynamicppl_runtime_activity(mode)`, which returns an Enzyme `mode` with runtime activity set.
 It is the single named exception to strict Enzyme in the org's AD suites, for scenarios that differentiate a DynamicPPL model.
 DynamicPPL's `_evaluate!!` stores the model's constant arguments into the evaluation state that holds the differentiable log-density accumulators.
@@ -63,4 +67,5 @@ As on the other backends, an inactive call also zeroes the contribution of a val
 The three CDF rules are deleted once `SpecialFunctions.jl` carries complete `ChainRule`s for `gamma_inc` and `beta_inc` and Enzyme picks up correct derivatives for them.
 The `gamma` rule is deleted once Enzyme stops lowering `gamma` through `loggamma`.
 `dynamicppl_runtime_activity` is deleted once DynamicPPL differentiates under strict Enzyme.
+The range rules are deleted once Enzyme differentiates float ranges correctly.
 The two `inactive` marks go once a shared cross-backend stop-gradient primitive exists.
