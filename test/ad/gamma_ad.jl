@@ -647,11 +647,14 @@ end
     using Mooncake: Mooncake
     import DifferentiationInterface as DI
 
-    backend = DI.SecondOrder(AutoMooncake(; config = nothing), AutoForwardDiff())
+    backend = DI.SecondOrder(
+        AutoMooncake(; config = nothing), AutoForwardDiff()
+    )
     hooks = (cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe)
     cases = ((Gamma, [2.0, 1.5, 0.7]), (Beta, [2.0, 3.0, 0.4]))
     for (law, p) in cases, hook in hooks
         f = q -> hook(law(q[1], q[2]), q[3])
-        @test DI.hessian(f, backend, p) ≈ ForwardDiff.hessian(f, p) rtol = 1.0e-8
+        want = ForwardDiff.hessian(f, p)
+        @test DI.hessian(f, backend, p) ≈ want rtol = 1.0e-8
     end
 end
