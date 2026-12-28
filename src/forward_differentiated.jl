@@ -123,6 +123,12 @@ function _has_capture(@nospecialize(T), seen)
     return any(F -> _has_capture(F, seen), fieldtypes(T))
 end
 
+# The Enzyme and Mooncake rules differentiate a law's floats, so a second
+# derivative, where an outer ForwardDiff pass has put duals in the law or the
+# arguments, stops here. The ForwardDiff extension adds the method, and only
+# rules that load with ForwardDiff call it.
+_refuse_duals(args...) = error("duals without ForwardDiff loaded")
+
 # Whether anything in `x` is on a ReverseDiff tape. It follows the fields, so
 # for concrete types the answer is known when compiling.
 _holds_tape(x::Real) = _is_taped(x)

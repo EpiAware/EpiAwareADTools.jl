@@ -552,3 +552,61 @@ end
         @inferred _value_and_gradient(logpdf, make(p), make(p), (0.8,))
     end
 end
+
+@testitem "second derivatives through forward_differentiated say so" tags = [
+    :ad, :enzyme_reverse, :mooncake_reverse,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff
+    using ADTypes, Enzyme, Mooncake
+    import DifferentiationInterface as DI
+    using EpiAwareADTools: forward_differentiated
+
+    functions = (
+        p -> quantile_ad_safe(Gamma(p[1], p[2]), 0.6),
+        p -> forward_differentiated(logpdf_ad_safe, Gamma(p[1], p[2]), 0.7),
+    )
+    backends = (
+        AutoEnzyme(; mode = Enzyme.Reverse, function_annotation = Enzyme.Const),
+        AutoMooncake(; config = nothing),
+    )
+    p = [1.4, 0.6]
+    for f in functions, backend in backends
+        so = DI.SecondOrder(backend, AutoForwardDiff())
+        @test_throws "Use ForwardDiff over ForwardDiff" DI.hessian(f, so, p)
+    end
+    for f in functions
+        @test all(isfinite, ForwardDiff.hessian(f, p))
+    end
+end
+
+@testitem "forward_differentiated takes constants that are not floats" tags = [
+    :ad, :enzyme_reverse, :mooncake_reverse,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff
+    using ADTypes, Enzyme, Mooncake
+    import DifferentiationInterface as DI
+    using EpiAwareADTools: forward_differentiated
+    import Distributions: logpdf
+
+    struct Offset{D, C} <: ContinuousUnivariateDistribution
+        inner::D
+        offset::C
+    end
+    logpdf(d::Offset, x::Real) = logpdf(d.inner, x + d.offset)
+
+    laws = (
+        (p -> Gamma(p[1], p[2]), 1 // 2),
+        (p -> Gamma(p[1], p[2]), π),
+        (p -> Offset(Gamma(p[1], p[2]), 1 // 2), 0.7),
+        (p -> Offset(Gamma(p[1], p[2]), π), 0.7),
+    )
+    backends = (
+        AutoEnzyme(; mode = Enzyme.Reverse, function_annotation = Enzyme.Const),
+        AutoMooncake(; config = nothing),
+    )
+    p = [1.4, 0.6]
+    for (law, x) in laws, backend in backends
+        f = q -> forward_differentiated(logpdf, law(q), x)
+        @test DI.gradient(f, backend, p) ≈ ForwardDiff.gradient(f, p)
+    end
+end
