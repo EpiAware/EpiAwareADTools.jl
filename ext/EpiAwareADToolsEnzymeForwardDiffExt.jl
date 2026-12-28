@@ -2,7 +2,7 @@ module EpiAwareADToolsEnzymeForwardDiffExt
 
 using EpiAwareADTools: EpiAwareADTools, _ruled, _fields, _from_fields,
     Constant, _unwrap, _value_and_columns, _among, _floats,
-    _number_arguments, _value_and_gradient
+    _number_arguments, _value_and_gradient, _refuse_duals
 using Enzyme: Enzyme, Active, Annotation, Const, Duplicated
 using Enzyme.EnzymeRules: EnzymeRules, AugmentedReturn, RevConfig
 using ForwardDiff: ForwardDiff
@@ -78,6 +78,7 @@ function EnzymeRules.augmented_primal(
         config::RevConfig, ::Const{typeof(_ruled)}, ::Type{RT}, f::Const,
         dist::Union{Const, Active}, args::Vararg{Annotation, N}
     ) where {RT, N}
+    _refuse_duals(Tuple{typeof(dist.val), map(a -> typeof(a.val), args)...})
     value, J = if _typed(f.val, dist, args)
         law = dist isa Const ? nothing : dist.val
         _value_and_gradient(

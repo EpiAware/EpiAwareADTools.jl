@@ -54,8 +54,7 @@ function forward_differentiated(
         return _on_tape(f, dist, map(_unwrap, args)...)
     # A law held in plain bits has a few scalar fields. Others, such as one
     # with array parameters, are differentiated by the backend as usual.
-    isbits(dist) && _plain_numbers(typeof((dist, args))) &&
-        return _ruled(f, dist, args...)
+    isbits(dist) && return _ruled(f, dist, args...)
     return _with_values(f, dist, args...)
 end
 
@@ -124,9 +123,7 @@ function _has_capture(@nospecialize(T), seen)
     return any(F -> _has_capture(F, seen), fieldtypes(T))
 end
 
-# Whether every number a type holds is a plain one. A dual number is not: the
-# rules differentiate a law's floats, so a second derivative, where an outer
-# ForwardDiff pass has put duals in the law, is left to the backend.
+# Whether every number a type holds is a plain one, which a dual number is not.
 @generated _plain_numbers(::Type{T}) where {T} = _only_plain(T)
 function _only_plain(@nospecialize(T))
     T <: Union{AbstractFloat, Integer} && return true
@@ -134,6 +131,20 @@ function _only_plain(@nospecialize(T))
     T <: AbstractArray && return _only_plain(eltype(T))
     isconcretetype(T) || return true
     return all(i -> _only_plain(fieldtype(T, i)), 1:fieldcount(T))
+end
+
+# The Enzyme and Mooncake rules differentiate a law's floats, so a second
+# derivative, where an outer ForwardDiff pass has put duals in the law or the
+# arguments, stops here.
+function _refuse_duals(::Type{T}) where {T}
+    _plain_numbers(T) && return nothing
+    throw(
+        ArgumentError(
+            "Enzyme and Mooncake reverse cannot differentiate a \
+             `forward_differentiated` call over ForwardDiff. Use ForwardDiff \
+             over ForwardDiff for this second derivative."
+        )
+    )
 end
 
 # Whether anything in `x` is on a ReverseDiff tape. It follows the fields, so

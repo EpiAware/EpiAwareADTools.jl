@@ -3,7 +3,7 @@ module EpiAwareADToolsMooncakeForwardDiffExt
 using Distributions: Distribution
 using EpiAwareADTools: _ruled, _fields, _from_fields, Constant, _unwrap,
     _value_and_columns, _among, _fill_args, _number_arguments,
-    _value_and_gradient, _floats
+    _value_and_gradient, _floats, _refuse_duals
 using ForwardDiff: ForwardDiff
 using Mooncake: Mooncake, CoDual, NoRData, NoTangent
 
@@ -84,6 +84,7 @@ function Mooncake.rrule!!(
     ) where {N}
     law = Mooncake.primal(dist)
     vals = map(Mooncake.primal, args)
+    _refuse_duals(Tuple{typeof(law), map(typeof, vals)...})
     fn = Mooncake.primal(f)
     R = Base.promote_op(fn, typeof(law), map(typeof ∘ _unwrap, vals)...)
     R <: Base.IEEEFloat && _number_arguments(vals) &&

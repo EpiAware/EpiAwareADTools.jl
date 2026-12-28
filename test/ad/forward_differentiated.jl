@@ -553,7 +553,7 @@ end
     end
 end
 
-@testitem "second derivatives through forward_differentiated" tags = [
+@testitem "second derivatives through forward_differentiated say so" tags = [
     :ad, :enzyme_reverse, :mooncake_reverse,
 ] begin
     using EpiAwareADTools, Distributions, ForwardDiff
@@ -572,6 +572,9 @@ end
     p = [1.4, 0.6]
     for f in functions, backend in backends
         so = DI.SecondOrder(backend, AutoForwardDiff())
-        @test DI.hessian(f, so, p) ≈ ForwardDiff.hessian(f, p) rtol = 1.0e-7
+        @test_throws "Use ForwardDiff over ForwardDiff" DI.hessian(f, so, p)
+    end
+    for f in functions
+        @test all(isfinite, ForwardDiff.hessian(f, p))
     end
 end
