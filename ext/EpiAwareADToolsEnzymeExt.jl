@@ -335,8 +335,9 @@ _cotangent(::Const, grads::Tuple{Any}) = nothing
 # `Base.range_start_stop_length`, behind `range(start, stop; length)`. Enzyme
 # has its own rules, which negate the start's derivative in forward mode and
 # take the range to hold its start first, which one crossing zero does not.
-# These are narrower, in the length being constant, so they take its place. Remove them once Enzyme's rules
-# agree with ForwardDiff: until then a fix there is shadowed by these.
+# These are narrower, in the length being constant, so they take its place.
+# Remove them once Enzyme's rules agree with ForwardDiff: until then a fix
+# there is shadowed by these.
 function EnzymeRules.forward(
         config::FwdConfig, func::Const{typeof(Base.range_start_stop_length)},
         ::Type{<:Enzyme.Annotation}, start::Enzyme.Annotation{T},
