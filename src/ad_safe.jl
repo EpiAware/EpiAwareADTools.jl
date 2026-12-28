@@ -279,31 +279,60 @@ end
 
 # `(x / α)^β` overflows far into one tail of a `LogLogistic` law, with a `NaN`
 # gradient. The power taken on the side of the median that `x` is on is at
-# most `1`.
+# most `1`. A parameter on a tape takes the logistic function of
+# `β log(x / α)` instead, which is one step with no side to choose again on a
+# replay. Enzyme differentiates inside `logistic`, where it gives `NaN`.
 @inline function _loglogistic_power(α::Real, β::Real, x::Real)
     below = _plain(x) < _plain(α)
     return below, below ? (x / α)^β : (α / x)^β
 end
 
-function cdf_ad_safe(dist::LogLogistic, u::Real)
-    return _on_support(0, 1, u, dist.α, dist.β) do v, α, β
-        below, s = _loglogistic_power(α, β, v)
-        return (below ? s : one(s)) / (1 + s)
+@inline function _loglogistic_cdf(α::Real, β::Real, x::Real)
+    _holds_tape((α, β)) && return logistic(β * log(x / α))
+    below, s = _loglogistic_power(α, β, x)
+    return (below ? s : one(s)) / (1 + s)
+end
+
+@inline function _loglogistic_ccdf(α::Real, β::Real, x::Real)
+    _holds_tape((α, β)) && return logistic(-β * log(x / α))
+    below, s = _loglogistic_power(α, β, x)
+    return (below ? one(s) : s) / (1 + s)
+end
+
+@inline function _loglogistic_pdf(α::Real, β::Real, x::Real)
+    if _holds_tape((α, β))
+        z = β * log(x / α)
+        return β / x * (logistic(z) * logistic(-z))
     end
+    _, s = _loglogistic_power(α, β, x)
+    return β / x * (s / (1 + s)^2)
+end
+
+# `f(α, β, v)` inside the support. A point on a tape is read again on each
+# replay. A plain one is settled here, as the replayed call costs a compiled
+# tape several times as much.
+@inline function _loglogistic_on_support(
+        f::F, dist::LogLogistic, u::Real, below, above
+    ) where {F}
+    α, β = dist.α, dist.β
+    _holds_tape(u) &&
+        return _on_support((v, a, b) -> f(a, b, v), below, above, u, α, β)
+    v = _plain(u)
+    v <= 0 || v == Inf || return f(α, β, u)
+    T = float(_boundary_type(dist, u))
+    return convert(T, v <= 0 ? below : above)
+end
+
+function cdf_ad_safe(dist::LogLogistic, u::Real)
+    return _loglogistic_on_support(_loglogistic_cdf, dist, u, 0, 1)
 end
 
 function ccdf_ad_safe(dist::LogLogistic, u::Real)
-    return _on_support(1, 0, u, dist.α, dist.β) do v, α, β
-        below, s = _loglogistic_power(α, β, v)
-        return (below ? one(s) : s) / (1 + s)
-    end
+    return _loglogistic_on_support(_loglogistic_ccdf, dist, u, 1, 0)
 end
 
 function pdf_ad_safe(dist::LogLogistic, t::Real)
-    return _on_support(0, 0, t, dist.α, dist.β) do v, α, β
-        _, s = _loglogistic_power(α, β, v)
-        return β / v * (s / (1 + s)^2)
-    end
+    return _loglogistic_on_support(_loglogistic_pdf, dist, t, 0, 0)
 end
 
 function logcdf_ad_safe(dist::Skellam, u::Real)

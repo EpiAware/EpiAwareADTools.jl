@@ -147,6 +147,11 @@ Declare the global `const`, or pass the value to the model as an argument.
 A comprehension inside `@wren` that reads a parameter, such as `[a * i for i in 1:n]`, errors on both backends.
 Move that line into an ordinary function and call the function from the model.
 
+## Why is my gradient `NaN` in the scale of a shifted or scaled law?
+
+Under Enzyme reverse and ReverseDiff, an infinite `maximum` or `minimum` of `θ * d + c` can give a `NaN` gradient in `θ`, such as inside `convolved`.
+Write the law with `affine` from [ModifiedDistributions](https://github.com/EpiAware/ModifiedDistributions.jl) instead.
+
 ## What do `primal` and `primal_distribution` do?
 
 They strip an AD wrapper back to its underlying value, so a hyperparameter that should not be differentiated stays off the tape.
