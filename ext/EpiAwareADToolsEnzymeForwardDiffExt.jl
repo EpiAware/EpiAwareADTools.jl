@@ -96,30 +96,33 @@ function EnzymeRules.augmented_primal(
 end
 
 # The cotangents of the law and arguments from that of the inputs, `g`. Array
-# cotangents are added to their shadows.
-function _pull_back(g, dist::Annotation, args::Tuple)
+# cotangents are added to their shadows. With runtime activity `rt`, a constant
+# array is its own shadow and is left alone.
+function _pull_back(g, rt, dist::Annotation, args::Tuple)
     n = length(_inputs(dist))
     law = dist isa Const ? nothing :
         _from_fields(dist.val, g[1:n])::typeof(dist.val)
-    return (law, _pull_args(g, n, args...)...)
+    return (law, _pull_args(g, rt, n, args...)...)
 end
-_pull_args(g, used) = ()
-function _pull_args(g, used, ::Const, rest...)
-    return (nothing, _pull_args(g, used, rest...)...)
+_pull_args(g, rt, used) = ()
+function _pull_args(g, rt, used, ::Const, rest...)
+    return (nothing, _pull_args(g, rt, used, rest...)...)
 end
-function _pull_args(g, used, a::Active{T}, rest...) where {T <: Real}
-    return (T(g[used + 1]), _pull_args(g, used + 1, rest...)...)
+function _pull_args(g, rt, used, a::Active{T}, rest...) where {T <: Real}
+    return (T(g[used + 1]), _pull_args(g, rt, used + 1, rest...)...)
 end
-function _pull_args(g, used, ::Duplicated{<:Constant}, rest...)
-    return (nothing, _pull_args(g, used, rest...)...)
+function _pull_args(g, rt, used, ::Duplicated{<:Constant}, rest...)
+    return (nothing, _pull_args(g, rt, used, rest...)...)
 end
-function _pull_args(g, used, a::Active{<:Constant}, rest...)
-    return (Enzyme.make_zero(a.val), _pull_args(g, used, rest...)...)
+function _pull_args(g, rt, used, a::Active{<:Constant}, rest...)
+    return (Enzyme.make_zero(a.val), _pull_args(g, rt, used, rest...)...)
 end
-function _pull_args(g, used, a::Duplicated{<:AbstractArray}, rest...)
+function _pull_args(g, rt, used, a::Duplicated{<:AbstractArray}, rest...)
     n = length(a.val)
-    a.dval .+= reshape(g[(used + 1):(used + n)], size(a.val))
-    return (nothing, _pull_args(g, used + n, rest...)...)
+    if !(rt && a.dval === a.val)
+        a.dval .+= reshape(g[(used + 1):(used + n)], size(a.val))
+    end
+    return (nothing, _pull_args(g, rt, used + n, rest...)...)
 end
 
 # `dret` holds a scalar result's cotangent. A vector result's has accumulated
@@ -129,12 +132,13 @@ function EnzymeRules.reverse(
         dist::Union{Const, Active}, args::Vararg{Annotation, N}
     ) where {N}
     J, shadow = tape
+    rt = EnzymeRules.runtime_activity(config)
     if J isa Tuple
         g = map(Base.Fix2(*, dret.val), J)
         n = dist isa Const ? 0 : length(_floats(dist.val))
         law = dist isa Const ? nothing :
             _from_fields(dist.val, g)::typeof(dist.val)
-        return (nothing, law, _pull_args(g, n, args...)...)
+        return (nothing, law, _pull_args(g, rt, n, args...)...)
     end
     if dret isa Active
         g = vec(J) .* dret.val
@@ -144,7 +148,7 @@ function EnzymeRules.reverse(
         g = transpose(J) * vec(shadow)
         fill!(shadow, 0)
     end
-    return (nothing, _pull_back(g, dist, args)...)
+    return (nothing, _pull_back(g, rt, dist, args)...)
 end
 
 end
