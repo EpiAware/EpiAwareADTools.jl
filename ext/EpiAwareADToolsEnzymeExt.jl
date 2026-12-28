@@ -31,6 +31,11 @@ EnzymeRules.inactive(::typeof(primal), args...) = nothing
 # captured value's contribution (see `nondifferentiable`'s docstring).
 EnzymeRules.inactive(::_NonDifferentiable, args...) = nothing
 
+# The Gamma and Beta rules take plain numbers only. A rule that took any `Real`
+# would take a dual number too, and Enzyme reverse over ForwardDiff would then
+# give a zero second derivative with no error.
+const _Plain = Union{Integer, AbstractFloat}
+
 # `EnzymeRules.@easy_rule` expands into both the reverse-mode
 # (`augmented_primal` / `reverse`) and forward-mode (`forward`) rules for
 # `_gamma_cdf`. The analytical (dk, dθ, dx) come from
@@ -39,7 +44,7 @@ EnzymeRules.inactive(::_NonDifferentiable, args...) = nothing
 # Dual path. Routing `_gamma_cdf` through this rule avoids Enzyme
 # differentiating `SpecialFunctions.gamma_inc` directly.
 EnzymeRules.@easy_rule(
-    _gamma_cdf(k::Real, θ::Real, x::Real),
+    _gamma_cdf(k::_Plain, θ::_Plain, x::_Plain),
     @setup(
         _vp = _gamma_cdf_value_and_partials(k, θ, x),
         dk = _vp[2],
@@ -55,7 +60,7 @@ EnzymeRules.@easy_rule(
 # source-of-truth helper the ChainRules rrule and the ForwardDiff Dual path
 # use.
 EnzymeRules.@easy_rule(
-    _gamma_logccdf(k::Real, θ::Real, x::Real),
+    _gamma_logccdf(k::_Plain, θ::_Plain, x::_Plain),
     @setup(
         _vp = _gamma_logccdf_value_and_partials(k, θ, x),
         dk = _vp[2],
@@ -71,7 +76,7 @@ include("enzyme_upstream_rules.jl")
 # `_beta_logcdf` and `_beta_logccdf`, with the partials from the matching
 # `_value_and_partials` helpers in `src/log_cdf_ad.jl`.
 EnzymeRules.@easy_rule(
-    _gamma_logcdf(k::Real, θ::Real, x::Real),
+    _gamma_logcdf(k::_Plain, θ::_Plain, x::_Plain),
     @setup(
         _vp = _gamma_logcdf_value_and_partials(k, θ, x),
         dk = _vp[2],
@@ -81,7 +86,7 @@ EnzymeRules.@easy_rule(
     (dk, dθ, dx)
 )
 EnzymeRules.@easy_rule(
-    _beta_logcdf(α::Real, β::Real, x::Real),
+    _beta_logcdf(α::_Plain, β::_Plain, x::_Plain),
     @setup(
         _vp = _beta_logcdf_value_and_partials(α, β, x),
         dα = _vp[2],
@@ -91,7 +96,7 @@ EnzymeRules.@easy_rule(
     (dα, dβ, dx)
 )
 EnzymeRules.@easy_rule(
-    _beta_logccdf(α::Real, β::Real, x::Real),
+    _beta_logccdf(α::_Plain, β::_Plain, x::_Plain),
     @setup(
         _vp = _beta_logccdf_value_and_partials(α, β, x),
         dα = _vp[2],
@@ -110,7 +115,7 @@ EnzymeRules.@easy_rule(
 # the helper, the `gamma(x)` mis-lowering noted above cannot affect the
 # `pdf(Beta(...))` call it makes for `dx` either.
 EnzymeRules.@easy_rule(
-    _beta_cdf(α::Real, β::Real, x::Real),
+    _beta_cdf(α::_Plain, β::_Plain, x::_Plain),
     @setup(
         _vp = _beta_cdf_value_and_partials(α, β, x),
         dα = _vp[2],
@@ -125,7 +130,7 @@ EnzymeRules.@easy_rule(
 # `logcdf_ad_safe` / `ccdf_ad_safe` / `logccdf_ad_safe` on `Skellam`
 # differentiable in both rates.
 EnzymeRules.@easy_rule(
-    _skellam_cdf(μ1::Real, μ2::Real, k::Integer),
+    _skellam_cdf(μ1::_Plain, μ2::_Plain, k::Integer),
     @setup(
         _vp = _skellam_cdf_value_and_partials(μ1, μ2, k),
         dμ1 = _vp[2],

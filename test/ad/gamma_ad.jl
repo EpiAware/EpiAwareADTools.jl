@@ -658,3 +658,31 @@ end
         @test DI.hessian(f, backend, p) ≈ want rtol = 1.0e-8
     end
 end
+
+@testitem "second derivatives by Enzyme reverse over ForwardDiff" tags = [
+    :ad, :enzyme_reverse,
+] begin
+    using EpiAwareADTools, Distributions
+    using ADTypes: AutoEnzyme, AutoForwardDiff
+    using Enzyme: Enzyme
+    using ForwardDiff: ForwardDiff
+    import DifferentiationInterface as DI
+
+    enzyme = AutoEnzyme(;
+        mode = Enzyme.Reverse, function_annotation = Enzyme.Const
+    )
+    backend = DI.SecondOrder(enzyme, AutoForwardDiff())
+    hooks = (cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe)
+    cases = (
+        ((h, q -> Gamma(q[1], q[2]), [1.4, 0.6], 0.7) for h in hooks)...,
+        ((h, q -> Beta(q[1], q[2]), [2.0, 3.0], 0.4) for h in hooks)...,
+        ((h, q -> Skellam(q[1], q[2]), [2.0, 3.0], 1.0) for h in hooks)...,
+        (logpdf_ad_safe, q -> NegativeBinomial(q[1], q[2]), [2.0, 0.4], 1.0),
+        (logpdf_ad_safe, q -> Beta(q[1], q[2]), [2.0, 3.0], 0.4),
+    )
+    for (hook, law, p, x) in cases
+        f = q -> hook(law(q), x)
+        want = ForwardDiff.hessian(f, p)
+        @test DI.hessian(f, backend, p) ≈ want rtol = 1.0e-7
+    end
+end

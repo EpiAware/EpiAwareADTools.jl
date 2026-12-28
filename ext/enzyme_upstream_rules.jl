@@ -7,7 +7,7 @@
 # `Beta(2, 1)` density at 0.5. It can go once Enzyme has a rule for it, as it
 # has for `xlogy`.
 EnzymeRules.@easy_rule(
-    xlog1py(x::Real, y::Real),
+    xlog1py(x::_Plain, y::_Plain),
     (log1p(y), iszero(x) ? zero(x / (1 + y)) : x / (1 + y))
 )
 
@@ -16,7 +16,7 @@ EnzymeRules.@easy_rule(
 # derivative above the mean, with no error. `Q = 1 - P`, and `ind` only picks
 # the accuracy. It can go once `SpecialFunctions` has a shape derivative.
 EnzymeRules.@easy_rule(
-    gamma_inc(a::Real, x::Real, ind::Integer),
+    gamma_inc(a::_Plain, x::_Plain, ind::Integer),
     @setup(
         _vp = _gamma_cdf_value_and_partials(a, one(a), x),
         da = _vp[2],
@@ -35,4 +35,4 @@ EnzymeRules.@easy_rule(
 # `_gamma_cdf_value_and_partials` helper calls `pdf(Gamma(...))`, which uses
 # `gamma` outside the `_gamma_cdf` rule, so this keeps the shape partial
 # correct.
-EnzymeRules.@easy_rule(gamma(x::Real), (Ω * digamma(x),))
+EnzymeRules.@easy_rule(gamma(x::_Plain), (Ω * digamma(x),))
