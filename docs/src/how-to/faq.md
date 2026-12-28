@@ -51,9 +51,11 @@ Update Enzyme to 0.13.228 or later before running chains on threads, as earlier 
 Check the version you have with `using Enzyme; pkgversion(Enzyme)`.
 On Julia 1.12 parallel chains with Enzyme can still crash on the newest version, so use Julia 1.13 or Mooncake there.
 
-## Why does Julia crash in the garbage collector with Enzyme forward?
+## Why does Julia crash during a long fit with Enzyme forward?
 
-Enzyme forward can crash it when the differentiated code makes an array whose length the compiler knows, such as `Vector{Float64}(undef, 30)`, so use Enzyme reverse or Mooncake for such code.
+In a long fit, Enzyme's forward mode can crash Julia when the model builds small arrays, such as `[a, b, c]` or a `vcat` of numbers.
+Its values are right until then.
+Fit with Enzyme reverse or Mooncake.
 
 ## [Why is my Enzyme forward gradient wrong with a global?](@id enzyme-globals)
 
