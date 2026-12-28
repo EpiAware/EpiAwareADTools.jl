@@ -96,6 +96,41 @@ end
     end
 end
 
+# A law held in arrays has no rule, so the call is differentiated as usual, and
+# data handed to it must not need runtime activity.
+@testitem "forward_differentiated takes data on strict Enzyme" tags = [
+    :ad, :enzyme_reverse, :enzyme_forward,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff
+    using ADTypes, Enzyme
+    import DifferentiationInterface as DI
+    using EpiAwareADTools: forward_differentiated, Constant
+
+    struct TwoLaws{A, B}
+        a::A
+        b::B
+    end
+    const days = [5.0, 8.0]
+    batch(d, x) = logpdf.(Ref(d.a), x) .+ logpdf.(Ref(d.b), x)
+    # The batch and a function after it, as a wrapper package passes them.
+    apply(d, x, g) = g(d, x)
+    law(θ) = TwoLaws(
+        MixtureModel(
+            [LogNormal(θ[1], 0.5), LogNormal(θ[2], 0.6)], [0.3, 0.7]
+        ),
+        Gamma(2.0, 1.5)
+    )
+    functions = (
+        θ -> sum(forward_differentiated(apply, law(θ), days, batch)),
+        θ -> sum(forward_differentiated(apply, law(θ), Constant(days), batch)),
+    )
+    θ = [1.5, 1.0]
+    for f in functions, mode in (Enzyme.Reverse, Enzyme.Forward)
+        backend = AutoEnzyme(; mode, function_annotation = Enzyme.Const)
+        @test DI.gradient(f, backend, θ) ≈ ForwardDiff.gradient(f, θ)
+    end
+end
+
 @testitem "hooks on a law that map_params cannot rebuild" tags = [
     :ad, :reversediff_tape,
 ] begin

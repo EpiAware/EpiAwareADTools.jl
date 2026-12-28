@@ -42,7 +42,7 @@ function forward_differentiated(
     # of the law's numbers, so no rule would give it a derivative. Such a call
     # is differentiated as usual.
     if _captures(typeof(f)) || _captures(typeof(dist))
-        y = f(dist, map(_unwrap, args)...)
+        y = _with_values(f, dist, args...)
         # A replay would repeat the branches of the recording, with these
         # captured numbers or this law.
         stale = _holds_tape(f) ||
@@ -55,7 +55,7 @@ function forward_differentiated(
     # A law held in plain bits has a few scalar fields. Others, such as one
     # with array parameters, are differentiated by the backend as usual.
     isbits(dist) && return _ruled(f, dist, args...)
-    return f(dist, map(_unwrap, args)...)
+    return _with_values(f, dist, args...)
 end
 
 @doc raw"""
@@ -87,6 +87,16 @@ end
 _unwrap(x) = x
 _unwrap(x::Constant) = x.value
 
+# `f(dist, args...)` with each `Constant` taken off, written out in the caller:
+# strict Enzyme stops at a function that hands a data vector back, as
+# `map(_unwrap, args)` does.
+@generated function _with_values(f::F, dist, args::Vararg{Any, N}) where {F, N}
+    values = [
+        args[i] <: Constant ? :(args[$i].value) : :(args[$i]) for i in 1:N
+    ]
+    return :(f(dist, $(values...)))
+end
+
 # The ReverseDiff extension adds a more specific method, and only a number
 # from ReverseDiff reaches it.
 _on_tape(args...) = error("a ReverseDiff value without ReverseDiff loaded")
@@ -97,7 +107,7 @@ _refuse_replay(y) = nothing
 
 # The function the Enzyme and Mooncake rules are written for.
 @noinline function _ruled(f::F, dist, args::Vararg{Any, N}) where {F, N}
-    return f(dist, map(_unwrap, args)...)
+    return _with_values(f, dist, args...)
 end
 
 # Whether a type is, or has a field that is, a function with captured values.
