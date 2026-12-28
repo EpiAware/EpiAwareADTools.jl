@@ -212,11 +212,12 @@ function _fill_args(values, used, a, rest...)
     return (_unwrap(a), _fill_args(values, used, rest...)...)
 end
 
-# The dual numbers of one pass, which the ForwardDiff extension provides.
-function _dual_tag end
-function _dual end
-function _dual_value end
-function _dual_partial end
+# The dual numbers of one pass, which the ForwardDiff extension provides. Only
+# the rules that load with ForwardDiff call these.
+_dual_tag(args...) = error("duals without ForwardDiff loaded")
+_dual(args...) = error("duals without ForwardDiff loaded")
+_dual_value(args...) = error("duals without ForwardDiff loaded")
+_dual_partial(args...) = error("duals without ForwardDiff loaded")
 
 # The value of `f` and its gradient in the floats of `law` and `args`, for
 # `law === nothing` in those of `args` alone, with `dist` as it stands.

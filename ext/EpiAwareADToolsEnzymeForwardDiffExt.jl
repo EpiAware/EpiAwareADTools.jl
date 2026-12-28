@@ -80,7 +80,8 @@ function EnzymeRules.augmented_primal(
     ) where {RT, N}
     value, J = if _typed(f.val, dist, args)
         law = dist isa Const ? nothing : dist.val
-        _value_and_gradient(f.val, law, dist.val, map(_argument, args)
+        _value_and_gradient(
+            f.val, law, dist.val, map(_argument, args)
         )
     else
         _value_and_jacobian(f.val, dist, args)
