@@ -637,3 +637,21 @@ end
     # Non-positive x guard returns exact zero Hessian under nested Duals.
     @test ForwardDiff.hessian(f, [2.5, 2.4, -1.0]) == zeros(3, 3)
 end
+
+@testitem "Hessians by Mooncake reverse over ForwardDiff" tags = [
+    :ad, :mooncake, :mooncake_reverse,
+] begin
+    using EpiAwareADTools, Distributions
+    using ADTypes: AutoForwardDiff, AutoMooncake
+    using ForwardDiff: ForwardDiff
+    using Mooncake: Mooncake
+    import DifferentiationInterface as DI
+
+    backend = DI.SecondOrder(AutoMooncake(; config = nothing), AutoForwardDiff())
+    hooks = (cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe)
+    cases = ((Gamma, [2.0, 1.5, 0.7]), (Beta, [2.0, 3.0, 0.4]))
+    for (law, p) in cases, hook in hooks
+        f = q -> hook(law(q[1], q[2]), q[3])
+        @test DI.hessian(f, backend, p) ≈ ForwardDiff.hessian(f, p) rtol = 1.0e-8
+    end
+end

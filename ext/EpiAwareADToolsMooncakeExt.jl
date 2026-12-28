@@ -8,43 +8,46 @@ using Mooncake: Mooncake
 
 # Lifts the `ChainRulesCore.rrule` and `ChainRulesCore.frule` defined in
 # `EpiAwareADToolsChainRulesCoreExt` into Mooncake's rule registry (default
-# mode generates both reverse `rrule!!` and forward `frule!!`) for every scalar
-# `Real` triple, so callers that pass mixed concrete types (e.g.
+# mode generates both reverse `rrule!!` and forward `frule!!`) for scalar
+# triples of plain numbers, so callers that pass mixed concrete types (e.g.
 # `_gamma_cdf(k + 1, θ, t)`, a `Float32` parameter, or `BigFloat` for
 # higher-precision testing) hit the explicit rule rather than falling back to
-# Mooncake tracing the function body. The generated `frule!!` needs the
-# ChainRules `frule`: without it, it gets `nothing` and errors with
-# `iterate(::Nothing)`.
+# Mooncake tracing the function body. A dual number is not plain, so that
+# Mooncake reverse over ForwardDiff traces the ForwardDiff rule instead. The
+# generated `frule!!` needs the ChainRules `frule`: without it, it gets
+# `nothing` and errors with `iterate(::Nothing)`.
+const _Plain = Union{Integer, AbstractFloat}
+
 Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
-    typeof(_gamma_cdf), Real, Real, Real,
+    typeof(_gamma_cdf), _Plain, _Plain, _Plain,
 }
 
 # Same lift for `_gamma_logccdf(k, θ, x) = log(Q(k, x/θ))`, the log-space
 # survival companion to `_gamma_cdf`.
 Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
-    typeof(_gamma_logccdf), Real, Real, Real,
+    typeof(_gamma_logccdf), _Plain, _Plain, _Plain,
 }
 
 # Same lift for the survival `_gamma_ccdf(k, θ, x)`.
 Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
-    typeof(_gamma_ccdf), Real, Real, Real,
+    typeof(_gamma_ccdf), _Plain, _Plain, _Plain,
 }
 
 # Same lift for the log-space CDFs `_gamma_logcdf`, `_beta_logcdf` and
 # `_beta_logccdf`.
 Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
-    typeof(_gamma_logcdf), Real, Real, Real,
+    typeof(_gamma_logcdf), _Plain, _Plain, _Plain,
 }
 Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
-    typeof(_beta_logcdf), Real, Real, Real,
+    typeof(_beta_logcdf), _Plain, _Plain, _Plain,
 }
 Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
-    typeof(_beta_logccdf), Real, Real, Real,
+    typeof(_beta_logccdf), _Plain, _Plain, _Plain,
 }
 
 # Same lift for `_beta_cdf(α, β, x) = I_x(α, β)`.
 Mooncake.@from_chainrules Mooncake.DefaultCtx Tuple{
-    typeof(_beta_cdf), Real, Real, Real,
+    typeof(_beta_cdf), _Plain, _Plain, _Plain,
 }
 
 # Same lift for `_skellam_cdf(μ1, μ2, k)`.
