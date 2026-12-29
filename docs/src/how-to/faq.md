@@ -71,37 +71,36 @@ Use ForwardDiff for that Hessian.
 
 Enzyme can return a wrong gradient, with no error, when a model copies an array whose elements hold a decimal beside anything else, such as a whole number, a date, a name or a `missing`.
 `copy`, `sort`, `vcat`, `append!`, `table[:]`, `table[2:end]` and `Vector(table)` all do it, and so can `collect`.
-Which mode is wrong depends on what the array holds.
+Forward and reverse mode can both be wrong.
+The array does not have to hold a value being differentiated, as copying data beside one is enough.
 
-| The array holds | Wrong | Right |
-|---|---|---|
-| a constant table | forward mode | reverse mode |
-| values being differentiated | reverse mode, often with a zero gradient | forward mode |
-
-An array holding both constants and differentiated values can be wrong in both.
-
-Read the array where it is, keep it by column, or copy it with `map(identity, table)`.
-For a constant table, `filter` and picking rows with a mask or a list of indices are safe too:
+Read the array where it is, without copying it, or keep each column as its own `Vector{Float64}`:
 
 ```@example enzyme-copied-rows
 using Enzyme
 
-table = [(; day = i, se = 0.1i) for i in 1:4]
-scaled(x, table) = sum([x[1] * row.se for row in map(identity, table)])
+se = [0.1i for i in 1:100]
+scaled(x, se) = sum(x[1] .* copy(se))
 
-collect(Enzyme.gradient(Forward, Const(scaled), [0.5], Const(table))[1])
+collect(Enzyme.gradient(Forward, Const(scaled), [0.5], Const(se))[1])
 ```
 
 ```@example enzyme-copied-rows
-# The page is rebuilt with each release, so check the safe form. # hide
-right = [sum(row.se for row in table)] # hide
-@assert collect(Enzyme.gradient(Forward, Const(scaled), [0.5], Const(table))[1]) ≈ right # hide
-function fitted(x, n) # hide
-    rows = [(; day = i, v = x[1] * i) for i in 1:n] # hide
-    return sum([row.v for row in map(identity, rows)]) # hide
+# The page is rebuilt with each release, so check the safe forms. # hide
+rows = [(; day = i, se = 0.1i) for i in 1:100] # hide
+function read_rows(x, rows) # hide
+    total = 0.0 # hide
+    for row in rows # hide
+        total += x[1] * row.se # hide
+    end # hide
+    return total # hide
 end # hide
-g = Enzyme.gradient(Reverse, Const(fitted), [0.5], Const(100))[1] # hide
-@assert collect(g) ≈ [5050.0] # hide
+for mode in (Forward, Reverse) # hide
+    for (f, data) in ((scaled, se), (read_rows, rows)) # hide
+        g = Enzyme.gradient(mode, Const(f), [0.5], Const(data))[1] # hide
+        @assert collect(g) ≈ [sum(se)] # hide
+    end # hide
+end # hide
 nothing # hide
 ```
 
