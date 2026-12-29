@@ -110,7 +110,7 @@ Enzyme can return a wrong gradient, with no error, when a model copies an array 
 Forward and reverse mode are both affected.
 The array does not have to hold a `missing`, as the element type is enough.
 `copy`, `copyto!`, `vcat`, `d[:]`, `filter`, and `collect` or a comprehension over `skipmissing` all copy.
-Summing over `skipmissing` is also wrong in forward mode where the array holds a differentiated value.
+Filling a new array of that type from one, inside the model, can be wrong too, as can summing over `skipmissing`.
 
 Using `coalesce` or a loop on the copy does not make it safe.
 
@@ -193,6 +193,35 @@ Enzyme.gradient(Enzyme.Reverse, total, [0.05])
 ```
 
 Without the package, write the days as a vector, as in `r .* collect(1:40)`.
+
+## [Why does Enzyme stop on a sum of a float range, or on adding two?](@id enzyme-float-ranges)
+
+Enzyme stops with `EnzymeNoDerivativeError`, in forward and reverse mode, on two things a fitted float range can do.
+Both happen without EpiAwareADTools loaded.
+
+- Adding two float ranges, such as `a .* (1:6) .+ (1:6) ./ b`, even where nothing is summed.
+- `sum` over one float range, such as `sum(a .* (1:6) .+ 1.0)` or `sum(range(a, b; length = 6))`.
+
+Indexing the range and `sum(abs2, r)` are right.
+`collect` the range to do either of the two:
+
+```@example enzyme-float-ranges
+using EpiAwareADTools, Enzyme
+
+trend(x) = collect(x[1] .* (1:6)) .+ collect((1:6) ./ x[2])
+total(x) = sum(trend(x))
+
+collect(Enzyme.gradient(Forward, Const(total), [0.5, 2.0])[1])
+```
+
+```@example enzyme-float-ranges
+# The page is rebuilt with each release, so check the safe form. # hide
+for mode in (Forward, Reverse) # hide
+    g = Enzyme.gradient(mode, Const(total), [0.5, 2.0])[1] # hide
+    @assert collect(g) ≈ [21.0, -5.25] # hide
+end # hide
+nothing # hide
+```
 
 ## Why is my gradient `NaN` for a law truncated below its start?
 
