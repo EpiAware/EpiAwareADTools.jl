@@ -136,3 +136,20 @@ end
         end
     end
 end
+
+@testitem "count densities at the ends of the support" begin
+    using EpiAwareADTools, Distributions
+    using EpiAwareADTools: logpdf_ad_safe, pdf_ad_safe
+    using Test: @inferred
+
+    laws = (
+        Poisson(0.0), Poisson(2.0f0), Binomial(5, 0.0), Binomial(5, 0.3f0),
+        Binomial(5, 1.0), Binomial(0, 0.3),
+    )
+    for d in laws, k in (0, 5, 0.0, 5.0f0)
+        for (safe, stock) in ((logpdf_ad_safe, logpdf), (pdf_ad_safe, pdf))
+            @test @inferred(safe(d, k)) ≈ stock(d, k)
+            @test safe(d, k) isa typeof(stock(d, k))
+        end
+    end
+end
