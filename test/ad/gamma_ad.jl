@@ -105,13 +105,8 @@ end
 end
 
 @testitem "Enzyme gamma rule" tags = [:ad, :enzyme, :enzyme_reverse] begin
-    # Pins the `SpecialFunctions.gamma` rule in EpiAwareADToolsEnzymeExt. With
-    # only EnzymeSpecialFunctionsExt loaded, Enzyme mis-lowers `gamma` to the
-    # `loggamma` known-op and returns `ψ(x)` instead of `Γ(x) ψ(x)` —
-    # silently wrong by a factor of `Γ(x)` in both modes.
-    # `_gamma_cdf_value_and_partials` calls `pdf(Gamma(...))`, which uses
-    # `gamma` outside the `_gamma_cdf` rule, so this gap would corrupt the
-    # shape partial of the whole pipeline.
+    # Pins the `SpecialFunctions.gamma` rule. `f` calls `gamma` and not
+    # `loggamma`, which is the case Enzyme cannot do on its own.
     using ADTypes: AutoEnzyme, AutoForwardDiff
     using DifferentiationInterface: gradient
     using Enzyme: Enzyme

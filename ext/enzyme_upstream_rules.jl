@@ -27,12 +27,8 @@ EnzymeRules.@easy_rule(
 )
 
 # Rule for `SpecialFunctions.gamma`, derivative `d/dx Γ(x) = Γ(x) ψ(x)` (`Ω`
-# binds to the primal `Γ(x)`; same formula as the ChainRules `gamma`
-# frule/rrule that Mooncake/ReverseDiff pick up). Enzyme's own
-# `EnzymeSpecialFunctionsExt` ships no `gamma` rule and instead mis-lowers
-# `gamma(x)` to the `loggamma` known-op, returning `ψ(x)` — wrong by a factor
-# of `Γ(x)` in both modes (an upstream Enzyme bug). The
-# `_gamma_cdf_value_and_partials` helper calls `pdf(Gamma(...))`, which uses
-# `gamma` outside the `_gamma_cdf` rule, so this keeps the shape partial
-# correct.
+# binds to the primal `Γ(x)`). `gamma` calls libm's `tgamma`, whose derivative
+# in Enzyme needs a `digamma` symbol that is only there when `loggamma` is
+# compiled alongside. Without it Enzyme stops with "Failed to materialize
+# symbols".
 EnzymeRules.@easy_rule(gamma(x::_Plain), (Ω * digamma(x),))

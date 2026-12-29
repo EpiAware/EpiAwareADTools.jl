@@ -51,11 +51,8 @@ The function is public and not exported.
 Routing the CDF primitives through explicit rules is what stops Enzyme differentiating `SpecialFunctions.gamma_inc` and `beta_inc` directly.
 Those have no shape derivative to find, so an unloaded extension turns a Gamma or Beta CDF differentiated in its parameters into a failed or wrong gradient.
 
-The `gamma` rule fixes a separate, quieter problem.
-Enzyme's own `EnzymeSpecialFunctionsExt` ships no `gamma` rule and mis-lowers `gamma(x)` to the `loggamma` known operation, returning `ψ(x)` where the derivative is `Γ(x) ψ(x)`.
-That is wrong by a factor of `Γ(x)` in both modes, and it is an upstream Enzyme bug.
-It reaches this package because `_gamma_cdf_value_and_partials` calls `pdf(Gamma(...))`, which uses `gamma` outside the `_gamma_cdf` rule.
-The `_beta_cdf` path is not exposed to it, since Enzyme never traces into that helper.
+The `gamma` rule fixes a separate problem.
+Enzyme on its own stops with `LLVM error: Failed to materialize symbols` on `gamma(x)`, unless the same function also calls `loggamma`.
 
 Without the two `inactive` marks, Enzyme differentiates through `primal` and through a wrapped `nondifferentiable` call, which is exactly what both exist to prevent.
 As on the other backends, an inactive call also zeroes the contribution of a value a wrapped closure captured rather than received as an argument.
@@ -63,7 +60,7 @@ As on the other backends, an inactive call also zeroes the contribution of a val
 ## Upstream target
 
 The three CDF rules are deleted once `SpecialFunctions.jl` carries complete `ChainRule`s for `gamma_inc` and `beta_inc` and Enzyme picks up correct derivatives for them.
-The `gamma` rule is deleted once Enzyme stops lowering `gamma` through `loggamma`.
+The `gamma` rule is deleted once Enzyme differentiates `gamma` on its own.
 `dynamicppl_runtime_activity` is deleted once DynamicPPL differentiates under strict Enzyme.
 The range rules are deleted once Enzyme differentiates float ranges correctly.
 The two `inactive` marks go once a shared cross-backend stop-gradient primitive exists.

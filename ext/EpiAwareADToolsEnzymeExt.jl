@@ -111,9 +111,7 @@ EnzymeRules.@easy_rule(
 # `_beta_cdf_value_and_partials` in `src/beta_ad.jl`, the same
 # source-of-truth helper the ChainRules rrule and the ForwardDiff Dual path
 # use. Routing `_beta_cdf` through this rule avoids Enzyme differentiating
-# `SpecialFunctions.beta_inc` directly, and, since Enzyme never traces into
-# the helper, the `gamma(x)` mis-lowering noted above cannot affect the
-# `pdf(Beta(...))` call it makes for `dx` either.
+# `SpecialFunctions.beta_inc` directly.
 EnzymeRules.@easy_rule(
     _beta_cdf(α::_Plain, β::_Plain, x::_Plain),
     @setup(
