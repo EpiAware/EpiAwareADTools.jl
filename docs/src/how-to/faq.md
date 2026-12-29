@@ -97,6 +97,7 @@ nothing # hide
 
 Enzyme can return a wrong gradient, with no error, when a model copies an array whose element type includes `Missing`.
 Forward and reverse mode are both affected.
+The array does not have to hold a `missing`, as the element type is enough.
 `copy`, `copyto!`, `vcat`, `d[:]`, `filter`, and `collect` or a comprehension over `skipmissing` all copy.
 Summing over `skipmissing` is also wrong in forward mode where the array holds a differentiated value.
 
