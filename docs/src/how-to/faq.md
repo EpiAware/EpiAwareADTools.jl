@@ -45,11 +45,9 @@ ForwardDiff, ReverseDiff, Enzyme (forward and reverse), and Mooncake (forward an
 Each backend's derivative rule ships as a package extension loaded when the backend is present.
 The per-backend badges in the [README](https://github.com/EpiAware/EpiAwareADTools.jl#readme) track their status on every CI run.
 
-## Which Enzyme version do I need to run chains on threads?
+## Can I run chains on threads with Enzyme?
 
-Update Enzyme to 0.13.228 or later before running chains on threads, as earlier versions can crash Julia or silently give wrong gradients when gradients run on several threads.
-Check the version you have with `using Enzyme; pkgversion(Enzyme)`.
-On Julia 1.12 parallel chains with Enzyme can still crash on the newest version, so use Julia 1.13 or Mooncake there.
+On Julia 1.12 parallel chains with Enzyme can crash, so use Julia 1.13 or Mooncake there.
 
 ## Why does Julia crash during a long fit with Enzyme forward?
 
@@ -140,41 +138,25 @@ end # hide
 nothing # hide
 ```
 
-## [Why is my Enzyme forward gradient wrong with a global?](@id enzyme-globals)
+## [Why does Enzyme forward raise an error with a global array?](@id enzyme-globals)
 
-Before Enzyme 0.13.239, forward mode could take an ordinary global as its own derivative, with no error; update Enzyme, or make the global `const`.
-It happened when the global was passed by keyword, or put in a tuple or `NamedTuple`.
-With runtime activity on, a global number was still wrong, while a global array was right.
-From 0.13.239 a global number is right, and a global array raises `EnzymeRuntimeActivityError` unless runtime activity is on.
-
-Here `D` is an ordinary global, passed by keyword, beside the ForwardDiff gradient:
+Enzyme forward raises `EnzymeRuntimeActivityError` where a model reads an ordinary global array.
+Make the global `const`, or build the function inside another one that takes the array as an argument:
 
 ```@example enzyme-globals
-using EpiAwareADTools, Distributions, Enzyme, ForwardDiff
+using Enzyme
 
-D = 10.0
-by_keyword(p) = logpdf(truncated(LogNormal(p[1], p[2]); upper = D), 3.0)
+weighted(w) = p -> sum(p[1] .* w) + p[2]
 
-forward(f) = collect(only(Enzyme.gradient(Enzyme.Forward, f, [1.0, 0.5])))
-
-(
-    keyword = forward(by_keyword),
-    right = ForwardDiff.gradient(by_keyword, [1.0, 0.5]),
-)
-```
-
-On any version, make the global `const`, or build the function inside another one that takes it as an argument:
-
-```@example enzyme-globals
-upper_truncated(D) = p -> logpdf(truncated(LogNormal(p[1], p[2]); upper = D), 3.0)
-
-forward(upper_truncated(D))
+collect(only(Enzyme.gradient(
+    Enzyme.Forward, weighted([1.0, 2.0, 3.0]), [1.0, 0.5])))
 ```
 
 ```@example enzyme-globals
 # The page is rebuilt with each release, so check the safe form. # hide
-right = ForwardDiff.gradient(by_keyword, [1.0, 0.5]) # hide
-@assert forward(upper_truncated(D)) ≈ right # hide
+g = Enzyme.gradient( # hide
+    Enzyme.Forward, weighted([1.0, 2.0, 3.0]), [1.0, 0.5]) # hide
+@assert collect(only(g)) ≈ [6.0, 1.0] # hide
 nothing # hide
 ```
 
