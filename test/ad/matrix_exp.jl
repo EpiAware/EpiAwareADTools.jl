@@ -18,10 +18,10 @@
     scaled(x) = log(matrix_exp_scaled([-x[1] 0.0; 0.0 0.0])[1][1, 2])
     squared(x) = log(matrix_exp_scaled([-x[1] 0.0; 0.0 3.0])[1][1, 2])
 
-    for f in (
-            zero_entry(matrix_exp), zero_entry(matrix_expm1), scaled, squared,
-        ), backend in backends
-
+    losses = (
+        zero_entry(matrix_exp), zero_entry(matrix_expm1), scaled, squared,
+    )
+    for f in losses, backend in backends
         value, grad = value_and_gradient(f, backend, [1.0])
         @test value == -Inf
         @test all(isnan, grad)
