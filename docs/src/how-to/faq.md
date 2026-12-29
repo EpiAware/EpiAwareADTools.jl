@@ -64,31 +64,28 @@ Use ForwardDiff for that Hessian.
 
 ## [Why is my Enzyme forward gradient wrong with a global?](@id enzyme-globals)
 
-Enzyme forward can take an ordinary global as its own derivative, with no error.
-It happens when the global is passed by keyword, or put in a tuple or `NamedTuple`.
-Turning on runtime activity can hide an error and leave the wrong value.
+Before Enzyme 0.13.239, forward mode could take an ordinary global as its own derivative, with no error; update Enzyme, or make the global `const`.
+It happened when the global was passed by keyword, or put in a tuple or `NamedTuple`.
+With runtime activity on, a global number was still wrong, while a global array was right.
+From 0.13.239 a global number is right, and a global array raises `EnzymeRuntimeActivityError` unless runtime activity is on.
 
-Here `D` is an ordinary global, passed by keyword in one function and by position in the other:
+Here `D` is an ordinary global, passed by keyword, beside the ForwardDiff gradient:
 
 ```@example enzyme-globals
 using EpiAwareADTools, Distributions, Enzyme, ForwardDiff
 
 D = 10.0
 by_keyword(p) = logpdf(truncated(LogNormal(p[1], p[2]); upper = D), 3.0)
-by_position(p) = logpdf(truncated(LogNormal(p[1], p[2]), nothing, D), 3.0)
 
 forward(f) = collect(only(Enzyme.gradient(Enzyme.Forward, f, [1.0, 0.5])))
 
 (
     keyword = forward(by_keyword),
-    position = forward(by_position),
     right = ForwardDiff.gradient(by_keyword, [1.0, 0.5]),
 )
 ```
 
-Passing by position is not enough in general, as a tuple built from a global goes wrong too.
-With Enzyme forward, do not read data or settings from ordinary globals in the function you differentiate.
-Make them `const`, or build the function inside another one that takes them as arguments:
+On any version, make the global `const`, or build the function inside another one that takes it as an argument:
 
 ```@example enzyme-globals
 upper_truncated(D) = p -> logpdf(truncated(LogNormal(p[1], p[2]); upper = D), 3.0)
@@ -97,10 +94,9 @@ forward(upper_truncated(D))
 ```
 
 ```@example enzyme-globals
-# The page is rebuilt with each release, so check what it says. # hide
+# The page is rebuilt with each release, so check the safe form. # hide
 right = ForwardDiff.gradient(by_keyword, [1.0, 0.5]) # hide
 @assert forward(upper_truncated(D)) ≈ right # hide
-@assert !(forward(by_keyword) ≈ right) # hide
 nothing # hide
 ```
 
