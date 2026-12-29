@@ -93,28 +93,38 @@ right = [sum(row.se for row in table)] # hide
 nothing # hide
 ```
 
-## [Why is my Enzyme forward gradient wrong after skipping missing values?](@id enzyme-skipmissing)
+## [Why is my Enzyme gradient wrong with missing values?](@id enzyme-missing)
 
-Enzyme's forward mode can return a wrong gradient, with no error, when a model skips the `missing` entries of an array that holds a differentiated value.
-`skipmissing`, `filter(!ismissing, y)`, and a `collect` or comprehension over either are affected.
-Reverse mode is right.
+Enzyme can return a wrong gradient, with no error, when a model copies an array whose element type includes `Missing`.
+Forward and reverse mode are both affected.
+`copy`, `copyto!`, `vcat`, `d[:]`, `filter`, and `collect` or a comprehension over `skipmissing` all copy.
+Summing over `skipmissing` is also wrong in forward mode where the array holds a differentiated value.
 
-Replace the missing values with `coalesce`, or skip them in a loop:
+Using `coalesce` or a loop on the copy does not make it safe.
 
-```@example enzyme-skipmissing
+Replace the missing values before differentiating, so the model only sees a `Vector{Float64}`, and keep a mask of the observed entries.
+Copies of that vector are right.
+
+```@example enzyme-missing
 using Enzyme
 
-function loss(x)
-    y = [x[1], 3.0, missing]
-    return sum(abs2, coalesce.(y, 0.0))
-end
+data = [1.0, missing, 3.0]
+observed = .!ismissing.(data)
+filled = coalesce.(data, 0.0)
 
-collect(Enzyme.gradient(Forward, loss, [2.0])[1])
+loss(x, filled, observed) = x[1] * sum(filled[observed])
+
+collect(Enzyme.gradient(
+    Forward, Const(loss), [2.0], Const(filled), Const(observed))[1])
 ```
 
-```@example enzyme-skipmissing
+```@example enzyme-missing
 # The page is rebuilt with each release, so check the safe form. # hide
-@assert collect(Enzyme.gradient(Forward, loss, [2.0])[1]) ≈ [4.0] # hide
+for mode in (Forward, Reverse) # hide
+    g = Enzyme.gradient( # hide
+        mode, Const(loss), [2.0], Const(filled), Const(observed))[1] # hide
+    @assert collect(g) ≈ [4.0] # hide
+end # hide
 nothing # hide
 ```
 
