@@ -152,3 +152,20 @@ end
     @test @inferred(safe_partype(gg)) === D
     @test safe_partype(truncated(gg; upper = 5.0)) === D
 end
+
+@testitem "safe_partype of values and chances of different types" begin
+    using EpiAwareADTools: safe_partype
+    using Distributions: DiscreteNonParametric, truncated
+    using ForwardDiff: ForwardDiff
+    using Test: @inferred
+
+    half = ForwardDiff.Dual(0.5, 1.0)
+    D = typeof(half)
+    for values in (0:1, [0.0, 1.0], Float32[0, 1])
+        d = DiscreteNonParametric(values, [half, 1 - half])
+        @test @inferred(safe_partype(d)) === D
+        @test safe_partype(truncated(d; upper = 1)) === D
+    end
+    @test safe_partype(DiscreteNonParametric(0:1, big"0.5" * [1, 1])) ===
+        BigFloat
+end
