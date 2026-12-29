@@ -93,6 +93,31 @@ right = [sum(row.se for row in table)] # hide
 nothing # hide
 ```
 
+## [Why is my Enzyme forward gradient wrong after skipping missing values?](@id enzyme-skipmissing)
+
+Enzyme's forward mode can return a wrong gradient, with no error, when a model skips the `missing` entries of an array that holds a differentiated value.
+`skipmissing`, `filter(!ismissing, y)`, and a `collect` or comprehension over either are affected.
+Reverse mode is right.
+
+Replace the missing values with `coalesce`, or skip them in a loop:
+
+```@example enzyme-skipmissing
+using Enzyme
+
+function loss(x)
+    y = [x[1], 3.0, missing]
+    return sum(abs2, coalesce.(y, 0.0))
+end
+
+collect(Enzyme.gradient(Forward, loss, [2.0])[1])
+```
+
+```@example enzyme-skipmissing
+# The page is rebuilt with each release, so check the safe form. # hide
+@assert collect(Enzyme.gradient(Forward, loss, [2.0])[1]) ≈ [4.0] # hide
+nothing # hide
+```
+
 ## [Why is my Enzyme forward gradient wrong with a global?](@id enzyme-globals)
 
 Before Enzyme 0.13.239, forward mode could take an ordinary global as its own derivative, with no error; update Enzyme, or make the global `const`.
