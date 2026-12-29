@@ -114,3 +114,65 @@ end
     tape = ReverseDiff.compile(ReverseDiff.GradientTape(scaled, close_rates))
     @test ReverseDiff.gradient!(tape, far_apart)[2] ≈ 2 / far_apart[2] - 1
 end
+
+# The rules for `matrix_exp` and `matrix_expm1` differentiate through the
+# exponential of a block matrix, which has to keep the slow rates too.
+@testitem "matrix_expm1 slopes with rates far apart" tags = [
+    :ad, :forwarddiff, :reversediff, :reversediff_compiled, :mooncake_reverse,
+    :mooncake_forward, :enzyme_reverse, :enzyme_forward,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff, Mooncake
+    using Enzyme
+    using DifferentiationInterface
+    using EpiAwareADTools: matrix_expm1, cdf_ad_safe
+
+    backends = (
+        AutoForwardDiff(), AutoReverseDiff(),
+        AutoReverseDiff(; compile = true),
+        AutoMooncake(; config = nothing),
+        AutoMooncakeForward(; config = nothing),
+        AutoEnzyme(; mode = Enzyme.Reverse, function_annotation = Enzyme.Const),
+        AutoEnzyme(; mode = Enzyme.Forward, function_annotation = Enzyme.Const),
+    )
+    # Two fast stages with mean `l` in total, then `Gamma(3, m)`, which they
+    # only delay by `l`.
+    function chances(m, l, t)
+        a, s, o = 2 / l * one(m), 1 / m, zero(m)
+        S = [
+            -a a o o o
+            o -a a o o
+            o o -s s o
+            o o o -s s
+            o o o o -s
+        ]
+        return -sum(matrix_expm1(S .* t)[1, :])
+    end
+    right(m, l, t) = cdf_ad_safe(Gamma(3, m), t - l)
+
+    m = 0.7312345
+    for l in (1.0e-9, 1.0e-12, 1.0e-15, 1.0e-30), t in (1.0, 2.5, 7.0)
+
+        # The chance of one day, as a fit scores it.
+        day(f) = x -> log(f(x[1], l, t + 1) - f(x[1], l, t))
+        want = value_and_gradient(day(right), AutoForwardDiff(), [m])
+        for backend in backends
+            value, grad = value_and_gradient(day(chances), backend, [m])
+            @test value ≈ want[1] rtol = 1.0e-10
+            @test grad ≈ want[2] rtol = 1.0e-9
+        end
+    end
+
+    # A tape recorded at rates close together asks again at rates far apart,
+    # and the other way round.
+    for (recorded, l) in ((1.0, 1.0e-12), (1.0e-12, 1.0))
+        g(x) = log(chances(x[1], x[2], 2.5))
+        tape = ReverseDiff.compile(
+            ReverseDiff.GradientTape(g, [m, recorded])
+        )
+        replayed = ReverseDiff.gradient!(tape, [m, l])
+        @test replayed == ReverseDiff.gradient(g, [m, l])
+        l < 1.0e-6 && @test replayed[1] ≈
+            ForwardDiff.derivative(x -> log(right(x, l, 2.5)), m) rtol =
+            1.0e-9
+    end
+end
