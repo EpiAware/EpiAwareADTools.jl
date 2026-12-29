@@ -126,3 +126,29 @@ end
         @test @inferred(safe_partype(d)) === Float64
     end
 end
+
+@testitem "safe_partype of a law with no partype method" begin
+    using EpiAwareADTools: safe_partype
+    using Distributions: ContinuousUnivariateDistribution, truncated
+    using ForwardDiff: ForwardDiff
+    using Test: @inferred
+    import SurvivalDistributions as SD
+
+    struct _NoPartype{T <: Real} <: ContinuousUnivariateDistribution
+        rate::T
+        count::Int
+    end
+    struct _Holds{D} <: ContinuousUnivariateDistribution
+        dist::D
+    end
+
+    dual = ForwardDiff.Dual(1.5, 1.0)
+    D = typeof(dual)
+    @test @inferred(safe_partype(_NoPartype(dual, 2))) === D
+    @test @inferred(safe_partype(_Holds(_NoPartype(dual, 2)))) === D
+    @test safe_partype(_NoPartype(big"1.5", 2)) === BigFloat
+    @test safe_partype(_NoPartype(2, 2)) === Float64
+    gg = SD.GeneralizedGamma(dual, 2.0, 1.3)
+    @test @inferred(safe_partype(gg)) === D
+    @test safe_partype(truncated(gg; upper = 5.0)) === D
+end

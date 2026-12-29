@@ -121,6 +121,9 @@ built from `d` can hold a ForwardDiff dual or a ReverseDiff tracked value.
 
 A `Distribution` gives `Distributions.partype(d)`, a `Real` its own type and
 an array its element type.
+`partype` is `Float64` for a law with no method of its own, such as
+`SurvivalDistributions.GeneralizedGamma`, so where it is `Float64` the types of
+the law's fields are promoted with it.
 Any other value gives the promoted type of its fields that are one of those
 three, or `Float64` when it has none.
 A package that wraps distributions adds a method for its own type.
@@ -138,7 +141,12 @@ julia> safe_partype(2.5)
 Float64
 ```
 """
-safe_partype(d::Distributions.Distribution) = partype(d)
+@inline function safe_partype(d::Distributions.Distribution)
+    P = partype(d)
+    # `Float64` is also the fallback for a law with no method of its own.
+    P === Float64 || return P
+    return promote_type(P, _fold_field_partypes(d, Val(fieldcount(typeof(d)))))
+end
 # `partype` of a mixture does not infer, so promote over the components and the
 # weights, which does for a concrete or a `Union` component type.
 function safe_partype(d::Distributions.UnivariateMixture)
@@ -170,5 +178,5 @@ end
 
 _field_partype(x::Real) = typeof(x)
 _field_partype(x::AbstractArray{T}) where {T <: Real} = T
-_field_partype(x::Distributions.Distribution) = partype(x)
+_field_partype(x::Distributions.Distribution) = safe_partype(x)
 _field_partype(::Any) = Union{}
