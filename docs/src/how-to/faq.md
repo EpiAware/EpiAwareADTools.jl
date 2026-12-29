@@ -181,7 +181,9 @@ nothing # hide
 ## [Why is my Enzyme gradient zero with a scaled integer range?](@id enzyme-ranges)
 
 Without this package loaded, Enzyme gives a zero gradient, with no error, for a fitted number times or divided into an integer range, such as `r .* (1:40)`.
+The value matters.
 It happens where the number is a simple fraction, such as 0.05 or 1.2, because Base then builds the range from integers.
+It does not at 0.0512345678912, so check with a simple fraction, or an awkward value will pass.
 `range(start, stop; length)` also has a wrong gradient in `start`.
 EpiAwareADTools has a rule for each, so loading it is enough:
 
@@ -220,6 +222,26 @@ for mode in (Forward, Reverse) # hide
     g = Enzyme.gradient(mode, Const(total), [0.5, 2.0])[1] # hide
     @assert collect(g) ≈ [21.0, -5.25] # hide
 end # hide
+nothing # hide
+```
+
+## Why does my hand calculation disagree with a package that works in logs?
+
+Check the hand calculation first.
+Where a chance is too small to hold, subtracting two nearly equal numbers loses every digit, while a sum in logs keeps them.
+
+```@example faq-logs
+using Distributions
+
+d = Gamma(2.0, 1.0)
+log(1 - cdf(d, 50.0)), logccdf(d, 50.0)
+```
+
+Compare in logs, or in `BigFloat`, before treating a difference as a fault.
+
+```@example faq-logs
+@assert log(1 - cdf(d, 50.0)) == -Inf # hide
+@assert logccdf(d, 50.0) ≈ log(51) - 50 # hide
 nothing # hide
 ```
 
