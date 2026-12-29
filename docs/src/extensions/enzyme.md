@@ -5,19 +5,17 @@ It writes its rules directly against Enzyme's own rule interface rather than lif
 
 ## What it registers
 
-Three inactivity marks:
+Two inactivity marks:
 
 ```julia
 EnzymeRules.inactive(::typeof(primal), args...) = nothing
 EnzymeRules.inactive(::_NonDifferentiable, args...) = nothing
-EnzymeRules.inactive(::typeof(deepcopy), ::AbstractArray{Union{Missing, T}}) where {T <: Real} = nothing
 ```
 
 The first keeps the [tape-strip](@ref tape-strip) constant: Enzyme runs the primal call unchanged and contributes no tangent and no cotangent.
 `inactive` covers every activity, batch-width and mode permutation at once.
 The second gives the same treatment to any instance of the [`nondifferentiable`](@ref nondifferentiable) wrapper.
 Dispatch matches on the wrapper's own unparametrised type, so one registration covers every wrapped function, closures included.
-The third keeps `deepcopy` over numeric-plus-`missing` conditioning arrays off Enzyme's active type-analysis path while preserving activity for `Vector{Any}`.
 
 Four `EnzymeRules.@easy_rule` registrations, one per internal CDF primitive:
 

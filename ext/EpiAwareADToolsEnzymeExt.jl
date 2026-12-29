@@ -139,16 +139,6 @@ EnzymeRules.@easy_rule(
     (dμ1, dμ2, 0)
 )
 
-# Keep the `T <: Real` bound: `Union{Missing, Any}` collapses to `Any`, so a
-# wider signature would match `deepcopy(::Vector{Any})` and silently zero a
-# real tangent.
-function EnzymeRules.inactive(
-        ::typeof(deepcopy),
-        ::AbstractArray{Union{Missing, T}}
-    ) where {T <: Real}
-    return nothing
-end
-
 # Forward-mode rule for `LinearAlgebra.dot`, which BLAS leaves without a
 # derivative. Runtime activity flags an inactive argument by aliasing its
 # shadow to its primal, so aliasing arguments must be treated as `Const`.

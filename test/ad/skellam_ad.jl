@@ -130,7 +130,7 @@ end
     end
 end
 
-@testitem "Enzyme deepcopy(::AbstractArray{Union{Missing, T}}) inactive rule" tags = [
+@testitem "Enzyme through a deepcopy of data with missing values" tags = [
     :ad, :enzyme, :enzyme_reverse, :enzyme_forward,
 ] begin
     using DifferentiationInterface: AutoEnzyme, Constant, gradient, jacobian
