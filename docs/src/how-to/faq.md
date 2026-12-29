@@ -62,6 +62,31 @@ Fit with Enzyme reverse or Mooncake.
 Enzyme reverse over ForwardDiff gives a wrong second derivative of the `Skellam` density, with no error.
 Use ForwardDiff for that Hessian.
 
+## [Why is my Enzyme forward gradient wrong after copying data?](@id enzyme-copied-rows)
+
+Enzyme's forward mode can take the copy of a constant table as its own derivative, with no error.
+It happens when the rows hold a whole number or a `Bool` beside a decimal, and the model builds an array from the copy.
+`copy`, `table[:]`, `sort` and `vcat` of the table all do it, with or without runtime activity.
+Reverse mode is right.
+
+Read the table where it is, keep it by column, or make new rows with `map(identity, table)`:
+
+```@example enzyme-copied-rows
+using Enzyme
+
+table = [(; day = i, se = 0.1i) for i in 1:4]
+scaled(x, table) = sum([x[1] * row.se for row in map(identity, table)])
+
+collect(Enzyme.gradient(Forward, Const(scaled), [0.5], Const(table))[1])
+```
+
+```@example enzyme-copied-rows
+# The page is rebuilt with each release, so check the safe form. # hide
+right = [sum(row.se for row in table)] # hide
+@assert collect(Enzyme.gradient(Forward, Const(scaled), [0.5], Const(table))[1]) ≈ right # hide
+nothing # hide
+```
+
 ## [Why is my Enzyme forward gradient wrong with a global?](@id enzyme-globals)
 
 Before Enzyme 0.13.239, forward mode could take an ordinary global as its own derivative, with no error; update Enzyme, or make the global `const`.
