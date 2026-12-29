@@ -5,7 +5,9 @@
 
 # ## Packages used
 #
-# CairoMakie and AlgebraOfGraphics are used for plotting only.
+# The Gamma distribution comes from Distributions.
+# ForwardDiff is the backend, called through DifferentiationInterface.
+# CairoMakie and AlgebraOfGraphics draw the plots.
 
 using EpiAwareADTools
 using Distributions

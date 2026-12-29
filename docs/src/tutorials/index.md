@@ -20,6 +20,7 @@ using EpiAwareADTools
 The hooks evaluate a distribution the way `Distributions.jl` does, but the
 `Gamma` methods stay differentiable in the shape and scale.
 Load a backend and the matching extension supplies the derivative.
+The Gamma distribution here comes from [Distributions.jl](https://github.com/JuliaStats/Distributions.jl).
 
 ```@example getting-started
 using EpiAwareADTools, Distributions
@@ -30,6 +31,8 @@ cdf_ad_safe(d, 3.0), logccdf_ad_safe(d, 3.0)
 
 The gradient of a Gamma CDF in its parameters is available on every supported
 backend:
+
+The backend in this example is [ForwardDiff.jl](https://github.com/JuliaDiff/ForwardDiff.jl).
 
 ```@example getting-started
 using ForwardDiff
