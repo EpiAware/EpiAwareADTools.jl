@@ -119,3 +119,15 @@ end
         )
     end
 end
+
+@testitem "matrix_exp_frechet in a direction that is not finite" begin
+    using EpiAwareADTools: matrix_exp_frechet, matrix_exp
+
+    A = [-1.0 0.0; 1.0 0.0]
+    for bad in (Inf, -Inf, NaN)
+        @test all(isnan, matrix_exp_frechet(A, [1.0 bad; 0.0 0.0]))
+    end
+    # A matrix that is not finite is still an error.
+    @test_throws DomainError matrix_exp([Inf 0.0; 0.0 0.0])
+    @test_throws DomainError matrix_exp_frechet([Inf 0.0; 0.0 0.0], A)
+end

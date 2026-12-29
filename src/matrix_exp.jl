@@ -130,6 +130,7 @@ function _exp_scaled_pullback(A, E, logscale, Ē, l̄)
     D[i] += (l̄ - sum(Ē .* E)) * E[i]
     c = maximum(abs, D)
     iszero(c) && return zero(D)
+    isfinite(c) || return fill!(similar(D, size(A)), NaN)
     G, ls = matrix_exp_scaled([A' D ./ c; zero(A) A'])
     return (c * exp(ls - logscale)) .* G[1:n, (n + 1):(2n)]
 end
@@ -180,6 +181,8 @@ With `A'` and a cotangent `Ȳ` it is the adjoint, so one routine gives both the
 forward and the reverse rule. The derivative is linear in `E`, so `E` is
 divided by its largest entry before the exponential and multiplied back after.
 That keeps a very large direction or cotangent from forcing extra squarings.
+An infinite or `NaN` entry of `E` gives a result of `NaN`s, so that a gradient
+there lets a sampler reject the step.
 
 # Examples
 ```jldoctest
@@ -196,7 +199,9 @@ function matrix_exp_frechet(
     )
     n = size(A, 1)
     c = primal(maximum(abs, E))
-    iszero(c) && return zeros(promote_type(eltype(A), eltype(E), Float64), n, n)
+    T = promote_type(eltype(A), eltype(E), Float64)
+    iszero(c) && return zeros(T, n, n)
+    isfinite(c) || return fill(T(NaN), n, n)
     block = matrix_exp([A E ./ c; zero(A) A])
     return c .* block[1:n, (n + 1):(2n)]
 end
