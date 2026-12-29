@@ -1254,7 +1254,9 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     )
 
     # A number times or divided into an integer range. Base builds the range
-    # from fractions where the number is a simple one, such as these.
+    # from fractions where the number is a simple one, such as these, and only
+    # then is Enzyme wrong. A value such as 0.0512345678912 passes without the
+    # rules, so it would test nothing.
     for (name, f, θ₀) in (
             ("broadcast times", θ -> sum(abs2, θ[1] .* (1:20)), [0.05]),
             ("times", θ -> sum(abs2, θ[1] * (1:20)), [0.05]),
