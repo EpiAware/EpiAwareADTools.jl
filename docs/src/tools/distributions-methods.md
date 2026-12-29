@@ -58,6 +58,6 @@ See [SurvivalDistributions hook methods](@ref survival-hooks) for the hook metho
 
 These are AD rules, not methods on a `Distributions` function, but they follow the same discipline.
 
-- `EpiAwareADToolsEnzymeExt` adds an `EnzymeRules.@easy_rule` for `SpecialFunctions.gamma`, because Enzyme's own `EnzymeSpecialFunctionsExt` mis-lowers `gamma(x)` to the `loggamma` known-op and returns `ψ(x)`, which is wrong by a factor of `Γ(x)` in both modes.
+- `EpiAwareADToolsEnzymeExt` adds an `EnzymeRules.@easy_rule` for `SpecialFunctions.gamma`, because Enzyme on its own cannot differentiate `gamma(x)` unless the same function also calls `loggamma`.
   Deletion condition: Enzyme ships a correct `gamma` rule.
 - The ChainRulesCore, Mooncake and ReverseDiff extensions define rules only for this package's own internal functions (`_gamma_cdf`, `_gamma_logccdf`, `_beta_cdf`, `_skellam_cdf` and friends), which is not piracy.
