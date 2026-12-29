@@ -131,3 +131,32 @@ end
     @test_throws DomainError matrix_exp([Inf 0.0; 0.0 0.0])
     @test_throws DomainError matrix_exp_frechet([Inf 0.0; 0.0 0.0], A)
 end
+
+@testitem "matrix_exp keeps a slow rate beside a much faster one" begin
+    using EpiAwareADTools, Distributions, LinearAlgebra
+    using EpiAwareADTools: matrix_exp, matrix_exp_scaled
+
+    # Two fast stages with mean `l` in total, then three slow ones. For a small
+    # `l` they only delay a `Gamma(3, m)` by `l`.
+    m = 0.7312345
+    function generator(l)
+        a, s = 2 / l, 1 / m
+        return Matrix(
+            Bidiagonal([-a, -a, -s, -s, -s], [a, a, s, s], :U)
+        )
+    end
+    w = [0.0, 0.0, 0.0, 0.0, 1 / m]
+    for l in (1.0e-7, 1.0e-10, 1.0e-15, 1.0e-20), t in (0.05, 4.1, 43.7)
+        right = logpdf(Gamma(3, m), t - l)
+        E, logscale = matrix_exp_scaled(generator(l) .* t)
+        @test log(dot(E[1, :], w)) + logscale ≈ right atol = 1.0e-11
+        @test log(dot(matrix_exp(generator(l) .* t)[1, :], w)) ≈
+            right atol = 1.0e-11
+    end
+
+    # A state that never leaves has no rate of its own.
+    E = matrix_exp([-1.0e8 1.0e8 0.0; 0.0 -1.0 1.0; 0.0 0.0 0.0])
+    @test E[1, 2] ≈ exp(-1.0) rtol = 1.0e-7
+    @test E[1, 3] ≈ -expm1(-1.0) rtol = 1.0e-7
+    @test sum(E[1, :]) ≈ 1
+end

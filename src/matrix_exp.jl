@@ -31,11 +31,56 @@ function _identity(::Type{T}, n::Int) where {T}
     return [i == j ? one(T) : zero(T) for i in 1:n, j in 1:n]
 end
 
+# Scaling for the fastest rate leaves a much slower rate `r` as `1 - r / 2^s`,
+# which rounds to one. The error is about `eps()` times the ratio of the two, so
+# past this ratio the squarings are done on `exp - I` until the slowest rate has
+# moved by about one.
+const _STIFF_RATIO = 1.0e4
+
+# `A` scaled for the series, the number of squarings that are left once the
+# start is made, and whether that start is made on `exp - I`.
+function _squarings(A::AbstractMatrix)
+    B, s = _scale_for_series(A)
+    iszero(s) && return B, 0, false
+    slow = Inf
+    for i in axes(A, 1)
+        rate = abs(primal(A[i, i]))
+        iszero(rate) || (slow = min(slow, rate))
+    end
+    nrm = primal(maximum(sum(abs, A; dims = 2)))
+    nrm > _STIFF_RATIO * slow || return B, s, false
+    return B, clamp(ceil(Int, log2(slow)), 0, s), true
+end
+
+# A matrix near the start of the squarings, and the number of squarings of it
+# that give `exp(A)`.
+function _exp_start(A::AbstractMatrix)
+    B, s, stiff = _squarings(A)
+    stiff || return _exp_series(B), s
+    M = matrix_expm1(A ./ 2.0^s)
+    return M .+ _identity(eltype(M), size(A, 1)), s
+end
+
+# The Taylor series of `exp(B)`, for `B` of norm at most one.
+function _exp_series(B::AbstractMatrix)
+    T = promote_type(eltype(B), Float64)
+    E = _identity(T, size(B, 1))
+    term = copy(E)
+    for k in 1:_TAYLOR_TERMS
+        term = (term * B) ./ k
+        E = E .+ term
+        _converged(term, E) && break
+    end
+    return E
+end
+
 @doc """
     matrix_exp(A)
 
 The matrix exponential `exp(A)` of a square real matrix, by scaling and
 squaring with a Taylor inner series.
+Where the diagonal rates differ by more than a factor of 1e4, the first
+squarings are of `exp - I`, so that the slow rates are not lost.
 
 It uses only `*` and `+`, so it runs on ForwardDiff duals and ReverseDiff
 tracked values, which `LinearAlgebra.exp` has no method for. Reverse-mode and
@@ -54,15 +99,7 @@ julia> matrix_exp([0.0 1.0; 0.0 0.0])
 ```
 """
 function matrix_exp(A::AbstractMatrix{<:Real})
-    B, s = _scale_for_series(A)
-    T = promote_type(eltype(B), Float64)
-    E = _identity(T, size(A, 1))
-    term = copy(E)
-    for k in 1:_TAYLOR_TERMS
-        term = (term * B) ./ k
-        E = E .+ term
-        _converged(term, E) && break
-    end
+    E, s = _exp_start(A)
     for _ in 1:s
         E = E * E
     end
@@ -97,8 +134,7 @@ julia> E
 ```
 """
 function matrix_exp_scaled(A::AbstractMatrix{<:Real})
-    B, s = _scale_for_series(A)
-    E = matrix_exp(B)
+    E, s = _exp_start(A)
     logscale = zero(eltype(E))
     for _ in 1:s
         E = E * E
@@ -122,7 +158,7 @@ end
 # `log(m)`, so both move with `A`. The derivative of `exp(A) / m` is taken from
 # a scaled exponential too, as `m` itself can underflow.
 function _exp_scaled_pullback(A, E, logscale, Ē, l̄)
-    _, s = _scale_for_series(A)
+    s = _squarings(A)[2]
     iszero(s) && return matrix_exp_frechet(A', Ē)
     n = size(A, 1)
     i = argmax(abs.(E))
