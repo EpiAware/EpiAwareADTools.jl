@@ -81,31 +81,29 @@ end
 # At an end of its support a count has a closed form, which the stock call gives
 # a slope of `NaN` or zero where the rate or chance is exactly zero or one. The
 # choice is made on the count alone, so a compiled tape replays it rightly.
-# Adding `zero(x)` first gives the number type the stock call would.
+# Adding `zero(x)` to the parameter gives the number type the stock call would.
 _count_logpdf(d::_CountLaw, x) = logpdf(d, x)
 function _count_logpdf(d::Poisson, x)
-    λ = d.λ + zero(x)
-    return iszero(_plain(x)) ? -λ : logpdf(d, x)
+    iszero(_plain(x)) && return -(d.λ + zero(x))
+    return logpdf(d, x)
 end
 function _count_logpdf(d::Binomial, x)
     k = _plain(x)
-    p = d.p + zero(x)
-    iszero(d.n) && iszero(k) && return zero(p)
-    iszero(k) && return d.n * log1p(-p)
-    k == d.n && return d.n * log(p)
+    iszero(d.n) && iszero(k) && return zero(d.p + zero(x))
+    iszero(k) && return d.n * log1p(-(d.p + zero(x)))
+    k == d.n && return d.n * log(d.p + zero(x))
     return logpdf(d, x)
 end
 _count_pdf(d::_CountLaw, x) = pdf(d, x)
 function _count_pdf(d::Poisson, x)
-    λ = d.λ + zero(x)
-    return iszero(_plain(x)) ? exp(-λ) : pdf(d, x)
+    iszero(_plain(x)) && return exp(-(d.λ + zero(x)))
+    return pdf(d, x)
 end
 function _count_pdf(d::Binomial, x)
     k = _plain(x)
-    p = d.p + zero(x)
-    iszero(d.n) && iszero(k) && return one(p)
-    iszero(k) && return (1 - p)^d.n
-    k == d.n && return p^d.n
+    iszero(d.n) && iszero(k) && return one(d.p + zero(x))
+    iszero(k) && return (1 - (d.p + zero(x)))^d.n
+    k == d.n && return (d.p + zero(x))^d.n
     return pdf(d, x)
 end
 @inline _logpdf_at(d::_CountLaw, v) = _density_at(_count_logpdf, -Inf, d, v)
