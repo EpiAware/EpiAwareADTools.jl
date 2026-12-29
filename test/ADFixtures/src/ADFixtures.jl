@@ -1253,6 +1253,16 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         [2.0], (Constant(obs_trunc),)
     )
 
+    # A number times or divided into an integer range. Base builds the range
+    # from fractions where the number is a simple one, such as these.
+    for (name, f, θ₀) in (
+            ("broadcast times", θ -> sum(abs2, θ[1] .* (1:20)), [0.05]),
+            ("times", θ -> sum(abs2, θ[1] * (1:20)), [0.05]),
+            ("broadcast divides", θ -> sum(abs2, (1:20) ./ θ[1]), [3.0]),
+        )
+        _push!("integer range $name a number", f, θ₀, ())
+    end
+
     return out
 end
 
