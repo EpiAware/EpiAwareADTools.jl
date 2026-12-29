@@ -65,11 +65,12 @@ Use ForwardDiff for that Hessian.
 ## [Why is my Enzyme forward gradient wrong after copying data?](@id enzyme-copied-rows)
 
 Enzyme's forward mode can take the copy of a constant table as its own derivative, with no error.
-It happens when the rows hold a whole number or a `Bool` beside a decimal, and the model builds an array from the copy.
-`copy`, `table[:]`, `sort` and `vcat` of the table all do it, with or without runtime activity.
+It happens when each row holds decimals beside anything else, such as a whole number, a date, a name or a `missing`, and the model builds an array from the copy.
+`copy`, `sort`, `vcat`, `append!`, `table[:]`, `table[2:end]` and `Vector(table)` all do it, with or without runtime activity, and so does `collect` on Julia 1.12.
 Reverse mode is right.
 
-Read the table where it is, keep it by column, or make new rows with `map(identity, table)`:
+Read the table where it is, or keep it by column.
+`filter`, picking rows with a mask or a list of indices, and `map(identity, table)` make copies that are safe:
 
 ```@example enzyme-copied-rows
 using Enzyme
