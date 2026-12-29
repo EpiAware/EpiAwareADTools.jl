@@ -57,6 +57,11 @@ In a long fit, Enzyme's forward mode can crash Julia when the model builds small
 Its values are right until then.
 Fit with Enzyme reverse or Mooncake.
 
+## Why does Julia 1.13 segfault on a sum over an index with Enzyme reverse?
+
+On Julia 1.13, Enzyme reverse can segfault on `sum(i -> ..., eachindex(W))` where the summed function reads a `const` global array `W`.
+Write it as a loop, or as a broadcast such as `sum(W .* s .^ 2)`.
+
 ## Why is the Hessian of a `Skellam` density wrong with Enzyme reverse over ForwardDiff?
 
 Enzyme reverse over ForwardDiff gives a wrong second derivative of the `Skellam` density, with no error.
