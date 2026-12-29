@@ -67,15 +67,21 @@ Write it as a loop, or as a broadcast such as `sum(W .* s .^ 2)`.
 Enzyme reverse over ForwardDiff gives a wrong second derivative of the `Skellam` density, with no error.
 Use ForwardDiff for that Hessian.
 
-## [Why is my Enzyme forward gradient wrong after copying data?](@id enzyme-copied-rows)
+## [Why is my Enzyme gradient wrong after copying data?](@id enzyme-copied-rows)
 
-Enzyme's forward mode can take the copy of a constant table as its own derivative, with no error.
-It happens when each row holds decimals beside anything else, such as a whole number, a date, a name or a `missing`, and the model builds an array from the copy.
-`copy`, `sort`, `vcat`, `append!`, `table[:]`, `table[2:end]` and `Vector(table)` all do it, with or without runtime activity, and so does `collect` on Julia 1.12.
-Reverse mode is right.
+Enzyme can return a wrong gradient, with no error, when a model copies an array whose elements hold a decimal beside anything else, such as a whole number, a date, a name or a `missing`.
+`copy`, `sort`, `vcat`, `append!`, `table[:]`, `table[2:end]` and `Vector(table)` all do it, and so can `collect`.
+Which mode is wrong depends on what the array holds.
 
-Read the table where it is, or keep it by column.
-`filter`, picking rows with a mask or a list of indices, and `map(identity, table)` make copies that are safe:
+| The array holds | Wrong | Right |
+|---|---|---|
+| a constant table | forward mode | reverse mode |
+| values being differentiated | reverse mode, often with a zero gradient | forward mode |
+
+An array holding both constants and differentiated values can be wrong in both.
+
+Read the array where it is, keep it by column, or copy it with `map(identity, table)`.
+For a constant table, `filter` and picking rows with a mask or a list of indices are safe too:
 
 ```@example enzyme-copied-rows
 using Enzyme
@@ -90,6 +96,12 @@ collect(Enzyme.gradient(Forward, Const(scaled), [0.5], Const(table))[1])
 # The page is rebuilt with each release, so check the safe form. # hide
 right = [sum(row.se for row in table)] # hide
 @assert collect(Enzyme.gradient(Forward, Const(scaled), [0.5], Const(table))[1]) ≈ right # hide
+function fitted(x, n) # hide
+    rows = [(; day = i, v = x[1] * i) for i in 1:n] # hide
+    return sum([row.v for row in map(identity, rows)]) # hide
+end # hide
+g = Enzyme.gradient(Reverse, Const(fitted), [0.5], Const(100))[1] # hide
+@assert collect(g) ≈ [5050.0] # hide
 nothing # hide
 ```
 
