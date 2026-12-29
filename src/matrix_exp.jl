@@ -37,21 +37,28 @@ end
 # moved by about one.
 const _STIFF_RATIO = 1.0e4
 
-# A matrix near the start of the squarings, and the number of squarings of it
-# that give `exp(A)`.
-function _exp_start(A::AbstractMatrix)
+# `A` scaled for the series, the number of squarings that are left once the
+# start is made, and whether that start is made on `exp - I`.
+function _squarings(A::AbstractMatrix)
     B, s = _scale_for_series(A)
-    iszero(s) && return _exp_series(B), 0
+    iszero(s) && return B, 0, false
     slow = Inf
     for i in axes(A, 1)
         rate = abs(primal(A[i, i]))
         iszero(rate) || (slow = min(slow, rate))
     end
     nrm = primal(maximum(sum(abs, A; dims = 2)))
-    nrm > _STIFF_RATIO * slow || return _exp_series(B), s
-    j = clamp(ceil(Int, log2(slow)), 0, s)
-    M = matrix_expm1(A ./ 2.0^j)
-    return M .+ _identity(eltype(M), size(A, 1)), j
+    nrm > _STIFF_RATIO * slow || return B, s, false
+    return B, clamp(ceil(Int, log2(slow)), 0, s), true
+end
+
+# A matrix near the start of the squarings, and the number of squarings of it
+# that give `exp(A)`.
+function _exp_start(A::AbstractMatrix)
+    B, s, stiff = _squarings(A)
+    stiff || return _exp_series(B), s
+    M = matrix_expm1(A ./ 2.0^s)
+    return M .+ _identity(eltype(M), size(A, 1)), s
 end
 
 # The Taylor series of `exp(B)`, for `B` of norm at most one.
@@ -151,7 +158,7 @@ end
 # `log(m)`, so both move with `A`. The derivative of `exp(A) / m` is taken from
 # a scaled exponential too, as `m` itself can underflow.
 function _exp_scaled_pullback(A, E, logscale, Ē, l̄)
-    _, s = _exp_start(primal.(A))
+    s = _squarings(A)[2]
     iszero(s) && return matrix_exp_frechet(A', Ē)
     n = size(A, 1)
     i = argmax(abs.(E))
