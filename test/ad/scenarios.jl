@@ -40,3 +40,32 @@ end
 # Add latent (or other) scenario groups as the package needs, with one
 # `@testitem` per backend that calls
 # `test_working_backend(name; category = ...)`.
+
+# Every law at whole-number times.
+@testitem "ForwardDiff gradients (whole numbers)" tags = [:ad, :forwarddiff] setup = [ADHelpers] begin
+    test_working_backend("ForwardDiff"; category = :whole_number)
+end
+
+@testitem "ReverseDiff (tape) gradients (whole numbers)" tags = [:ad, :reversediff] setup = [ADHelpers] begin
+    test_working_backend("ReverseDiff (tape)"; category = :whole_number)
+end
+
+@testitem "ReverseDiff (compiled) gradients (whole numbers)" tags = [:ad, :reversediff_compiled] setup = [ADHelpers] begin
+    test_working_backend("ReverseDiff (compiled)"; category = :whole_number)
+end
+
+@testitem "Enzyme forward gradients (whole numbers)" tags = [:ad, :enzyme, :enzyme_forward] setup = [ADHelpers] begin
+    test_working_backend("Enzyme forward"; category = :whole_number)
+end
+
+@testitem "Enzyme reverse gradients (whole numbers)" tags = [:ad, :enzyme, :enzyme_reverse] setup = [ADHelpers] begin
+    test_working_backend("Enzyme reverse"; category = :whole_number)
+end
+
+@testitem "Mooncake reverse gradients (whole numbers)" tags = [:ad, :mooncake, :mooncake_reverse] setup = [ADHelpers] begin
+    test_working_backend("Mooncake reverse"; category = :whole_number)
+end
+
+@testitem "Mooncake forward gradients (whole numbers)" tags = [:ad, :mooncake, :mooncake_forward] setup = [ADHelpers] begin
+    test_working_backend("Mooncake forward"; category = :whole_number)
+end
