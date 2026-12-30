@@ -332,6 +332,7 @@ Distributions.logcdf(w::_OwnLaw, x::Real) = logcdf(w.d, x)
 function EpiAwareADTools.map_params(g::G, w::_OwnLaw) where {G}
     return _OwnLaw(EpiAwareADTools.map_params(g, w.d))
 end
+EpiAwareADTools.safe_partype(w::_OwnLaw) = EpiAwareADTools.safe_partype(w.d)
 
 @doc raw"""
     scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
