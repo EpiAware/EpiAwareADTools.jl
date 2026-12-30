@@ -32,7 +32,7 @@ using Distributions: Distributions, Gamma, Beta, LogNormal, Weibull,
     Exponential, Normal, TDist, Skellam, Binomial, Poisson,
     NegativeBinomial, Erlang, InverseGamma, Chi,
     Chisq, BetaPrime, FDist, AffineDistribution, MixtureModel, truncated,
-    Uniform, logcdf, logpdf, pdf, cdf, quantile
+    Uniform, logcdf, logpdf, pdf, cdf, quantile, LogLogistic
 # Loads `EpiAwareADToolsSurvivalDistributionsExt`, whose GeneralizedGamma hook
 # methods the survival scenarios below differentiate.
 import SurvivalDistributions as SD
@@ -217,6 +217,80 @@ end
 
 _times_one(x) = 1.0x
 
+# Each law with `*_ad_safe` methods of its own, one parameter fitted, and the
+# whole numbers it is evaluated at.
+function _whole_number_laws()
+    days = [1, 2, 3, 5]
+    return (
+        ("Gamma", t -> Gamma(2.0, t), days),
+        ("Erlang", t -> Erlang(2, t), days),
+        ("Exponential", t -> Exponential(t), days),
+        ("InverseGamma", t -> InverseGamma(2.0, t), days),
+        ("Chi", t -> Chi(t), days),
+        ("Chisq", t -> Chisq(t), days),
+        # One is the only whole number a `Beta` support reaches, so it is also
+        # scaled to hold several.
+        ("Beta", t -> Beta(t, 2.0), [1]),
+        ("scaled Beta", t -> Beta(t, 2.0) * 8, days),
+        ("BetaPrime", t -> BetaPrime(2.0, t), days),
+        ("FDist", t -> FDist(t, 6.0), days),
+        ("LogNormal", t -> LogNormal(1.0, t), days),
+        ("Weibull", t -> Weibull(2.0, t), days),
+        ("Normal", t -> Normal(1.0, t), days),
+        ("LogLogistic", t -> LogLogistic(t, 2.0), days),
+        ("TDist", t -> TDist(t), days),
+        ("GeneralizedGamma", t -> SD.GeneralizedGamma(t, 2.0, 1.5), days),
+        ("Skellam", t -> Skellam(t, 2.0), days),
+        ("Poisson", t -> Poisson(t), days),
+        ("Binomial", t -> Binomial(10, t / 10), days),
+        ("NegativeBinomial", t -> NegativeBinomial(t, 0.5), days),
+        ("truncated Weibull", t -> truncated(Weibull(2.0, t); upper = 9), days),
+        ("affine Weibull", t -> Weibull(2.0, t) * 2 + 1, [3, 5, 7]),
+        ("affine Poisson", t -> Poisson(t) * 2 + 1, [3, 5, 7]),
+        (
+            "mixture", t -> MixtureModel([Weibull(2.0, t), Weibull(3.0, t)]),
+            days,
+        ),
+    )
+end
+
+# The law and the function are type parameters, so that the loss infers.
+struct _AtTimes{L, H}
+    law::L
+    hook::H
+end
+(f::_AtTimes)(θ, o) = sum(x -> f.hook(f.law(θ[1]), x), o)
+
+function _whole_number_scenarios(with_reference::Bool)
+    hooks = (
+        cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe,
+        logpdf_ad_safe, pdf_ad_safe,
+    )
+    θ = [6.0]
+    out = DIT.Scenario{:gradient, :out}[]
+    for (law_name, law, times) in _whole_number_laws(), hook in hooks
+        # The log values are `-Inf` at the end of the support.
+        law_name == "Beta" && hook in (logccdf_ad_safe, logpdf_ad_safe) &&
+            continue
+        f = _AtTimes(law, hook)
+        contexts = (Constant(times),)
+        name = "$(nameof(hook)) $law_name at whole numbers"
+        prep_args = (; x = θ, contexts = contexts)
+        push!(
+            out,
+            with_reference ?
+                DIT.Scenario{:gradient, :out}(
+                    f, θ, contexts...; res1 = _reference(f, θ, contexts),
+                    prep_args = prep_args, name = name
+                ) :
+                DIT.Scenario{:gradient, :out}(
+                    f, θ, contexts...; prep_args = prep_args, name = name
+                )
+        )
+    end
+    return out
+end
+
 # The law is a type parameter, so that Julia 1.12 infers through it.
 function _hooks_at_zero(::Type{L}) where {L}
     return (θ, o) -> sum(o) do x
@@ -248,10 +322,11 @@ end
 
 The AD gradient scenarios. Each is a `DIT.Scenario{:gradient, :out}` whose
 `res1` carries a ForwardDiff reference when `with_reference = true`. All
-scenarios sit in one group, so `category` is accepted for the harness contract
-but unused.
+`category = :whole_number` gives every law with a method of its own, with each
+`*_ad_safe` function at `Int` times.
 """
 function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
+    category === :whole_number && return _whole_number_scenarios(with_reference)
     obs = [0.5, 1.2, 2.5, 3.8, 5.1]
 
     out = DIT.Scenario{:gradient, :out}[]
@@ -1297,21 +1372,6 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             ("broadcast divides", θ -> sum(abs2, (1:20) ./ θ[1]), [3.0]),
         )
         _push!("integer range $name a number", f, θ₀, ())
-    end
-
-    # Whole-number times, as counts of days are. `_weibull_point` once gave
-    # `Union{Int, Float64}` for them.
-    for (name, hook) in (
-            "cdf_ad_safe" => cdf_ad_safe, "ccdf_ad_safe" => ccdf_ad_safe,
-            "logcdf_ad_safe" => logcdf_ad_safe,
-            "logccdf_ad_safe" => logccdf_ad_safe,
-            "logpdf_ad_safe" => logpdf_ad_safe, "pdf_ad_safe" => pdf_ad_safe,
-        )
-        _push!(
-            "$name Weibull at whole-number times",
-            (θ, o) -> sum(x -> hook(Weibull(θ[1], θ[2]), x), o),
-            [2.0, 6.0], (Constant([1, 2, 3, 5]),)
-        )
     end
 
     return out
