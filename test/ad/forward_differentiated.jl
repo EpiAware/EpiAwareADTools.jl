@@ -132,7 +132,7 @@ end
 end
 
 @testitem "hooks on a law that map_params cannot rebuild" tags = [
-    :ad, :reversediff_tape,
+    :ad, :reversediff,
 ] begin
     using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
     import Distributions: cdf, logpdf, params
@@ -153,6 +153,34 @@ end
     end
     θ = [2.0, 1.5]
     @test ReverseDiff.gradient(f, θ) ≈ ForwardDiff.gradient(f, θ)
+end
+
+@testitem "an end that cannot be rebuilt errors only if it would give NaN" tags = [
+    :ad, :reversediff,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
+
+    # No `params` and no `map_params` method, so it cannot be rebuilt.
+    struct Bare{D} <: ContinuousUnivariateDistribution
+        inner::D
+    end
+    Base.minimum(d::Bare) = minimum(d.inner)
+    Base.maximum(d::Bare) = maximum(d.inner)
+    Distributions.insupport(d::Bare, x::Real) = insupport(d.inner, x)
+    Distributions.logcdf(d::Bare, x::Real) = logcdf(d.inner, x)
+
+    θ = [2.0, 0.8]
+    f(build) = θ -> logcdf_ad_safe(Bare(build(θ)), 2.0)
+
+    # An infinite end that moves with the scale.
+    scaled = f(θ -> θ[1] + θ[2] * Logistic(0.0, 1.0))
+    @test_throws ArgumentError ReverseDiff.gradient(scaled, θ)
+
+    # Infinite ends that are constants, and finite ends that move.
+    for build in (θ -> Logistic(θ[1], θ[2]), θ -> Uniform(θ[2], 3θ[1]))
+        g = f(build)
+        @test ReverseDiff.gradient(g, θ) ≈ ForwardDiff.gradient(g, θ)
+    end
 end
 
 @testitem "compiled ReverseDiff tapes replay held values" tags = [
