@@ -138,6 +138,34 @@ end # hide
 nothing # hide
 ```
 
+## [Why is my Enzyme forward gradient wrong for a mixture?](@id enzyme-union-mixture)
+
+Enzyme forward can return a wrong gradient, with no error, for a `MixtureModel` whose components are put in a `Union` vector inside the model.
+
+- On Julia 1.13, a typed literal such as `Union{typeof(a), typeof(b)}[a, b]`, or filling such a vector by index.
+- On Julia 1.12 and 1.13, `collect` of a tuple into that type.
+
+Write the components as a plain literal, `[a, b]`, or use reverse mode, which is right.
+
+```@example enzyme-union-mixture
+using Distributions, Enzyme
+
+loss(m) = logpdf(MixtureModel([Normal(m, 1.0), Logistic(m, 1.0)]), 0.3)
+
+Enzyme.gradient(Enzyme.set_runtime_activity(Enzyme.Forward), loss, 0.7)
+```
+
+```@example enzyme-union-mixture
+# The page is rebuilt with each release, so check the safe forms. # hide
+h = 1.0e-6 # hide
+right = (loss(0.7 + h) - loss(0.7 - h)) / 2h # hide
+for mode in (Enzyme.Forward, Enzyme.Reverse) # hide
+    g = Enzyme.gradient(Enzyme.set_runtime_activity(mode), loss, 0.7) # hide
+    @assert isapprox(only(g), right; rtol = 1.0e-5) # hide
+end # hide
+nothing # hide
+```
+
 ## [Why does Enzyme forward raise an error with a global array?](@id enzyme-globals)
 
 Enzyme forward raises `EnzymeRuntimeActivityError` where a model reads an ordinary global array.
