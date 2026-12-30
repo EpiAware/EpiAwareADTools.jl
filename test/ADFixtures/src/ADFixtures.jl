@@ -33,7 +33,7 @@ using Distributions: Distributions, Gamma, Beta, LogNormal, Weibull,
     Exponential, Normal, TDist, Skellam, Binomial, Poisson,
     NegativeBinomial, Erlang, InverseGamma, Chi,
     Chisq, BetaPrime, FDist, AffineDistribution, MixtureModel, truncated,
-    Uniform, logcdf, logpdf, pdf, cdf, quantile, LogLogistic
+    Uniform, logcdf, logpdf, pdf, cdf, quantile, LogLogistic, Logistic
 # Loads `EpiAwareADToolsSurvivalDistributionsExt`, whose GeneralizedGamma hook
 # methods the survival scenarios below differentiate.
 import SurvivalDistributions as SD
@@ -1196,21 +1196,86 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
     )
 
     # A scaled law has an infinite end, which the edge checks must not read
-    # from the law being differentiated.
-    for (name, lower, upper) in (
-            ("finite upper", nothing, 9.0), ("finite lower", 0.5, nothing),
-        )
-        _push!(
-            "truncated_ad_safe shifted and scaled Gamma, $name",
-            (θ, o) -> sum(
-                x -> logpdf(
+    # from the law being differentiated. Each case truncates one.
+    scaled(θ) = θ[2] * Gamma(θ[1], 1.0)
+    shifted(θ) = scaled(θ) + θ[1]
+    for (name, f, at) in (
+            (
+                "upper",
+                (θ, x) -> logpdf(
+                    truncated_ad_safe(scaled(θ), nothing, 6.0), x
+                ),
+                2.0,
+            ),
+            (
+                "lower",
+                (θ, x) -> logpdf(
+                    truncated_ad_safe(scaled(θ), 0.5, nothing), x
+                ),
+                2.0,
+            ),
+            (
+                "shifted",
+                (θ, x) -> logpdf(
+                    truncated_ad_safe(shifted(θ), nothing, 9.0), x
+                ),
+                4.0,
+            ),
+            (
+                "negative scale",
+                (θ, x) -> logpdf(
                     truncated_ad_safe(
-                        θ[2] * Gamma(θ[1], 1.0) + θ[1], lower, upper
+                        -θ[2] * Gamma(θ[1], 1.0), -6.0, nothing
                     ), x
                 ),
-                o
+                -2.0,
             ),
-            [2.0, 0.8], (Constant([3.0, 4.0]),)
+            (
+                "mixture",
+                (θ, x) -> logpdf(
+                    truncated_ad_safe(
+                        MixtureModel([scaled(θ), scaled(θ)]), nothing, 6.0
+                    ), x
+                ),
+                2.0,
+            ),
+            (
+                "nested",
+                (θ, x) -> logpdf(
+                    truncated_ad_safe(
+                        truncated_ad_safe(scaled(θ), nothing, 8.0),
+                        nothing, 6.0
+                    ), x
+                ),
+                2.0,
+            ),
+            (
+                "cdf hook",
+                (θ, x) -> cdf_ad_safe(
+                    truncated_ad_safe(scaled(θ), nothing, 6.0), x
+                ),
+                2.0,
+            ),
+            (
+                "logpdf hook",
+                (θ, x) -> logpdf_ad_safe(
+                    truncated_ad_safe(scaled(θ), nothing, 6.0), x
+                ),
+                2.0,
+            ),
+            (
+                "Logistic from zero",
+                (θ, x) -> logpdf(
+                    truncated_ad_safe(
+                        θ[1] + θ[2] * Logistic(0.0, 1.0), 0.0, nothing
+                    ), x
+                ),
+                2.0,
+            ),
+        )
+        _push!(
+            "truncated_ad_safe of a scaled law, $name", f, [2.0, 0.8],
+            (Constant(at),)
         )
     end
 
