@@ -18,9 +18,10 @@ numbers through the package's own gamma-CDF machinery and matches the reverse
 backends (ReverseDiff, Mooncake reverse, Enzyme reverse) to ~1e-6.
 """ module ADFixtures
 
-# `__precompile__(false)` skips the precompile cache so the Mooncake / Enzyme
-# load chain does not break the package build on CI. Negligible cost — this
-# module is only loaded by the AD test.
+# `__precompile__(false)` keeps this module out of the precompile cache, so
+# each process loads it from source: about 2 s on Julia 1.13 and 6 s on 1.12.
+# It is there so that the Mooncake and Enzyme load chain cannot break the
+# package build on CI.
 __precompile__(false)
 
 using EpiAwareADTools
