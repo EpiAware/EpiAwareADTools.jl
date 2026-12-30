@@ -25,3 +25,17 @@
     struct NoParams end
     @test_throws ArgumentError map_params(identity, NoParams())
 end
+
+@testitem "map_params keeps a whole-number shift and scale" begin
+    using EpiAwareADTools: map_params
+    using Distributions: Poisson
+    using ForwardDiff: Dual
+
+    lift(x) = Dual(x, one(x))
+    for d in (3 + Poisson(2.0), 2 * Poisson(2.0))
+        mapped = map_params(lift, d)
+        @test mapped.μ === d.μ
+        @test mapped.σ === d.σ
+        @test eltype(typeof(mapped)) === eltype(typeof(d))
+    end
+end

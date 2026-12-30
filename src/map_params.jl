@@ -77,8 +77,8 @@ function map_params(g::G, d::Distributions.Censored) where {G}
 end
 
 function map_params(g::G, d::Distributions.AffineDistribution) where {G}
-    μ = g(d.μ)
-    σ = g(d.σ)
+    μ = _map_value(g, d.μ)
+    σ = _map_value(g, d.σ)
     return Distributions.AffineDistribution(
         μ, σ, map_params(g, d.ρ); check_args = false
     )
