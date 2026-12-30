@@ -242,7 +242,8 @@ function _truncated_logtails(d::Truncated, x::Real)
         _log_interval, logF, logS, _logccdf_upper(dist, upper, T),
         _logcdf_upper(dist, upper, T), logF
     )
-    lo, hi = below - logtp, above - logtp
+    lo = _replayed(_share, below, logtp)
+    hi = _replayed(_share, above, logtp)
     return _replayed(_log_below, lo, hi), _replayed(_log_above, lo, hi)
 end
 
@@ -261,6 +262,13 @@ function _log_interval(key, s1, s2, c2, c1)
     empty = primal(upper) <= primal(lower)
     empty && return oftype(float(s1 + s2 + c2 + c1), -Inf)
     return _log_mass(key, s1, s2, c2, c1)
+end
+
+# The log share `m - logtp` of the window. An empty side is a constant,
+# as `-Inf - logtp` would keep a finite slope from `logtp`.
+function _share(m, logtp)
+    primal(m) == -Inf && return oftype(float(m - logtp), -Inf)
+    return m - logtp
 end
 
 # The smaller tail is accurate, and the other is its complement.

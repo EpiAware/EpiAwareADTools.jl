@@ -1351,6 +1351,21 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         )
     end
 
+    # Off the window the value is `-Inf` and the law has no slope in it. The
+    # second parameter keeps the gradient from being zero.
+    for (name, hook, at) in (
+            ("logcdf below", logcdf_ad_safe, -1.0),
+            ("logccdf above", logccdf_ad_safe, 7.0),
+        )
+        _push!(
+            "truncated_ad_safe $name the window",
+            (θ, x) -> hook(
+                truncated_ad_safe(Normal(3.0, exp(θ[1])), 0.0, 6.0), x
+            ) + 2 * θ[2],
+            [0.2, 0.5], (Constant(at),)
+        )
+    end
+
     # Bounds where the truncation mass is built from the log-space tail rules:
     # a bound deep in the left tail, where the probability underflows, and two
     # bounds in the right tail. Checked against finite differences.
