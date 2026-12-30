@@ -145,7 +145,7 @@ Float64
     P = partype(d)
     # `Float64` is also the fallback for a law with no method of its own.
     P === Float64 || return P
-    return promote_type(P, _fold_field_partypes(d, Val(fieldcount(typeof(d)))))
+    return promote_type(P, _fold_field_partypes(d))
 end
 # `partype` of a mixture does not infer, so promote over the components and the
 # weights, which does for a concrete or a `Union` component type.
@@ -167,13 +167,19 @@ function safe_partype(d::Distributions.AffineDistribution{T}) where {T}
 end
 safe_partype(d::Real) = typeof(d)
 safe_partype(d::AbstractArray{T}) where {T <: Real} = T
-@inline safe_partype(d) = _fold_field_partypes(d, Val(fieldcount(typeof(d))))
+@inline safe_partype(d) = _fold_field_partypes(d)
 
-_fold_field_partypes(::Any, ::Val{0}) = Float64
-@inline function _fold_field_partypes(d, ::Val{N}) where {N}
-    ts = ntuple(i -> _field_partype(getfield(d, i)), Val(N))
-    T = foldl(promote_type, ts; init = Union{})
-    return T === Union{} ? Float64 : T
+# Written out field by field: a fold over closures loses inference on a law
+# that holds other laws in two fields, or inside a mixture or an affine law.
+@generated function _fold_field_partypes(d)
+    promoted = :(Union{})
+    for i in 1:fieldcount(d)
+        promoted = :(promote_type($promoted, _field_partype(getfield(d, $i))))
+    end
+    return quote
+        T = $promoted
+        return T === Union{} ? Float64 : T
+    end
 end
 
 _field_partype(x::Real) = typeof(x)
