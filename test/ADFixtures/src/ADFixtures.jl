@@ -121,14 +121,33 @@ broken_scenario_names() = String[]
 "Per-backend broken scenario names (`Dict{String, Set{String}}`)."
 backend_broken_scenarios() = Dict{String, Set{String}}()
 
+# Scenarios whose value is `-Inf`, where finite differences give `NaN`. Their
+# reference differences `exp` of the log hook, which is flat at zero there.
+function _off_window_references()
+    normal(θ) = truncated_ad_safe(Normal(3.0, exp(θ[1])), 0.0, 6.0)
+    upper(θ) = truncated_ad_safe(Gamma(θ[1], θ[2]); upper = 9.5)
+    name(rest) = "truncated_ad_safe " * rest
+    inside = " below the support, inside the window"
+    return (
+        name("logcdf below the window") =>
+            (θ, x) -> exp(logcdf_ad_safe(normal(θ), x)) + 2 * θ[2],
+        name("logccdf above the window") =>
+            (θ, x) -> exp(logccdf_ad_safe(normal(θ), x)) + 2 * θ[2],
+        name("logcdf" * inside) =>
+            (θ, x) -> exp(logcdf_ad_safe(upper(θ), x)) + 2 * θ[3],
+        name("logpdf" * inside) =>
+            (θ, x) -> exp(logpdf_ad_safe(upper(θ), x)) + 2 * θ[3],
+    )
+end
+
 @doc raw"""
     reference_function_overrides()
 
 For a scenario that deliberately holds part of its computation out of
-differentiation, a function with the scenario's signature that the
-finite-difference reference differentiates instead. Each holds the
-out-of-differentiation value fixed at the scenario's input, computed once, so
-finite differences see the same function the strip hooks present to AD.
+differentiation, or whose value is `-Inf`, a function with the scenario's
+signature that the finite-difference reference differentiates instead. A held
+value is computed once at the scenario's input, so finite differences see the
+same function the strip hooks present to AD.
 """
 function reference_function_overrides()
     θ_a = [2.0, 1.5]
@@ -149,6 +168,7 @@ function reference_function_overrides()
         "primal_distribution left-truncated window" =>
             (θ, _o) -> held_normal + θ[2]^2,
         "fixed_draw pinned realisation" => (θ, _o) -> held_draw + θ[2]^2,
+        _off_window_references()...,
     )
 end
 
@@ -1347,6 +1367,33 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         _push!(
             "truncated_ad_safe of a scaled law, $name", f, [2.0, 0.8],
             (Constant(at),)
+        )
+    end
+
+    # Off the window the value is `-Inf` and the law has no slope in it. The
+    # second parameter keeps the gradient from being zero.
+    for (name, hook, at) in (
+            ("logcdf below", logcdf_ad_safe, -1.0),
+            ("logccdf above", logccdf_ad_safe, 7.0),
+        )
+        _push!(
+            "truncated_ad_safe $name the window",
+            (θ, x) -> hook(
+                truncated_ad_safe(Normal(3.0, exp(θ[1])), 0.0, 6.0), x
+            ) + 2 * θ[2],
+            [0.2, 0.5], (Constant(at),)
+        )
+    end
+    # Inside the window but below the support, with no lower bound to stop it.
+    for (name, hook) in (
+            ("logcdf", logcdf_ad_safe), ("logpdf", logpdf_ad_safe),
+        )
+        _push!(
+            "truncated_ad_safe $name below the support, inside the window",
+            (θ, x) -> hook(
+                truncated_ad_safe(Gamma(θ[1], θ[2]); upper = 9.5), x
+            ) + 2 * θ[3],
+            [1.5, 1.2, 0.5], (Constant(-2.0),)
         )
     end
 
