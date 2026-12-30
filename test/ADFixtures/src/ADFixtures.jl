@@ -1289,6 +1289,21 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         _push!("integer range $name a number", f, θ₀, ())
     end
 
+    # Whole-number times, as counts of days are. `_weibull_point` once gave
+    # `Union{Int, Float64}` for them.
+    for (name, hook) in (
+            "cdf_ad_safe" => cdf_ad_safe, "ccdf_ad_safe" => ccdf_ad_safe,
+            "logcdf_ad_safe" => logcdf_ad_safe,
+            "logccdf_ad_safe" => logccdf_ad_safe,
+            "logpdf_ad_safe" => logpdf_ad_safe, "pdf_ad_safe" => pdf_ad_safe,
+        )
+        _push!(
+            "$name Weibull at whole-number times",
+            (θ, o) -> sum(x -> hook(Weibull(θ[1], θ[2]), x), o),
+            [2.0, 6.0], (Constant([1, 2, 3, 5]),)
+        )
+    end
+
     return out
 end
 

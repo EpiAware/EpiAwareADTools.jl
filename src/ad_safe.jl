@@ -251,8 +251,10 @@ end
     s = _plain(θ)
     px = _plain(x)
     near = first(_power_limits(typeof(float(px - s))))
-    _plain(α) * (px - s) <= near * s && return x
-    return _far_weibull_point(θ, α, x)
+    # One type from both branches: a whole-number time would otherwise give
+    # `Union{Int, Float64}`, which Enzyme cannot compile.
+    _plain(α) * (px - s) <= near * s && return float(x)
+    return _far_weibull_point(θ, α, float(x))
 end
 
 # The largest powers safe to leave alone, and to bring a far time back to.
@@ -263,7 +265,7 @@ end
     shape = primal(α)
     far = last(_power_limits(typeof(float(_plain(x) - _plain(θ)))))
     most = primal(θ) * exp((far - log(max(1, shape))) / shape)
-    return most < _plain(x) < Inf ? oftype(float(x), most) : x
+    return most < _plain(x) < Inf ? oftype(x, most) : x
 end
 
 function logcdf_ad_safe(dist::Weibull, u::Real)
