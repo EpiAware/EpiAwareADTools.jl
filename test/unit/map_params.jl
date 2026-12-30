@@ -8,6 +8,12 @@
         censored(Normal(), -1.0, 1.0), 2.0 + 3.0 * Gamma(2.0, 1.0),
         MixtureModel([Normal(0.0, 1.0), Normal(2.0, 1.0)], [0.3, 0.7]),
         Dirac(2.0), Uniform(0.0, 1.0), InverseGamma(2.0, 3.0),
+        MixtureModel(
+            Union{Gamma{Float64}, LogNormal{Float64}}[
+                Gamma(2.0, 1.0), LogNormal(),
+            ],
+            [0.3, 0.7]
+        ),
     )
     for d in laws
         @test map_params(identity, d) == d

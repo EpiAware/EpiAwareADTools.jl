@@ -205,11 +205,17 @@ function _two_family_mixture(θ, n)
     return MixtureModel(components, fill(1 / n, n))
 end
 
-# `identity` copies each component, which a scaled rebuild would not.
-function _rebuilt_mixture_loss(θ, o)
-    d = EpiAwareADTools.map_params(identity, _two_family_mixture(θ, length(o)))
+# A function that leaves each value as it is makes the rebuild copy each
+# component, which a scaled rebuild would not.
+struct _RebuiltMixture{G}
+    g::G
+end
+function (f::_RebuiltMixture)(θ, o)
+    d = EpiAwareADTools.map_params(f.g, _two_family_mixture(θ, length(o)))
     return sum(x -> logpdf(d, x), o)
 end
+
+_times_one(x) = 1.0x
 
 # The law is a type parameter, so that Julia 1.12 infers through it.
 function _hooks_at_zero(::Type{L}) where {L}
@@ -1272,10 +1278,14 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         [2.0], (Constant(obs_trunc),)
     )
 
-    _push!(
-        "map_params two-family mixture", _rebuilt_mixture_loss, [2.0, 1.5],
-        (Constant(collect(0.5:0.5:6.0)),)
-    )
+    for (name, g) in (
+            "identity" => identity, "float" => float, "times one" => _times_one,
+        )
+        _push!(
+            "map_params $name two-family mixture", _RebuiltMixture(g),
+            [2.0, 1.5], (Constant(collect(0.5:0.5:6.0)),)
+        )
+    end
 
     # A number times or divided into an integer range. Base builds the range
     # from fractions where the number is a simple one, such as these, and only
