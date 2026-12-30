@@ -26,12 +26,19 @@ _proper(d::MixtureModel) = all(_proper, components(d))
 # An end of the support as a plain number, for comparison only. Reading a scaled
 # infinite end from a law on a ReverseDiff tape records `0 * Inf`, which gives a
 # `NaN` gradient though the end is only compared, so it is read from the primal
-# law there. A law that `primal_distribution` cannot rebuild needs its own
-# method to avoid that.
+# law there.
 function _primal_end(f::F, d::D) where {F, D}
-    (_holds_tape(d) && Base.promote_op(primal_distribution, D) !== Union{}) ||
-        return _plain(f(d))
+    _holds_tape(d) || return _plain(f(d))
+    Base.promote_op(primal_distribution, D) === Union{} &&
+        return _taped_end(f, d)
     return _plain(f(primal_distribution(d)))
+end
+# A law that cannot be rebuilt has its end read as it is. A tracked infinite one
+# would give a `NaN` gradient, so ask for the rebuild and let its error through.
+function _taped_end(f::F, d) where {F}
+    x = f(d)
+    _is_taped(x) && isinf(_plain(x)) && primal_distribution(d)
+    return _plain(x)
 end
 # An order statistic has the ends of its law, and does not rebuild.
 function _primal_end(f::F, d::Distributions.OrderStatistic) where {F}

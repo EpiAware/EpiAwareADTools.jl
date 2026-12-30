@@ -70,8 +70,9 @@ quadrature-window quantile) on an integration component without live `Dual` or
 It is [`map_params`](@ref) with [`primal`](@ref), so a law of your own needs
 only a `map_params` method. A distribution whose `params` does not match its
 constructor raises an `ArgumentError` naming the type.
-The hooks use it to read the ends of a law, so without one ReverseDiff can give
-a `NaN` gradient at an infinite end of that law.
+The hooks use it to read the ends of a law on a ReverseDiff tape, and raise
+that error where an end it cannot rebuild is infinite and depends on the
+parameters.
 
 There is no type bound on `d`, so a leaf implementing the univariate interface
 without subtyping `UnivariateDistribution` rebuilds too, provided its `params`
