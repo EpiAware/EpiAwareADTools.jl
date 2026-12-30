@@ -33,6 +33,18 @@ function _primal_end(f::F, d::D) where {F, D}
         return _plain(f(d))
     return _plain(f(primal_distribution(d)))
 end
+# A shifted and scaled law needs only its shift and scale as plain numbers, so
+# its inner law need not rebuild.
+function _primal_end(::typeof(minimum), d::Distributions.AffineDistribution)
+    σ = primal(d.σ)
+    x = σ > 0 ? _primal_end(minimum, d.ρ) : _primal_end(maximum, d.ρ)
+    return primal(d.μ) + σ * x
+end
+function _primal_end(::typeof(maximum), d::Distributions.AffineDistribution)
+    σ = primal(d.σ)
+    x = σ > 0 ? _primal_end(maximum, d.ρ) : _primal_end(minimum, d.ρ)
+    return primal(d.μ) + σ * x
+end
 # `-1` below the support, and at its lower edge where there is no mass there.
 # `1` at or above the upper edge of a law with no mass beyond it, and `0`
 # otherwise.
@@ -172,8 +184,22 @@ end
 @inline function _side_can_move(d::D, u::Real) where {D}
     _is_taped(u) && return true
     Base.promote_op(minimum, D) === Union{} && return false
-    return _holds_tape((minimum(d), maximum(d)))
+    return _tape_ends(d)
 end
+
+# Whether an end of the support is on a tape. Laws that hold others are asked
+# by their parts, as reading their ends records arithmetic on the tape.
+_tape_ends(d) = _holds_tape((minimum(d), maximum(d)))
+function _tape_ends(d::Distributions.AffineDistribution)
+    return _holds_tape((d.μ, d.σ)) || _tape_ends(d.ρ)
+end
+function _tape_ends(d::Truncated)
+    return _holds_tape((d.lower, d.upper)) || _tape_ends(d.untruncated)
+end
+function _tape_ends(d::Distributions.Censored)
+    return _holds_tape((d.lower, d.upper)) || _tape_ends(d.uncensored)
+end
+_tape_ends(d::MixtureModel) = any(_tape_ends, components(d))
 
 # On a compiled tape the side is chosen again on each replay, so where it can
 # move the call is one node. `g` must capture nothing for that.
