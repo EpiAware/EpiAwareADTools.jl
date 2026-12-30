@@ -145,12 +145,6 @@ function _above_edge(dist, upper::Real)
         _proper(dist)
 end
 
-# An end of the support, for comparison only. It is read from the primal law,
-# as reading a scaled infinite end from a taped law gives a `NaN` gradient.
-function _primal_end(f::F, dist) where {F}
-    return _rebuilds(dist) ? f(primal_distribution(dist)) : _plain(f(dist))
-end
-
 # `log P(X < lower)`, `log P(X ≤ upper)`, `log P(X ≥ lower)` and
 # `log P(X > upper)`, each `0` or `-Inf` for an absent or edge bound.
 _logcdf_lower(dist, ::Nothing, ::Type{T}) where {T} = _as_type(T, -Inf)

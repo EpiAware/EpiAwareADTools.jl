@@ -317,6 +317,21 @@ function _matrix_expm1_loss(θ)
     return sum(abs2, EpiAwareADTools.matrix_expm1(reshape(θ, 3, 3)))
 end
 
+# A law of another package's kind: `map_params` rebuilds it, and it is not one
+# of Distributions'.
+struct _OwnLaw{D <: Distributions.UnivariateDistribution} <:
+    Distributions.ContinuousUnivariateDistribution
+    d::D
+end
+Base.minimum(w::_OwnLaw) = minimum(w.d)
+Base.maximum(w::_OwnLaw) = maximum(w.d)
+Distributions.insupport(w::_OwnLaw, x::Real) = Distributions.insupport(w.d, x)
+Distributions.logpdf(w::_OwnLaw, x::Real) = logpdf(w.d, x)
+Distributions.cdf(w::_OwnLaw, x::Real) = cdf(w.d, x)
+Distributions.logcdf(w::_OwnLaw, x::Real) = logcdf(w.d, x)
+function EpiAwareADTools.map_params(g::G, w::_OwnLaw) where {G}
+    return _OwnLaw(EpiAwareADTools.map_params(g, w.d))
+end
 
 @doc raw"""
     scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
@@ -1260,6 +1275,30 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                 "logpdf hook",
                 (θ, x) -> logpdf_ad_safe(
                     truncated_ad_safe(scaled(θ), nothing, 6.0), x
+                ),
+                2.0,
+            ),
+            (
+                "law of its own, cdf hook",
+                (θ, x) -> logcdf_ad_safe(
+                    _OwnLaw(θ[1] + θ[2] * Logistic(0.0, 1.0)), x
+                ),
+                2.0,
+            ),
+            (
+                "law of its own, truncated",
+                (θ, x) -> logpdf(
+                    truncated_ad_safe(
+                        _OwnLaw(θ[1] + θ[2] * Logistic(0.0, 1.0)), 0.0,
+                        nothing
+                    ), x
+                ),
+                2.0,
+            ),
+            (
+                "mixture, cdf hook",
+                (θ, x) -> cdf_ad_safe(
+                    MixtureModel([scaled(θ), scaled(θ)]), x
                 ),
                 2.0,
             ),

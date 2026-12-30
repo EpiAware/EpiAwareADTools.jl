@@ -23,12 +23,22 @@ _proper(d::Distributions.AffineDistribution) = _proper(d.ρ)
 _proper(d::Distributions.OrderStatistic) = _proper(d.dist)
 _proper(d::MixtureModel) = all(_proper, components(d))
 
+# An end of the support as a plain number, for comparison only. Reading a scaled
+# infinite end from a law on a ReverseDiff tape records `0 * Inf`, which gives a
+# `NaN` gradient though the end is only compared, so it is read from the primal
+# law there. A law that `primal_distribution` cannot rebuild needs its own
+# method to avoid that.
+function _primal_end(f::F, d::D) where {F, D}
+    (_holds_tape(d) && Base.promote_op(primal_distribution, D) !== Union{}) ||
+        return _plain(f(d))
+    return _plain(f(primal_distribution(d)))
+end
 # `-1` below the support, and at its lower edge where there is no mass there.
 # `1` at or above the upper edge of a law with no mass beyond it, and `0`
 # otherwise.
 function _side(d::D, u::Real) where {D}
     Base.promote_op(minimum, D) === Union{} && return 0
-    lower, upper = _plain(minimum(d)), _plain(maximum(d))
+    lower, upper = _primal_end(minimum, d), _primal_end(maximum, d)
     x = _plain(u)
     isnan(x) && return 0
     x >= upper && _proper(d) && return 1
@@ -106,7 +116,8 @@ function _outside(d::D, v::Real) where {D}
     Base.promote_op(minimum, D) === Union{} && return false
     x = _plain(v)
     isnan(x) && return false
-    (x < _plain(minimum(d)) || x > _plain(maximum(d))) && return true
+    (x < _primal_end(minimum, d) || x > _primal_end(maximum, d)) &&
+        return true
     # Another package's discrete law may have points `insupport` does not know.
     (_is_discrete(d) && _rebuilds(d)) || return false
     return !_on_points(primal_distribution(d), x)
@@ -146,7 +157,7 @@ end
 function _at_finite_edge(d::D, v::Real) where {D}
     Base.promote_op(minimum, D) === Union{} && return false
     x = _plain(v)
-    return x == _plain(minimum(d)) || x == _plain(maximum(d))
+    return x == _primal_end(minimum, d) || x == _primal_end(maximum, d)
 end
 
 # The standardised point of a location-scale law. An infinite point has no
