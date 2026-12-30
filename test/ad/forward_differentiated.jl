@@ -270,6 +270,8 @@ end
         # A scaled or shifted count, where the counts below a point move.
         (θ -> θ[1] * Poisson(θ[2]), [0.8, 2.0, 0.3], [1.2, 3.0, 0.4]),
         (θ -> Poisson(θ[2]) - θ[1], [0.8, 4.0, 0.3], [2.4, 3.0, 0.2]),
+        # A negative scale takes its own branch.
+        (θ -> -θ[1] * Poisson(θ[2]) + 15.0, [0.8, 2.0, 0.3], [1.2, 3.0, 0.4]),
         (
             θ -> truncated_ad_safe(θ[1] * Poisson(θ[2]), nothing, 15.0),
             [0.8, 2.0, 0.3], [1.2, 3.0, 0.4],
