@@ -204,3 +204,20 @@ end
         end
     end
 end
+
+@testitem "safe_partype returns a type, as its inactive rule assumes" begin
+    using EpiAwareADTools: safe_partype
+    using Distributions
+    using ForwardDiff: Dual
+
+    one = Dual(1.0, 1.0)
+    laws = (
+        Gamma(one, 2.0), truncated(Normal(one, 1.0); upper = 2.0),
+        MixtureModel([Gamma(one, 1.0), Gamma(2one, 1.0)]),
+        2.0 * Gamma(one, 1.0) + 1.0,
+    )
+    for d in laws
+        @test safe_partype(d) isa Type
+        @test only(Base.return_types(safe_partype, (typeof(d),))) <: Type
+    end
+end

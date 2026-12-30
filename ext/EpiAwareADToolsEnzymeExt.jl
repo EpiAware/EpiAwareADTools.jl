@@ -7,7 +7,8 @@ using EpiAwareADTools: primal, _gamma_cdf, _gamma_cdf_value_and_partials,
     _beta_logccdf, _beta_logccdf_value_and_partials,
     _beta_cdf, _beta_cdf_value_and_partials,
     _skellam_cdf, _skellam_cdf_value_and_partials,
-    _NonDifferentiable, matrix_exp, matrix_expm1, matrix_exp_frechet
+    _NonDifferentiable, matrix_exp, matrix_expm1, matrix_exp_frechet,
+    safe_partype
 using EpiAwareADTools: EpiAwareADTools
 using Enzyme: Enzyme, BatchDuplicated, Const, Duplicated
 using Enzyme.EnzymeRules: EnzymeRules, AugmentedReturn, FwdConfig,
@@ -24,6 +25,10 @@ using SpecialFunctions: gamma, gamma_inc, digamma
 # primal` mark, the ForwardDiff/ReverseDiff primal-stripping methods, and the
 # Mooncake `@zero_derivative` rule.
 EnzymeRules.inactive(::typeof(primal), args...) = nothing
+
+# `safe_partype` returns only a type, so it has no derivative, and it reads a
+# law's fields only to find that type.
+EnzymeRules.inactive(::typeof(safe_partype), args...) = nothing
 
 # `_NonDifferentiable`: the same `inactive` marking for any instance of the
 # wrapper type, whatever the wrapped function, closures included. Enzyme
