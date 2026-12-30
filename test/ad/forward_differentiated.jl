@@ -647,3 +647,21 @@ end
         @test DI.gradient(f, backend, p) ≈ ForwardDiff.gradient(f, p)
     end
 end
+
+@testitem "a shifted or scaled count stays on whole numbers when rebuilt" tags = [
+    :ad, :reversediff,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
+    using EpiAwareADTools: forward_differentiated
+
+    # A caller, such as a convolution, sums over the points of a law whose
+    # values are whole numbers and integrates otherwise.
+    mass(law, x) = eltype(typeof(law)) <: Integer ? pdf(law, x) : 0.0
+    for law in (
+            θ -> 3 + Poisson(θ), θ -> 2 * Poisson(θ),
+            θ -> 3 + Binomial(9, θ / 4),
+        )
+        f(θ) = forward_differentiated(mass, law(θ[1]), 6.0)
+        @test ReverseDiff.gradient(f, [2.0]) ≈ ForwardDiff.gradient(f, [2.0])
+    end
+end
