@@ -169,3 +169,38 @@ end
     @test safe_partype(DiscreteNonParametric(0:1, big"0.5" * [1, 1])) ===
         BigFloat
 end
+
+@testitem "safe_partype infers for laws that hold other laws" begin
+    using EpiAwareADTools: safe_partype
+    using Distributions
+    using ForwardDiff: Dual
+
+    # Wrappers with no `partype` method of their own, so their fields are read.
+    struct Wrap{D} <: ContinuousUnivariateDistribution
+        d::D
+        k::Int
+    end
+    struct Pair2{A, B} <: ContinuousUnivariateDistribution
+        a::A
+        b::B
+    end
+    function shapes(g)
+        l = LogNormal(0.0, 1.0)
+        chain = foldl((d, _) -> Wrap(d, 1), 1:6; init = g)
+        return (
+            chain,
+            # Two fields that each hold laws.
+            Pair2(Pair2(g, l), Pair2(Wrap(g, 1), Pair2(1.0, l))),
+            # An affine law inside a wrapper.
+            Wrap(Wrap(g, 1) * 2.0, 1),
+            # A mixture inside a wrapper.
+            Wrap(Pair2(Wrap(MixtureModel([g, g]), 1), l), 1),
+        )
+    end
+    d = Dual(2.0, 1.0)
+    for (law, T) in ((Gamma(2.0, 1.0), Float64), (Gamma(d, one(d)), typeof(d)))
+        for shape in shapes(law)
+            @test @inferred(safe_partype(shape)) === T
+        end
+    end
+end
