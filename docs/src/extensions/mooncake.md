@@ -44,7 +44,7 @@ Mooncake does not lift the ChainRules `@non_differentiable primal` mark automati
 Without the `@zero_derivative` registration it traces `primal` as the identity and can propagate a gradient the caller meant to cut, silently.
 
 For the CDF primitives, an unloaded extension leaves Mooncake tracing into `gamma_inc` and `beta_inc`.
-Mooncake 0.5.58 carries its own shape derivatives for both, so the traced result is no longer absent, but it is not the same number.
+Mooncake carries its own shape derivatives for both, but the traced result is not the same number.
 `_gamma_logccdf` divides the shape partial by the survival.
 Below `√eps` it hands over to a tail series rather than taking that quotient.
 A trace reconstructs the naive quotient, which loses relative accuracy long before `Q` underflows and flips sign by `Q ≈ 1e-16` in Float64.
