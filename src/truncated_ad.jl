@@ -138,11 +138,17 @@ _bound_type(::T) where {T <: Real} = T
 # A bound that is a tape input can move on to or off the edge between replays,
 # so it is always passed to the hooks.
 function _below_edge(dist, lower::Real)
-    return !_is_taped(lower) && primal(lower) <= minimum(dist)
+    return !_is_taped(lower) && primal(lower) <= _primal_end(minimum, dist)
 end
 function _above_edge(dist, upper::Real)
-    return !_is_taped(upper) && primal(upper) >= maximum(dist) &&
+    return !_is_taped(upper) && primal(upper) >= _primal_end(maximum, dist) &&
         _proper(dist)
+end
+
+# An end of the support, for comparison only. It is read from the primal law,
+# as reading a scaled infinite end from a taped law gives a `NaN` gradient.
+function _primal_end(f::F, dist) where {F}
+    return _rebuilds(dist) ? f(primal_distribution(dist)) : _plain(f(dist))
 end
 
 # `log P(X < lower)`, `log P(X ≤ upper)`, `log P(X ≥ lower)` and

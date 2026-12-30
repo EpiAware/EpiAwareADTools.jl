@@ -1195,6 +1195,25 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         [2.0], (Constant(obs_trunc),)
     )
 
+    # A scaled law has an infinite end, which the edge checks must not read
+    # from the law being differentiated.
+    for (name, lower, upper) in (
+            ("finite upper", nothing, 9.0), ("finite lower", 0.5, nothing),
+        )
+        _push!(
+            "truncated_ad_safe shifted and scaled Gamma, $name",
+            (θ, o) -> sum(
+                x -> logpdf(
+                    truncated_ad_safe(
+                        θ[2] * Gamma(θ[1], 1.0) + θ[1], lower, upper
+                    ), x
+                ),
+                o
+            ),
+            [2.0, 0.8], (Constant([3.0, 4.0]),)
+        )
+    end
+
     # Bounds where the truncation mass is built from the log-space tail rules:
     # a bound deep in the left tail, where the probability underflows, and two
     # bounds in the right tail. Checked against finite differences.
