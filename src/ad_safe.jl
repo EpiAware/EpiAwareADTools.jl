@@ -215,7 +215,18 @@ function logcdf_ad_safe(
     return _log_at_least(dist.ρ, z)
 end
 
+# A scaled count reads how many counts lie below the point from plain values, so
+# a compiled tape would keep the number it recorded. On a tape the whole call is
+# one step, which reads it again on each replay. A law that
+# `primal_distribution` cannot rebuild cannot be one step.
+function _count_moves(dist::D, u::Real) where {D}
+    return _holds_tape((dist, u)) &&
+        Base.promote_op(primal_distribution, D) !== Union{}
+end
+
 function logcdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
+    _count_moves(dist, u) &&
+        return forward_differentiated(logcdf_ad_safe, dist, u)
     T = float(_boundary_type(dist, u))
     zp = primal((u - dist.μ) / dist.σ)
     _plain(dist.σ) > 0 && return _as_type(T, logcdf_ad_safe(dist.ρ, zp))
@@ -433,6 +444,8 @@ function cdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, u::Real)
 end
 
 function cdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
+    _count_moves(dist, u) &&
+        return forward_differentiated(cdf_ad_safe, dist, u)
     T = float(_boundary_type(dist, u))
     zp = primal((u - dist.μ) / dist.σ)
     _plain(dist.σ) > 0 && return _as_type(T, cdf_ad_safe(dist.ρ, zp))
@@ -571,6 +584,8 @@ end
 function logccdf_ad_safe(
         dist::Distributions.DiscreteAffineDistribution, u::Real
     )
+    _count_moves(dist, u) &&
+        return forward_differentiated(logccdf_ad_safe, dist, u)
     T = float(_boundary_type(dist, u))
     zp = primal((u - dist.μ) / dist.σ)
     _plain(dist.σ) > 0 && return _as_type(T, logccdf_ad_safe(dist.ρ, zp))
@@ -694,6 +709,8 @@ function ccdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, u::Real)
 end
 
 function ccdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
+    _count_moves(dist, u) &&
+        return forward_differentiated(ccdf_ad_safe, dist, u)
     T = float(_boundary_type(dist, u))
     zp = primal((u - dist.μ) / dist.σ)
     _plain(dist.σ) > 0 && return _as_type(T, ccdf_ad_safe(dist.ρ, zp))

@@ -267,6 +267,13 @@ end
             θ -> truncated_ad_safe(Gamma(θ[1], θ[2]); upper = 9.5),
             [6.0, 1.0, 0.5], [0.5, 0.5, 4.5],
         ),
+        # A scaled or shifted count, where the counts below a point move.
+        (θ -> θ[1] * Poisson(θ[2]), [0.8, 2.0, 0.3], [1.2, 3.0, 0.4]),
+        (θ -> Poisson(θ[2]) - θ[1], [0.8, 4.0, 0.3], [2.4, 3.0, 0.2]),
+        (
+            θ -> truncated_ad_safe(θ[1] * Poisson(θ[2]), nothing, 15.0),
+            [0.8, 2.0, 0.3], [1.2, 3.0, 0.4],
+        ),
     )
     for (law, first_point, far_point) in cases, hook in hooks
         f(θ) = sum(t -> hook(law(θ), t - θ[3]), days)
