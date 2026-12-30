@@ -312,3 +312,12 @@ end
         @test got ≈ want rtol = 1.0e-8 atol = 1.0e-10
     end
 end
+
+@testitem "an order statistic's ends infer" begin
+    using EpiAwareADTools: logpdf_ad_safe
+    using Distributions: Logistic, OrderStatistic, logpdf
+    using Test: @inferred
+
+    d = OrderStatistic(2.0 + 0.8 * Logistic(), 3, 2)
+    @test @inferred(logpdf_ad_safe(d, 2.0)) ≈ logpdf(d, 2.0)
+end
