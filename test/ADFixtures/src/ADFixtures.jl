@@ -192,6 +192,25 @@ function _gamma_beta_mixture(θ)
     return MixtureModel(components, [θ[4], 1 - θ[4]])
 end
 
+# A mixture of two families with `n` components, held in a `Union` vector. The
+# caller takes `n` from the data, so the compiler cannot see it.
+function _two_family_mixture(θ, n)
+    # Computed values, so that ReverseDiff gives every component one type.
+    a, σ = θ[1] + 0, θ[2] + 0
+    U = Union{typeof(Gamma(a, σ)), typeof(LogNormal(a, σ))}
+    components = Vector{U}(undef, n)
+    for i in 1:n
+        components[i] = isodd(i) ? Gamma(a + 0.1i, σ) : LogNormal(a - 0.05i, σ)
+    end
+    return MixtureModel(components, fill(1 / n, n))
+end
+
+# `identity` copies each component, which a scaled rebuild would not.
+function _rebuilt_mixture_loss(θ, o)
+    d = EpiAwareADTools.map_params(identity, _two_family_mixture(θ, length(o)))
+    return sum(x -> logpdf(d, x), o)
+end
+
 # The law is a type parameter, so that Julia 1.12 infers through it.
 function _hooks_at_zero(::Type{L}) where {L}
     return (θ, o) -> sum(o) do x
@@ -1251,6 +1270,11 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             o
         ),
         [2.0], (Constant(obs_trunc),)
+    )
+
+    _push!(
+        "map_params two-family mixture", _rebuilt_mixture_loss, [2.0, 1.5],
+        (Constant(collect(0.5:0.5:6.0)),)
     )
 
     # A number times or divided into an integer range. Base builds the range

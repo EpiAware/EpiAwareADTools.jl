@@ -84,9 +84,23 @@ function map_params(g::G, d::Distributions.AffineDistribution) where {G}
     )
 end
 
+# `g` with zero added. Where `g` leaves a value as it is, the compiler turns
+# the rebuild of a component into a copy of it, and Enzyme reverse returns
+# zero, with no error, after copying an element between `Union` vectors.
+# Adding zero is not removed by the compiler, as it changes `-0.0`.
+struct _Computed{G}
+    g::G
+end
+(c::_Computed)(x) = _plus_zero(c.g(x))
+# Only plain floats are stored in a way that Enzyme can lose. Tracked and dual
+# numbers are left alone, so the other backends do no extra work.
+_plus_zero(y::Base.IEEEFloat) = y + zero(y)
+_plus_zero(y) = y
+
 function map_params(g::G, d::MixtureModel) where {G}
     cs = components(d)
-    mapped = c -> map_params(g, c)
+    h = isconcretetype(eltype(cs)) ? g : _Computed(g)
+    mapped = c -> map_params(h, c)
     # Preallocating at the promoted return type keeps the component vector
     # concretely typed, which `map` does not for a `Union` of component types.
     T = Base.promote_op(mapped, eltype(cs))
