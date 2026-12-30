@@ -33,7 +33,9 @@ using Distributions: Distributions, Gamma, Beta, LogNormal, Weibull,
     Exponential, Normal, TDist, Skellam, Binomial, Poisson,
     NegativeBinomial, Erlang, InverseGamma, Chi,
     Chisq, BetaPrime, FDist, AffineDistribution, MixtureModel, truncated,
-    censored, Uniform, logcdf, logpdf, pdf, cdf, quantile, LogLogistic, Logistic
+    censored, Uniform, logcdf, logpdf, pdf, cdf, quantile, LogLogistic,
+    Logistic,
+    OrderStatistic
 # Loads `EpiAwareADToolsSurvivalDistributionsExt`, whose GeneralizedGamma hook
 # methods the survival scenarios below differentiate.
 import SurvivalDistributions as SD
@@ -1323,6 +1325,13 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
                     truncated_ad_safe(
                         θ[2] * SD.GeneralizedGamma(θ[1], 2.0, 1.5), 0.0, 6.0
                     ), x
+                ),
+                2.0,
+            ),
+            (
+                "order statistic, logpdf hook",
+                (θ, x) -> logpdf_ad_safe(
+                    OrderStatistic(θ[1] + θ[2] * Logistic(0.0, 1.0), 3, 2), x
                 ),
                 2.0,
             ),

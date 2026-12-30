@@ -33,6 +33,10 @@ function _primal_end(f::F, d::D) where {F, D}
         return _plain(f(d))
     return _plain(f(primal_distribution(d)))
 end
+# An order statistic has the ends of its law, and does not rebuild.
+function _primal_end(f::F, d::Distributions.OrderStatistic) where {F}
+    return _primal_end(f, d.dist)
+end
 # A shifted and scaled law needs only its shift and scale as plain numbers, so
 # its inner law need not rebuild.
 function _primal_end(::typeof(minimum), d::Distributions.AffineDistribution)
