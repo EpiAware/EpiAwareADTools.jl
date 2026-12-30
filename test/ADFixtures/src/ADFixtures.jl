@@ -1365,6 +1365,18 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
             [0.2, 0.5], (Constant(at),)
         )
     end
+    # Inside the window but below the support, with no lower bound to stop it.
+    for (name, hook) in (
+            ("logcdf", logcdf_ad_safe), ("logpdf", logpdf_ad_safe),
+        )
+        _push!(
+            "truncated_ad_safe $name below the support, inside the window",
+            (θ, x) -> hook(
+                truncated_ad_safe(Gamma(θ[1], θ[2]); upper = 9.5), x
+            ) + 2 * θ[3],
+            [1.5, 1.2, 0.5], (Constant(-2.0),)
+        )
+    end
 
     # Bounds where the truncation mass is built from the log-space tail rules:
     # a bound deep in the left tail, where the probability underflows, and two

@@ -223,7 +223,7 @@ function _truncated_logtails(d::Truncated, x::Real)
         # below keeps six digits or more until the CDF is within 1e-6 of 1.
         logF = _call(logcdf_ad_safe, dist, x)
         inside = isnothing(lower) ? logF : _logsubexp(logF, d.loglcdf)
-        lo = inside - d.logtp
+        lo = _share(inside, d.logtp)
         primal(lo) < log1p(-oftype(float(primal(lo)), 1.0e-6)) &&
             return _as_type(T, lo), _as_type(T, log1p(-exp(lo)))
         loglcdf, logtp = d.loglcdf, d.logtp
@@ -264,8 +264,8 @@ function _log_interval(key, s1, s2, c2, c1)
     return _log_mass(key, s1, s2, c2, c1)
 end
 
-# The log share `m - logtp` of the window. An empty side is a constant,
-# as `-Inf - logtp` would keep a finite slope from `logtp`.
+# The log share `m - logtp` of the window. A share of nothing is a constant, as
+# `-Inf - logtp` would keep a finite slope from `logtp`.
 function _share(m, logtp)
     primal(m) == -Inf && return oftype(float(m - logtp), -Inf)
     return m - logtp
@@ -338,7 +338,7 @@ function logpdf_ad_safe(d::Truncated, x::Real)
             (x < lower || x > upper)
         return oftype(float(d.logtp + x), -Inf)
     end
-    lp = logpdf_ad_safe(d.untruncated, x) - d.logtp
+    lp = _replayed(_share, logpdf_ad_safe(d.untruncated, x), d.logtp)
     return _replayed(_in_window, lp, x, lower, upper)
 end
 
