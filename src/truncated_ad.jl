@@ -138,10 +138,10 @@ _bound_type(::T) where {T <: Real} = T
 # A bound that is a tape input can move on to or off the edge between replays,
 # so it is always passed to the hooks.
 function _below_edge(dist, lower::Real)
-    return !_is_taped(lower) && primal(lower) <= minimum(dist)
+    return !_is_taped(lower) && primal(lower) <= _primal_end(minimum, dist)
 end
 function _above_edge(dist, upper::Real)
-    return !_is_taped(upper) && primal(upper) >= maximum(dist) &&
+    return !_is_taped(upper) && primal(upper) >= _primal_end(maximum, dist) &&
         _proper(dist)
 end
 

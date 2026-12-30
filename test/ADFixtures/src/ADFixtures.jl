@@ -33,7 +33,9 @@ using Distributions: Distributions, Gamma, Beta, LogNormal, Weibull,
     Exponential, Normal, TDist, Skellam, Binomial, Poisson,
     NegativeBinomial, Erlang, InverseGamma, Chi,
     Chisq, BetaPrime, FDist, AffineDistribution, MixtureModel, truncated,
-    Uniform, logcdf, logpdf, pdf, cdf, quantile, LogLogistic
+    censored, Uniform, logcdf, logpdf, pdf, cdf, quantile, LogLogistic,
+    Logistic,
+    OrderStatistic
 # Loads `EpiAwareADToolsSurvivalDistributionsExt`, whose GeneralizedGamma hook
 # methods the survival scenarios below differentiate.
 import SurvivalDistributions as SD
@@ -317,6 +319,22 @@ function _matrix_expm1_loss(θ)
     return sum(abs2, EpiAwareADTools.matrix_expm1(reshape(θ, 3, 3)))
 end
 
+# A law of another package's kind: `map_params` rebuilds it, and it is not one
+# of Distributions'.
+struct _OwnLaw{D <: Distributions.UnivariateDistribution} <:
+    Distributions.ContinuousUnivariateDistribution
+    d::D
+end
+Base.minimum(w::_OwnLaw) = minimum(w.d)
+Base.maximum(w::_OwnLaw) = maximum(w.d)
+Distributions.insupport(w::_OwnLaw, x::Real) = Distributions.insupport(w.d, x)
+Distributions.logpdf(w::_OwnLaw, x::Real) = logpdf(w.d, x)
+Distributions.cdf(w::_OwnLaw, x::Real) = cdf(w.d, x)
+Distributions.logcdf(w::_OwnLaw, x::Real) = logcdf(w.d, x)
+function EpiAwareADTools.map_params(g::G, w::_OwnLaw) where {G}
+    return _OwnLaw(EpiAwareADTools.map_params(g, w.d))
+end
+EpiAwareADTools.safe_partype(w::_OwnLaw) = EpiAwareADTools.safe_partype(w.d)
 
 @doc raw"""
     scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
@@ -1194,6 +1212,144 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         ),
         [2.0], (Constant(obs_trunc),)
     )
+
+    # A scaled law has an infinite end, which the edge checks must not read
+    # from the law being differentiated. Each case truncates one.
+    scaled(θ) = θ[2] * Gamma(θ[1], 1.0)
+    shifted(θ) = scaled(θ) + θ[1]
+    for (name, f, at) in (
+            (
+                "upper",
+                (θ, x) -> logpdf(
+                    truncated_ad_safe(scaled(θ), nothing, 6.0), x
+                ),
+                2.0,
+            ),
+            (
+                "lower",
+                (θ, x) -> logpdf(
+                    truncated_ad_safe(scaled(θ), 0.5, nothing), x
+                ),
+                2.0,
+            ),
+            (
+                "shifted",
+                (θ, x) -> logpdf(
+                    truncated_ad_safe(shifted(θ), nothing, 9.0), x
+                ),
+                4.0,
+            ),
+            (
+                "negative scale",
+                (θ, x) -> logpdf(
+                    truncated_ad_safe(
+                        -θ[2] * Gamma(θ[1], 1.0), -6.0, nothing
+                    ), x
+                ),
+                -2.0,
+            ),
+            (
+                "mixture",
+                (θ, x) -> logpdf(
+                    truncated_ad_safe(
+                        MixtureModel([scaled(θ), scaled(θ)]), nothing, 6.0
+                    ), x
+                ),
+                2.0,
+            ),
+            (
+                "nested",
+                (θ, x) -> logpdf(
+                    truncated_ad_safe(
+                        truncated_ad_safe(scaled(θ), nothing, 8.0),
+                        nothing, 6.0
+                    ), x
+                ),
+                2.0,
+            ),
+            (
+                "cdf hook",
+                (θ, x) -> cdf_ad_safe(
+                    truncated_ad_safe(scaled(θ), nothing, 6.0), x
+                ),
+                2.0,
+            ),
+            (
+                "logpdf hook",
+                (θ, x) -> logpdf_ad_safe(
+                    truncated_ad_safe(scaled(θ), nothing, 6.0), x
+                ),
+                2.0,
+            ),
+            (
+                "law of its own, cdf hook",
+                (θ, x) -> logcdf_ad_safe(
+                    _OwnLaw(θ[1] + θ[2] * Logistic(0.0, 1.0)), x
+                ),
+                2.0,
+            ),
+            (
+                "law of its own, truncated",
+                (θ, x) -> logpdf(
+                    truncated_ad_safe(
+                        _OwnLaw(θ[1] + θ[2] * Logistic(0.0, 1.0)), 0.0,
+                        nothing
+                    ), x
+                ),
+                2.0,
+            ),
+            (
+                "mixture, cdf hook",
+                (θ, x) -> cdf_ad_safe(
+                    MixtureModel([scaled(θ), scaled(θ)]), x
+                ),
+                2.0,
+            ),
+            (
+                "censored, cdf hook",
+                (θ, x) -> cdf_ad_safe(
+                    censored(θ[1] + θ[2] * Logistic(0.0, 1.0); upper = 6.0), x
+                ),
+                2.0,
+            ),
+            (
+                "censored, logpdf hook",
+                (θ, x) -> logpdf_ad_safe(
+                    censored(θ[1] + θ[2] * Logistic(0.0, 1.0); upper = 6.0), x
+                ),
+                2.0,
+            ),
+            (
+                "GeneralizedGamma",
+                (θ, x) -> logpdf(
+                    truncated_ad_safe(
+                        θ[2] * SD.GeneralizedGamma(θ[1], 2.0, 1.5), 0.0, 6.0
+                    ), x
+                ),
+                2.0,
+            ),
+            (
+                "order statistic, logpdf hook",
+                (θ, x) -> logpdf_ad_safe(
+                    OrderStatistic(θ[1] + θ[2] * Logistic(0.0, 1.0), 3, 2), x
+                ),
+                2.0,
+            ),
+            (
+                "Logistic from zero",
+                (θ, x) -> logpdf(
+                    truncated_ad_safe(
+                        θ[1] + θ[2] * Logistic(0.0, 1.0), 0.0, nothing
+                    ), x
+                ),
+                2.0,
+            ),
+        )
+        _push!(
+            "truncated_ad_safe of a scaled law, $name", f, [2.0, 0.8],
+            (Constant(at),)
+        )
+    end
 
     # Bounds where the truncation mass is built from the log-space tail rules:
     # a bound deep in the left tail, where the probability underflows, and two
