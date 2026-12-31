@@ -665,3 +665,23 @@ end
         @test ReverseDiff.gradient(f, [2.0]) ≈ ForwardDiff.gradient(f, [2.0])
     end
 end
+
+@testitem "a compiled ReverseDiff tape refuses a scale of the other sign" tags = [
+    :ad, :reversediff_compiled,
+] begin
+    using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
+
+    for hook in (cdf_ad_safe, ccdf_ad_safe, logcdf_ad_safe, logccdf_ad_safe),
+            recorded in ([0.3, 1.4, 5.0], [0.3, -1.4, 5.0])
+
+        f(θ) = hook(θ[1] + θ[2] * TDist(θ[3]), 1.0)
+        tape = ReverseDiff.compile(ReverseDiff.GradientTape(f, recorded))
+        same = [0.5, 1.5 * recorded[2], 4.0]
+        @test ReverseDiff.gradient!(similar(same), tape, same) ≈
+            ForwardDiff.gradient(f, same)
+        other = [0.5, -recorded[2], 4.0]
+        @test_throws ArgumentError ReverseDiff.gradient!(
+            similar(other), tape, other
+        )
+    end
+end
