@@ -64,6 +64,7 @@ Full signatures and docstrings live in [Public API](lib/public.md) or via `@doc 
 - [Enzyme + ForwardDiff](extensions/enzyme-forward-diff.md): `EpiAwareADToolsEnzymeForwardDiffExt` loads when `Enzyme` and `ForwardDiff` are both loaded alongside `EpiAwareADTools`.
 - [ForwardDiff](extensions/forward-diff.md): `EpiAwareADToolsForwardDiffExt` loads when `ForwardDiff` is loaded alongside `EpiAwareADTools`.
 - [ForwardDiff + Mooncake](extensions/mooncake-forward-diff.md): `EpiAwareADToolsMooncakeForwardDiffExt` loads when `ForwardDiff` and `Mooncake` are both loaded alongside `EpiAwareADTools`.
+- [Reactant](extensions/reactant.md): `EpiAwareADToolsReactantExt` loads when `Reactant` is loaded alongside `EpiAwareADTools`.
 - [SurvivalDistributions](extensions/survival-distributions.md): `EpiAwareADToolsSurvivalDistributionsExt` loads when `SurvivalDistributions` is loaded alongside `EpiAwareADTools`.
 
 ## Benchmarks

@@ -170,6 +170,11 @@ gradient is `0`, as for a `Gamma` or `Beta` at the edge of its support.
 An extension point: a wrapper package adds methods the same way as
 [`pdf_ad_safe`](@ref).
 
+The hooks read the ends of a law's support.
+Its `minimum` and `maximum` should each infer one concrete type, or Enzyme can
+fail.
+A wrapper that defines or forwards them can convert them with `float`.
+
 # Arguments
 - `dist`: the distribution whose CDF is evaluated. The fallback carries no
   type bound, so a leaf implementing the `Distributions` generic without
@@ -676,10 +681,12 @@ replay that gives a new one throws an `ArgumentError`, unless
 that only sizes a buffer, `accept = >=` lets it get smaller.
 
 # Arguments
-- `accept`: whether a replay may keep the recorded count or flag, given the
-  new one.
 - `f`: the function (or callable, including a struct's own constructor) to
   hold out of differentiation.
+
+# Keyword Arguments
+- `accept`: whether a replay may keep the recorded count or flag, given the
+  new one.
 
 # Examples
 ```jldoctest
@@ -833,6 +840,11 @@ With nearly duplicate variables the relative error in ``S S^\top`` is around
 `Σ` is read as `(Σ + Σ') / 2`. A `Σ` with an entry that is not finite, or one
 that is not positive semi-definite to within rounding, is an `ArgumentError`.
 
+Reactant can compile it.
+The pivot tests cannot branch on traced values, so there a matrix that would be
+an `ArgumentError` gives a matrix of `NaN`.
+So can a nearly singular matrix that is accepted otherwise.
+
 # Arguments
 - `Σ`: a symmetric positive semi-definite matrix.
 
@@ -981,6 +993,10 @@ the support if you need it.
 - `dist`: the distribution to truncate.
 - `lower`: the lower bound, or `nothing` for none.
 - `upper`: the upper bound, or `nothing` for none.
+
+# Keyword Arguments
+- `lower`, `upper`: the same bounds, each `nothing` by default, for the form
+  that takes `dist` alone.
 
 # Examples
 ```jldoctest

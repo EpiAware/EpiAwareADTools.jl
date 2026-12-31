@@ -59,16 +59,25 @@ backend_entries = ADFixtures.backends()
 scenario_list = ADFixtures.scenarios();
 # A package can keep the page cheap by benchmarking a subset: an optional
 # `ADFixtures.benchmark_scenario_names()` returns the scenario names to keep,
-# and the managed page itself stays unedited.
+# and the managed page itself stays unedited. The page then says how many of
+# the registry's scenarios it times.
+selection_note = ""
 if isdefined(ADFixtures, :benchmark_scenario_names)
     keep_names = Set(String.(ADFixtures.benchmark_scenario_names()))
+    n_registry = length(scenario_list)
     scenario_list = filter(s -> s.name in keep_names, scenario_list)
+    if length(scenario_list) < n_registry
+        selection_note = "This page times $(length(scenario_list)) of the " *
+            "$(n_registry) scenarios that the gradient tests cover; the " *
+            "full list is in [`test/ADFixtures`]" *
+            "(https://github.com/EpiAware/EpiAwareADTools.jl/tree/main/test/ADFixtures)."
+    end
 end;
 ```
 
 ## Benchmark
 
-`DifferentiationInterfaceTest.benchmark_differentiation` measures every (backend, scenario) pair the registry supports. Where the package's benchmark suite already measures those pairs, this page renders that run's published results. Otherwise it measures them itself while the docs build runs. Combinations declared broken or skipped in the registry are excluded from their backend's rows. They show up as reduced scenario coverage in the `Scenarios` column below, rather than as timings of gradients that are wrong or crash. The figures are the prepared per-call cost. Each is the fastest of the recorded samples, whether this build measured it or read it from the benchmark run. DifferentiationInterface prepares each backend once, recording a tape for ReverseDiff and compiling a rule for Enzyme and Mooncake. We time the reused operator, so that one-off preparation is excluded. Where this build measures them, garbage collection is paused inside each timed sample, so timings exclude it. Bytes allocated are still reported. This matches repeated use such as an MCMC run, where preparation is amortised over many gradient calls. Each backend's time and allocations are then divided by the baseline backend's value on the same scenario. The baseline (ForwardDiff wherever the registry has it) sits at 1.0 by construction. Values below 1.0 are faster (or lighter), and values above 1.0 are slower (or heavier). Timings use short per-measurement budgets so the page stays cheap to build. Treat small differences as indicative rather than exact.
+`DifferentiationInterfaceTest.benchmark_differentiation` measures each backend on each timed scenario it supports. A package may time only a selection of its scenarios, which this page then says, while the gradient tests still cover them all. Where the package's benchmark suite already measures those pairs, this page renders that run's published results. Otherwise it measures them itself while the docs build runs. Combinations declared broken or skipped in the registry are excluded from their backend's rows. They show up as reduced scenario coverage in the `Scenarios` column below, rather than as timings of gradients that are wrong or crash. The figures are the prepared per-call cost. Each is the fastest of the recorded samples, whether this build measured it or read it from the benchmark run. DifferentiationInterface prepares each backend once, recording a tape for ReverseDiff and compiling a rule for Enzyme and Mooncake. We time the reused operator, so that one-off preparation is excluded. Where this build measures them, garbage collection is paused inside each timed sample, so timings exclude it. Bytes allocated are still reported. This matches repeated use such as an MCMC run, where preparation is amortised over many gradient calls. Each backend's time and allocations are then divided by the baseline backend's value on the same scenario. The baseline (ForwardDiff wherever the registry has it) sits at 1.0 by construction. Values below 1.0 are faster (or lighter), and values above 1.0 are slower (or heavier). Timings use short per-measurement budgets so the page stays cheap to build. Treat small differences as indicative rather than exact.
 Show benchmark code
 
 ```julia
@@ -153,6 +162,7 @@ end
 # backend: the page says it crashed and CI gets a warning annotation. It is not
 # retried. A worker that exits with a Julia error is a bug, and fails the build.
 live_failures = Pair{String, String}[]
+failure_output = String[]
 crashes = NamedTuple{
     (:backend, :reason, :scenario), Tuple{String, String, String},
 }[]
@@ -203,23 +213,35 @@ function report_crash(backend, reason, scenario)
     return nothing
 end
 
+# A failed worker's output from its error onwards, where the exception is, or
+# else its last lines.
+function output_excerpt(log_file)
+    lines = readlines(log_file)
+    at = findfirst(startswith("ERROR"), lines)
+    at === nothing && return join(last(lines, 20), "\n")
+    return join(lines[at:min(at + 29, end)], "\n")
+end
+
 # One backend's rows as `(scenario, time in seconds, bytes)`, or `nothing`
 # when its process crashed or failed.
 function measure_backend(entry, names_file)
     out_file = tempname()
     log_file = tempname()
-    cmd = `$(Base.julia_cmd()) --project=$(Base.active_project()) -e $BACKEND_WORKER $(entry.name) $names_file $out_file`
+    # Colour codes would end up in the build error.
+    cmd = `$(Base.julia_cmd()) --color=no --project=$(Base.active_project()) -e $BACKEND_WORKER $(entry.name) $names_file $out_file`
     proc = run(pipeline(ignorestatus(cmd); stdout = log_file, stderr = log_file))
     rows, scenario = read_worker(out_file)
     success(proc) && return rows
     reason = crash_reason(proc)
-    tail = join(last(readlines(log_file), 20), "\n")
+    output = output_excerpt(log_file)
     if reason === nothing
         reason = "exit code $(proc.exitcode)"
-        @warn "AD backend $(entry.name) failed while measuring ($reason)" tail
         push!(live_failures, entry.name => reason)
+        # A cell's warnings are captured into the page, so the output goes in
+        # the build error, which reaches the CI log.
+        push!(failure_output, "$(entry.name), on $scenario:\n$output")
     else
-        @warn "AD backend $(entry.name) crashed ($reason) on $scenario" tail
+        @warn "AD backend $(entry.name) crashed ($reason) on $scenario" output
         report_crash(entry.name, reason, scenario)
     end
     return nothing
@@ -240,13 +262,13 @@ function measure_backends()
             time_us = time * 1.0e6
             bytes_kb = bytes / 1024
             (isfinite(time_us) && isfinite(bytes_kb)) || continue
-            push!(rows, (entry.name, scenario, time_us, bytes_kb))
+            push!(rows, (; backend = entry.name, scenario, time_us, bytes_kb))
         end
     end
     isempty(live_failures) || error(
         "AD backends stopped while being measured: ",
         join((string(n, " (", r, ")") for (n, r) in live_failures), ", "),
-        ". The reason and the last output of each are in the log above."
+        ".\n\n", join(failure_output, "\n\n")
     )
     return DataFrame(rows)
 end
@@ -346,7 +368,7 @@ no_data_text = "No measurements are available for this build.";
 ```
 
 ```julia
-MarkdownOutput(status_note)
+MarkdownOutput(join(filter(!isempty, [selection_note, status_note]), "\n\n"))
 ```
 
 ### Summary
@@ -443,28 +465,32 @@ fig_relative
 
 ### Per scenario
 
-The same data with one point per scenario, so individual outliers show rather than being summarised. Scenarios are on the horizontal axis and relative cost is on the vertical axis (log scale). Backends are coloured, and the plot is faceted by metric.
+The same data with one point per scenario, so individual outliers show rather than being summarised. Scenarios are on the vertical axis and relative cost is on the horizontal axis (log scale). Backends are coloured, and the plot is faceted by metric.
 Show plotting code
 
 ```julia
+# Scenarios run down the vertical axis, so long names stay readable, and the
+# figure grows with their number.
+scenario_height = max(500, 150 + 20 * length(unique(plot_df.scenario)))
+
 # As above, the axes are skipped entirely when nothing was measured.
 fig_scenarios = if have_data
     draw(
         data(plot_df) *
             mapping(
-            :scenario => "",
             :value => "Cost relative to $baseline",
+            :scenario => "",
             color = :family => "Backend family",
             marker = :mode => "Mode",
             col = :metric => sorter(metric_order)
         ) *
             visual(Scatter, markersize = 11);
-        figure = (size = (1600, 800),),
-        axis = (yscale = log10, xticklabelrotation = pi / 4),
-        facet = (; linkyaxes = :none)
+        figure = (size = (1400, scenario_height),),
+        axis = (xscale = log10, yreversed = true),
+        facet = (; linkxaxes = :none)
     )
 else
-    fig = Figure(size = (1600, 800))
+    fig = Figure(size = (1400, scenario_height))
     Label(fig[1, 1], no_data_text; tellwidth = false)
     fig
 end;

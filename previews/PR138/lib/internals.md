@@ -62,7 +62,11 @@ A callable wrapper holding a function out of differentiation.
 EpiAwareADTools._beta_cdf
 
 ```julia
-_beta_cdf(α::Real, β::Real, x::Real) -> Any
+_beta_cdf(
+    α::Real,
+    β::Real,
+    x::Real
+) -> Union{ReverseDiff.TrackedArray, ReverseDiff.TrackedReal{V, _A, Nothing} where {V<:Real, _A<:Real}}
 
 ```
 
@@ -102,7 +106,11 @@ The `x <= 0`/`x >= 1` branches return the same constant `(Ω, 0, 0, 0)` / `(Ω, 
 EpiAwareADTools._beta_logccdf
 
 ```julia
-_beta_logccdf(α::Real, β::Real, x::Real) -> Any
+_beta_logccdf(
+    α::Real,
+    β::Real,
+    x::Real
+) -> Union{ReverseDiff.TrackedArray, ReverseDiff.TrackedReal{V, _A, Nothing} where {V<:Real, _A<:Real}}
 
 ```
 
@@ -126,7 +134,11 @@ Primal value and analytical partials `(Ω, dα, dβ, dx)` for [`_beta_logccdf`](
 EpiAwareADTools._beta_logcdf
 
 ```julia
-_beta_logcdf(α::Real, β::Real, x::Real) -> Any
+_beta_logcdf(
+    α::Real,
+    β::Real,
+    x::Real
+) -> Union{ReverseDiff.TrackedArray, ReverseDiff.TrackedReal{V, _A, Nothing} where {V<:Real, _A<:Real}}
 
 ```
 
@@ -189,7 +201,11 @@ $$\frac{∂ \log Q}{∂a} = \log z - ψ(a) + \frac{S'}{S}$$
 EpiAwareADTools._gamma_cdf
 
 ```julia
-_gamma_cdf(k::Real, θ::Real, x::Real) -> Any
+_gamma_cdf(
+    k::Real,
+    θ::Real,
+    x::Real
+) -> Union{ReverseDiff.TrackedArray, ReverseDiff.TrackedReal{V, _A, Nothing} where {V<:Real, _A<:Real}}
 
 ```
 
@@ -242,7 +258,11 @@ Returns `(log(Q), Q)`, with `Q` taken straight from `gamma_inc` rather than reco
 EpiAwareADTools._gamma_logccdf
 
 ```julia
-_gamma_logccdf(k::Real, θ::Real, x::Real) -> Any
+_gamma_logccdf(
+    k::Real,
+    θ::Real,
+    x::Real
+) -> Union{ReverseDiff.TrackedArray, ReverseDiff.TrackedReal{V, _A, Nothing} where {V<:Real, _A<:Real}}
 
 ```
 
@@ -270,7 +290,11 @@ The `x <= 0` branch returns the same constant `(0, 0, 0, 0)` [`_gamma_cdf_value_
 EpiAwareADTools._gamma_logcdf
 
 ```julia
-_gamma_logcdf(k::Real, θ::Real, x::Real) -> Any
+_gamma_logcdf(
+    k::Real,
+    θ::Real,
+    x::Real
+) -> Union{ReverseDiff.TrackedArray, ReverseDiff.TrackedReal{V, _A, Nothing} where {V<:Real, _A<:Real}}
 
 ```
 
