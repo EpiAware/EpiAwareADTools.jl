@@ -2,7 +2,7 @@ module EpiAwareADToolsReverseDiffExt
 
 import EpiAwareADTools: primal, track_rrule, primal_distribution,
     _primal_quantile, _replayed, _is_taped, _held_on_tape,
-    _holds_tape,
+    _holds_tape, _hold_sign,
     _on_tape, _parameters, _with_parameters,
     _value_and_columns, _among, _refuse_replay, _gamma_cdf, _gamma_logccdf,
     _beta_cdf, _skellam_cdf, _gamma_logcdf, _beta_logcdf, _beta_logccdf,
@@ -134,6 +134,41 @@ end
 
 ReverseDiff.special_reverse_exec!(
     ::ReverseDiff.SpecialInstruction{_Unreplayable}
+) = nothing
+
+# A node that stops a replay where a scale has changed sign. It lists no input,
+# as the reverse pass would otherwise visit it.
+struct _SameSign{T <: TrackedReal}
+    σ::T
+    positive::Bool
+end
+
+function _hold_sign(σ::TrackedReal, positive)
+    ReverseDiff.record!(
+        ReverseDiff.tape(σ), ReverseDiff.SpecialInstruction,
+        _SameSign(σ, positive), (), nothing
+    )
+    return nothing
+end
+
+@noinline function ReverseDiff.special_forward_exec!(
+        instruction::ReverseDiff.SpecialInstruction{<:_SameSign}
+    )
+    node = instruction.func
+    ReverseDiff.pull_value!(node.σ)
+    (primal(node.σ) > 0) == node.positive || throw(
+        ArgumentError(
+            "the scale of a location-scale law changed sign on a replayed \
+            compiled ReverseDiff tape, which keeps the tail it recorded. \
+            Record the tape where the scale has that sign, or use \
+            `AutoReverseDiff(compile = false)`."
+        )
+    )
+    return nothing
+end
+
+ReverseDiff.special_reverse_exec!(
+    ::ReverseDiff.SpecialInstruction{<:_SameSign}
 ) = nothing
 
 # The node `_replayed` records: the function and, by ForwardDiff, its

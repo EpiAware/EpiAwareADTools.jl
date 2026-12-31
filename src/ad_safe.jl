@@ -211,7 +211,7 @@ function logcdf_ad_safe(
         dist::Distributions.ContinuousAffineDistribution, u::Real
     )
     z = _standardise(dist, u)
-    _plain(dist.σ) > 0 && return logcdf_ad_safe(dist.ρ, z)
+    _positive_scale(dist.σ) && return logcdf_ad_safe(dist.ρ, z)
     return _log_at_least(dist.ρ, z)
 end
 
@@ -223,6 +223,17 @@ function _count_moves(dist::D, u::Real) where {D}
     return _holds_tape((dist, u)) &&
         Base.promote_op(primal_distribution, D) !== Union{}
 end
+
+# The sign of a scale picks the tail. A compiled tape keeps the choice, so a
+# replay that changes the sign is an error.
+@inline function _positive_scale(σ::Real)
+    positive = _plain(σ) > 0
+    _hold_sign(σ, positive)
+    return positive
+end
+
+# The ReverseDiff extension adds the method that checks a number on a tape.
+@inline _hold_sign(σ, positive) = nothing
 
 function logcdf_ad_safe(dist::Distributions.DiscreteAffineDistribution, u::Real)
     _count_moves(dist, u) &&
@@ -439,7 +450,7 @@ end
 
 function cdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, u::Real)
     z = _standardise(dist, u)
-    _plain(dist.σ) > 0 && return cdf_ad_safe(dist.ρ, z)
+    _positive_scale(dist.σ) && return cdf_ad_safe(dist.ρ, z)
     return _at_least(dist.ρ, z)
 end
 
@@ -577,7 +588,7 @@ function logccdf_ad_safe(
         dist::Distributions.ContinuousAffineDistribution, u::Real
     )
     z = _standardise(dist, u)
-    _plain(dist.σ) > 0 && return logccdf_ad_safe(dist.ρ, z)
+    _positive_scale(dist.σ) && return logccdf_ad_safe(dist.ρ, z)
     return _log_less_than(dist.ρ, z)
 end
 
@@ -704,7 +715,7 @@ end
 
 function ccdf_ad_safe(dist::Distributions.ContinuousAffineDistribution, u::Real)
     z = _standardise(dist, u)
-    _plain(dist.σ) > 0 && return ccdf_ad_safe(dist.ρ, z)
+    _positive_scale(dist.σ) && return ccdf_ad_safe(dist.ρ, z)
     return _less_than(dist.ρ, z)
 end
 
