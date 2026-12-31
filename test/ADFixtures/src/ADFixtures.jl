@@ -121,6 +121,11 @@ broken_scenario_names() = String[]
 "Per-backend broken scenario names (`Dict{String, Set{String}}`)."
 backend_broken_scenarios() = Dict{String, Set{String}}()
 
+# The point of an off-window scenario, which is `at` where `θ` is `0.5`. It
+# moves with `θ`, so that a replayed tape can also be compared inside the
+# window, where the value is finite.
+_off_point(at, θ, toward) = at + toward * 8 * (θ - 0.5)
+
 # Scenarios whose value is `-Inf`, where finite differences give `NaN`. Their
 # reference differences `exp` of the log hook, which is flat at zero there.
 function _off_window_references()
@@ -129,14 +134,15 @@ function _off_window_references()
     name(rest) = "truncated_ad_safe " * rest
     inside = " below the support, inside the window"
     return (
-        name("logcdf below the window") =>
-            (θ, x) -> exp(logcdf_ad_safe(normal(θ), x)) + 2 * θ[2],
-        name("logccdf above the window") =>
-            (θ, x) -> exp(logccdf_ad_safe(normal(θ), x)) + 2 * θ[2],
-        name("logcdf" * inside) =>
-            (θ, x) -> exp(logcdf_ad_safe(upper(θ), x)) + 2 * θ[3],
-        name("logpdf" * inside) =>
-            (θ, x) -> exp(logpdf_ad_safe(upper(θ), x)) + 2 * θ[3],
+        name("logcdf below the window") => (θ, x) ->
+            exp(logcdf_ad_safe(normal(θ), _off_point(x, θ[2], 1))) + 2 * θ[2],
+        name("logccdf above the window") => (θ, x) ->
+            exp(logccdf_ad_safe(normal(θ), _off_point(x, θ[2], -1))) +
+            2 * θ[2],
+        name("logcdf" * inside) => (θ, x) ->
+            exp(logcdf_ad_safe(upper(θ), _off_point(x, θ[3], 1))) + 2 * θ[3],
+        name("logpdf" * inside) => (θ, x) ->
+            exp(logpdf_ad_safe(upper(θ), _off_point(x, θ[3], 1))) + 2 * θ[3],
     )
 end
 
@@ -166,9 +172,80 @@ function reference_function_overrides()
         "primal_distribution truncated window" =>
             (θ, _o) -> held_exponential + θ[2]^2,
         "primal_distribution left-truncated window" =>
-            (θ, _o) -> held_normal + θ[2]^2,
+            (θ, _o) -> held_normal + θ[3]^2,
         "fixed_draw pinned realisation" => (θ, _o) -> held_draw + θ[2]^2,
         _off_window_references()...,
+    )
+end
+
+@doc raw"""
+    replay_points()
+
+Where a compiled ReverseDiff tape is replayed, for the scenarios whose default
+points would ask for something the tape is documented not to follow.
+"""
+function replay_points()
+    points = Dict{String, Vector{Vector{Float64}}}()
+    # A change of a scale's sign is an error on a compiled tape.
+    for hook in ("cdf", "logcdf", "ccdf", "logccdf")
+        points["$(hook)_ad_safe location-scale TDist"] =
+            [[0.5, 2.0, 4.0], [-0.4, 0.8, 7.0]]
+    end
+    # The same for a scaled law. A law of its own also picks its tail outside
+    # the hooks, where the tape keeps it.
+    for law in (
+            "cdf hook", "law of its own, cdf hook",
+            "law of its own, truncated", "mixture, cdf hook",
+            "Logistic from zero",
+        )
+        points["truncated_ad_safe of a scaled law, $law"] =
+            [[2.5, 1.1], [1.4, 0.5]]
+    end
+    # A value held out of differentiation stays as recorded, so only the
+    # numbers it does not read move.
+    points["primal_distribution truncated window"] = [[1.5, 2.4], [1.5, 0.7]]
+    points["primal_distribution left-truncated window"] =
+        [[1.5, 2.0, 2.4], [1.5, 2.0, 0.7]]
+    points["fixed_draw pinned realisation"] = [[2.0, 1.9], [2.0, 0.3]]
+    # A truncated law keeps the log mass of the recording.
+    for bound in ("lower truncation", "upper truncation")
+        points["forward_differentiated on a constant $bound"] =
+            [[1.0, 1.5], [1.0, -0.7]]
+    end
+    # Chosen by holding values constant by hand and seeing which points catch
+    # it. A tape keeps the number of terms, so points as far off as `1.5`
+    # error. These catch held weights, and a held term up to the twelfth.
+    # Later terms are too small for any point the tape allows.
+    points["logsumexp_stream geometric"] = [[1.03], [1.06]]
+    # The scenario clamps `-Inf` itself, so each time stays on its side of the
+    # start of the support.
+    points["logcdf_ad_safe AffineDistribution Gamma below support"] =
+        [[0.6, 1.9, 2.9, 1.6], [0.4, 1.1, 2.0, 0.9]]
+    # The same for the upper end of the support, which is the location here.
+    points["logccdf_ad_safe AffineDistribution Binomial - above support"] =
+        [[0.8, -1.1, 0.5], [0.1, -2.0, 0.2]]
+    # Inside the window, where the off-window scenarios have a finite value.
+    for name in ("logcdf below", "logccdf above")
+        points["truncated_ad_safe $name the window"] =
+            [[0.4, 1.0], [-0.3, 0.9]]
+    end
+    for hook in ("logcdf", "logpdf")
+        name = "truncated_ad_safe $hook below the support, inside the window"
+        points[name] = [[1.5, 1.2, 1.0], [2.0, 0.8, 1.2]]
+    end
+    return points
+end
+
+"""
+    zero_gradient_scenarios()
+
+The scenarios whose gradient is meant to be zero, with the reason.
+"""
+function zero_gradient_scenarios()
+    reason = "the only whole number on a Beta support is its end"
+    return Dict{String, String}(
+        "$(hook)_ad_safe Beta at whole numbers" => reason
+            for hook in ("cdf", "ccdf", "logcdf", "pdf")
     )
 end
 
@@ -422,8 +499,9 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         )
         _push_fd!(
             "forward_differentiated on a constant $name",
-            (θ, o) -> sum(y -> forward_differentiated(pdf, law(θ), y), o),
-            [1.0], (Constant([x]),)
+            (θ, o) -> sum(y -> forward_differentiated(pdf, law(θ), y), o) +
+                θ[2]^2,
+            [1.0, 0.5], (Constant([x]),)
         )
     end
 
@@ -805,8 +883,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         (θ, _obs) -> quantile(
             primal_distribution(truncated(Normal(θ[1], θ[2]); lower = 0.5)),
             0.9
-        ) + θ[2]^2,
-        [1.5, 2.0], (Constant(obs),); reference = [0.0, 4.0]
+        ) + θ[3]^2,
+        [1.5, 2.0, 2.0], (Constant(obs),); reference = [0.0, 0.0, 4.0]
     )
     # `logsumexp_stream`: a parameterised geometric
     # series Σ_{k≥0} exp(-k·θ), differentiated in θ. Plain generic control
@@ -968,23 +1046,23 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         "logccdf_ad_safe AffineDistribution Binomial -",
         (θ, obs) -> sum(
             x -> logccdf_ad_safe(
-                AffineDistribution(θ[1], θ[2], Binomial(5, 0.3)), x
+                AffineDistribution(θ[1], θ[2], Binomial(5, θ[3])), x
             ),
             obs,
         ),
-        [0.5, -1.5], (Constant(obs_disc_off[1:2]),)
+        [0.5, -1.5, 0.3], (Constant(obs_disc_off[1:2]),)
     )
     _push!(
         "logccdf_ad_safe AffineDistribution Binomial - above support",
         (θ, obs) -> sum(
             x -> _clamp_log(
                 logccdf_ad_safe(
-                    AffineDistribution(θ[1], θ[2], Binomial(5, 0.3)), x
+                    AffineDistribution(θ[1], θ[2], Binomial(5, θ[3])), x
                 )
             ),
             obs,
         ),
-        [0.5, -1.5], (Constant(obs_disc_off),)
+        [0.5, -1.5, 0.3], (Constant(obs_disc_off),)
     )
     _push!(
         "_skellam_cdf direct (k < 0)",
@@ -1372,14 +1450,15 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
 
     # Off the window the value is `-Inf` and the law has no slope in it. The
     # second parameter keeps the gradient from being zero.
-    for (name, hook, at) in (
-            ("logcdf below", logcdf_ad_safe, -1.0),
-            ("logccdf above", logccdf_ad_safe, 7.0),
+    for (name, hook, at, toward) in (
+            ("logcdf below", logcdf_ad_safe, -1.0, 1),
+            ("logccdf above", logccdf_ad_safe, 7.0, -1),
         )
         _push!(
             "truncated_ad_safe $name the window",
             (θ, x) -> hook(
-                truncated_ad_safe(Normal(3.0, exp(θ[1])), 0.0, 6.0), x
+                truncated_ad_safe(Normal(3.0, exp(θ[1])), 0.0, 6.0),
+                _off_point(x, θ[2], toward)
             ) + 2 * θ[2],
             [0.2, 0.5], (Constant(at),)
         )
@@ -1391,7 +1470,8 @@ function scenarios(; with_reference::Bool = false, category::Symbol = :marginal)
         _push!(
             "truncated_ad_safe $name below the support, inside the window",
             (θ, x) -> hook(
-                truncated_ad_safe(Gamma(θ[1], θ[2]); upper = 9.5), x
+                truncated_ad_safe(Gamma(θ[1], θ[2]); upper = 9.5),
+                _off_point(x, θ[3], 1)
             ) + 2 * θ[3],
             [1.5, 1.2, 0.5], (Constant(-2.0),)
         )
