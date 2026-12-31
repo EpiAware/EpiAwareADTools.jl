@@ -9,5 +9,5 @@ EpiAwareADTools = {path = "../.."}
 
 [compat]
 Enzyme = "0.13.239"
-Reactant = "0.2.290"
+Reactant = "0.2.329"
 Test = "< 0.0.1, 1"
