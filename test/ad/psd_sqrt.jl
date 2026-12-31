@@ -2,7 +2,7 @@
 # every backend.
 
 @testitem "psd_sqrt gradients of awkward matrices" tags = [
-    :ad, :forwarddiff, :reversediff_tape, :reversediff_compiled,
+    :ad, :forwarddiff, :reversediff, :reversediff_compiled,
     :mooncake_reverse, :mooncake_forward, :enzyme_reverse, :enzyme_forward,
 ] begin
     using EpiAwareADTools: psd_sqrt

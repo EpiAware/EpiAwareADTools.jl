@@ -73,10 +73,12 @@ replay that gives a new one throws an `ArgumentError`, unless
 that only sizes a buffer, `accept = >=` lets it get smaller.
 
 # Arguments
-- `accept`: whether a replay may keep the recorded count or flag, given the
-  new one.
 - `f`: the function (or callable, including a struct's own constructor) to
   hold out of differentiation.
+
+# Keyword Arguments
+- `accept`: whether a replay may keep the recorded count or flag, given the
+  new one.
 
 # Examples
 ```jldoctest

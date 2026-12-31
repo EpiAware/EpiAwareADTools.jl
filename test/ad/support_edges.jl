@@ -74,7 +74,7 @@ end
 end
 
 @testitem "hook gradients at the ends of the support" tags = [
-    :ad, :forwarddiff, :reversediff_tape, :mooncake_reverse, :enzyme_reverse,
+    :ad, :forwarddiff, :reversediff, :mooncake_reverse, :enzyme_reverse,
 ] setup = [SupportEdges] begin
     using ADTypes, ForwardDiff, ReverseDiff, Enzyme, Mooncake
     import DifferentiationInterface as DI
@@ -149,7 +149,7 @@ end
 end
 
 @testitem "hooks are flat off the support" tags = [
-    :ad, :forwarddiff, :reversediff_tape, :mooncake_reverse, :enzyme_reverse,
+    :ad, :forwarddiff, :reversediff, :mooncake_reverse, :enzyme_reverse,
     :mooncake_forward, :enzyme_forward,
 ] setup = [SupportEdges, OutsideSupport] begin
     using ADTypes, ForwardDiff, ReverseDiff, Enzyme, Mooncake
@@ -185,7 +185,7 @@ end
 end
 
 @testitem "gamma hooks at a scale that has underflowed" tags = [
-    :ad, :forwarddiff, :reversediff_tape,
+    :ad, :forwarddiff, :reversediff,
 ] begin
     using EpiAwareADTools, Distributions, ForwardDiff, ReverseDiff
 
@@ -480,7 +480,7 @@ end
 end
 
 @testitem "censored hooks differentiate" tags = [
-    :ad, :forwarddiff, :reversediff_tape, :reversediff_compiled,
+    :ad, :forwarddiff, :reversediff, :reversediff_compiled,
     :mooncake_reverse, :mooncake_forward, :enzyme_reverse, :enzyme_forward,
 ] setup = [EdgeLaws] begin
     using ADTypes, ForwardDiff, ReverseDiff, Enzyme, Mooncake
@@ -556,7 +556,7 @@ end
 end
 
 @testitem "Weibull and LogLogistic hooks far into their tails" tags = [
-    :ad, :forwarddiff, :reversediff_tape, :mooncake_reverse, :enzyme_reverse,
+    :ad, :forwarddiff, :reversediff, :mooncake_reverse, :enzyme_reverse,
     :mooncake_forward, :enzyme_forward,
 ] begin
     using EpiAwareADTools, Distributions
