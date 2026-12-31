@@ -381,6 +381,11 @@ gradient is `0`, as for a `Gamma` or `Beta` at the edge of its support.
 An extension point: a wrapper package adds methods the same way as
 [`pdf_ad_safe`](@ref).
 
+The hooks read the ends of a law's support.
+Its `minimum` and `maximum` should each infer one concrete type, or Enzyme can
+fail.
+A wrapper that defines or forwards them can convert them with `float`.
+
 # Arguments
 - `dist`: the distribution whose CDF is evaluated. The fallback carries no
   type bound, so a leaf implementing the `Distributions` generic without
