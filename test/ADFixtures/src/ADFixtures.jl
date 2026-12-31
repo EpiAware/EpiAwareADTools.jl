@@ -236,7 +236,7 @@ function replay_points()
     return points
 end
 
-"""
+@doc raw"""
     zero_gradient_scenarios()
 
 The scenarios whose gradient is meant to be zero, with the reason.
