@@ -34,6 +34,10 @@ the support if you need it.
 - `lower`: the lower bound, or `nothing` for none.
 - `upper`: the upper bound, or `nothing` for none.
 
+# Keyword Arguments
+- `lower`, `upper`: the same bounds, each `nothing` by default, for the form
+  that takes `dist` alone.
+
 # Examples
 ```jldoctest
 julia> using EpiAwareADTools, Distributions
