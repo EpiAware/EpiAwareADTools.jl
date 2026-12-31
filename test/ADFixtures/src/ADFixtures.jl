@@ -135,14 +135,14 @@ function _off_window_references()
     inside = " below the support, inside the window"
     return (
         name("logcdf below the window") => (θ, x) ->
-            exp(logcdf_ad_safe(normal(θ), _off_point(x, θ[2], 1))) + 2 * θ[2],
+        exp(logcdf_ad_safe(normal(θ), _off_point(x, θ[2], 1))) + 2 * θ[2],
         name("logccdf above the window") => (θ, x) ->
-            exp(logccdf_ad_safe(normal(θ), _off_point(x, θ[2], -1))) +
+        exp(logccdf_ad_safe(normal(θ), _off_point(x, θ[2], -1))) +
             2 * θ[2],
         name("logcdf" * inside) => (θ, x) ->
-            exp(logcdf_ad_safe(upper(θ), _off_point(x, θ[3], 1))) + 2 * θ[3],
+        exp(logcdf_ad_safe(upper(θ), _off_point(x, θ[3], 1))) + 2 * θ[3],
         name("logpdf" * inside) => (θ, x) ->
-            exp(logpdf_ad_safe(upper(θ), _off_point(x, θ[3], 1))) + 2 * θ[3],
+        exp(logpdf_ad_safe(upper(θ), _off_point(x, θ[3], 1))) + 2 * θ[3],
     )
 end
 
