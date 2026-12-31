@@ -18,6 +18,11 @@ With nearly duplicate variables the relative error in ``S S^\top`` is around
 `Σ` is read as `(Σ + Σ') / 2`. A `Σ` with an entry that is not finite, or one
 that is not positive semi-definite to within rounding, is an `ArgumentError`.
 
+Reactant can compile it.
+The pivot tests cannot branch on traced values, so there a matrix that would be
+an `ArgumentError` gives a matrix of `NaN`.
+So can a nearly singular matrix that is accepted otherwise.
+
 # Arguments
 - `Σ`: a symmetric positive semi-definite matrix.
 
