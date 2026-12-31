@@ -1,13 +1,10 @@
 <!-- PACKAGE-OWNED — your benchmark narrative. scaffold writes this once and
-never overwrites it. The managed build splices this file verbatim into the
-generated `docs/src/benchmarks.md`, between the page heading and the rendered
-`## Performance history` section. ALL benchmark narrative lives here (the
-managed skeleton carries none): describe what the suite covers, how to run it,
-and how to read the history below. Add your own `## ...` subsections freely. -->
+never overwrites it.
+The managed build splices this file verbatim into the generated `docs/src/benchmarks.md`, between the page heading and the rendered `## Performance history` section.
+ALL benchmark narrative lives here (the managed skeleton carries none): describe what the suite covers, how to run it, and how to read the history below.
+Add your own `## ...` subsections freely. -->
 
-Benchmarks for the AD-safe machinery, reading the analytic gamma-CDF hooks
-against the bare `Distributions.jl` functions and timing the per-backend
-gradients of each hook.
+Benchmarks for the AD-safe machinery, reading the analytic gamma-CDF hooks against the bare `Distributions.jl` functions and timing the per-backend gradients of each hook.
 
 ## Quick start
 
@@ -53,19 +50,11 @@ AD gradients/
 
 ## Primal cost and gradient cost
 
-The `Baseline` group times the stock `Distributions.jl` functions each hook
-wraps.
-On a `Gamma` the hooks route through the analytic gamma-CDF path (`_gamma_cdf`)
-rather than `SpecialFunctions.gamma_inc`, so the gap between `Hooks/Gamma` and
-`Baseline/Gamma` is the cost of the AD-safe detour on a plain (non-AD) call.
-On a `Normal` the generic method falls straight through to Distributions, so
-`Hooks/Normal (fall-through)` should sit on top of the baseline with no
-measurable overhead.
+The `Baseline` group times the stock `Distributions.jl` functions each hook wraps.
+On a `Gamma` the hooks route through the analytic gamma-CDF path (`_gamma_cdf`) rather than `SpecialFunctions.gamma_inc`, so the gap between `Hooks/Gamma` and `Baseline/Gamma` is the cost of the AD-safe detour on a plain (non-AD) call.
+On a `Normal` the generic method falls straight through to Distributions, so `Hooks/Normal (fall-through)` should sit on top of the baseline with no measurable overhead.
 
-The `AD gradients` group is the point of the package: it times
-`DifferentiationInterface.gradient` for every scenario in `test/ADFixtures`
-across the ForwardDiff, ReverseDiff, Enzyme, and Mooncake backends, which is
-where the analytic derivative rules earn their keep.
+The `AD gradients` group is the point of the package: it times `DifferentiationInterface.gradient` for every scenario in `test/ADFixtures` across the ForwardDiff, ReverseDiff, Enzyme, and Mooncake backends, which is where the analytic derivative rules earn their keep.
 
 ## CI integration
 

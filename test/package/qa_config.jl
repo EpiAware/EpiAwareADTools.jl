@@ -15,7 +15,7 @@ const QA_CONFIG = (
 
     # Path to the isolated formatter environment, so the formatting check runs
     # against the Runic floor kept in step with pre-commit, rather than
-    # whatever version the shared test environment resolves (#321).
+    # whatever version the shared test environment resolves.
     formatter_env = joinpath(@__DIR__, "..", "formatter"),
 
     # Per-check Aqua relaxations, e.g. (; ambiguities = false). Empty = all on.

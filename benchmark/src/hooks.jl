@@ -24,9 +24,8 @@ let
     SUITE["Hooks"]["Gamma"]["ccdf_ad_safe"] = @benchmarkable ccdf_ad_safe.(
         $g, $TEST_XS
     )
-    SUITE["Hooks"]["Gamma"]["logccdf_ad_safe"] = @benchmarkable logccdf_ad_safe.(
-        $g, $TEST_XS
-    )
+    SUITE["Hooks"]["Gamma"]["logccdf_ad_safe"] =
+        @benchmarkable logccdf_ad_safe.($g, $TEST_XS)
     SUITE["Hooks"]["Gamma"]["pdf_ad_safe"] = @benchmarkable pdf_ad_safe.(
         $g, $TEST_XS
     )
@@ -53,9 +52,12 @@ let
     # collapses to the stock Distributions function.
     n = Normal(1.0, 0.5)
     SUITE["Hooks"]["Normal (fall-through)"] = BenchmarkGroup()
-    SUITE["Hooks"]["Normal (fall-through)"]["cdf_ad_safe"] = @benchmarkable cdf_ad_safe.($n, $TEST_XS)
-    SUITE["Hooks"]["Normal (fall-through)"]["logcdf_ad_safe"] = @benchmarkable logcdf_ad_safe.($n, $TEST_XS)
-    SUITE["Hooks"]["Normal (fall-through)"]["pdf_ad_safe"] = @benchmarkable pdf_ad_safe.($n, $TEST_XS)
+    SUITE["Hooks"]["Normal (fall-through)"]["cdf_ad_safe"] =
+        @benchmarkable cdf_ad_safe.($n, $TEST_XS)
+    SUITE["Hooks"]["Normal (fall-through)"]["logcdf_ad_safe"] =
+        @benchmarkable logcdf_ad_safe.($n, $TEST_XS)
+    SUITE["Hooks"]["Normal (fall-through)"]["pdf_ad_safe"] =
+        @benchmarkable pdf_ad_safe.($n, $TEST_XS)
 
     # The internal kernels the Gamma/Beta hooks share, scalar and broadcast.
     SUITE["Hooks"]["_gamma_cdf"] = BenchmarkGroup()

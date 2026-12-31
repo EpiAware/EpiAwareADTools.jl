@@ -1,5 +1,5 @@
 # Guard for the `Mooncake = "0.5.58"` compat floor. `xlogy` and `xlog1py` are
-# Mooncake's own primitives from 0.5.58 (chalk-lab/Mooncake.jl#1325). These
+# Mooncake's own primitives from 0.5.58. These
 # items fail on a resolve that slips below the floor, where Mooncake derives
 # the rule from the primal's `iszero(x)` branch and returns `∂/∂x = 0` at
 # `x == 0`.

@@ -73,6 +73,8 @@ end
 ] begin
     using ADTypes: AutoReverseDiff
     using DifferentiationInterface: gradient
+    # As for Mooncake below, the item loads its backend itself.
+    using ReverseDiff: ReverseDiff
     using EpiAwareADTools: primal
 
     g(v) = 2 * v[1] + 3 * primal(v[1])
@@ -106,4 +108,41 @@ end
         g, AutoEnzyme(mode = Enzyme.set_runtime_activity(Enzyme.Reverse)),
         [1.5]
     ) ≈ [2.0]
+end
+
+@testitem "a guard on primal is right after a call under Enzyme" tags = [
+    :ad, :enzyme, :enzyme_reverse, :enzyme_forward,
+] begin
+    using EpiAwareADTools: primal
+    using Enzyme: Enzyme
+
+    # Without `primal`, Enzyme takes the wrong branch in these, with no error,
+    # as the guard tests an infinite value from a call it did not inline.
+    @noinline top(r) = r[1] > 0 ? Inf : r[1]
+    function vector(r)
+        x = top(r)
+        return isfinite(primal(x)) ? x + r[1] : 2 * r[1] + r[2]
+    end
+    @noinline upper(r) = r > 0 ? Inf : r
+    function number(r)
+        x = upper(r)
+        return isfinite(primal(x)) ? x + r : 2r
+    end
+
+    for mode in (Enzyme.Reverse, Enzyme.Forward)
+        with_value = Enzyme.WithPrimal(mode)
+        g, value = Enzyme.gradient(with_value, Enzyme.Const(vector), [1.5, 0.5])
+        @test value == 3.5
+        @test collect(g[1]) == [2.0, 1.0]
+    end
+    reverse = Enzyme.autodiff(
+        Enzyme.ReverseWithPrimal, Enzyme.Const(number), Enzyme.Active,
+        Enzyme.Active(1.5)
+    )
+    @test reverse == (((2.0,), 3.0))
+    forward = Enzyme.autodiff(
+        Enzyme.ForwardWithPrimal, Enzyme.Const(number),
+        Enzyme.Duplicated(1.5, 1.0)
+    )
+    @test forward == (2.0, 3.0)
 end

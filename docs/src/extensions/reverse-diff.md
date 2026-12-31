@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = EpiAwareADTools
+```
+
 # [ReverseDiff extension](@id ext-reverse-diff)
 
 `EpiAwareADToolsReverseDiffExt` loads when `ReverseDiff` is loaded alongside `EpiAwareADTools`.
@@ -15,13 +19,15 @@ Reading `.value` off a tape entry records no operation, so a value stripped this
 That is the behaviour a non-differentiable hyperparameter wants.
 [`fixed_draw`](@ref) delegates to [`primal`](@ref) and so inherits it.
 
-Twenty-one `@grad_from_chainrules` registrations: seven each for `_gamma_cdf`, `_gamma_logccdf` and `_beta_cdf`, one for every non-trivial subset of tracked and untracked arguments, for example
+Tracked methods for the CDF primitives, `matrix_exp`, `matrix_expm1` and [`psd_sqrt`](@ref), each recorded through [`track_rrule`](@ref).
 
-```julia
-@grad_from_chainrules _gamma_cdf(k::TrackedReal, θ::Real, x::Real)
-```
+A compiled tape records one point and is replayed at others.
+`track_rrule` works out the value and the derivative again on each replay.
+`ReverseDiff.@grad_from_chainrules` keeps the derivative of the recording, so it is not used.
 
-The full seven per primitive are needed because `@grad_from_chainrules` is signature-specific rather than abstract, so a mixed call that no registration matches falls through.
+A replayed tape still keeps any branch Julia took outside these rules when it was recorded.
+A bare `logcdf` of a `Normal` or `LogNormal` picks a formula by value, so on a compiled tape send the call through [`forward_differentiated`](@ref).
+`truncated` picks the formula for its mass in the same way, so build a truncated law with [`truncated_ad_safe`](@ref); [`forward_differentiated`](@ref) raises an error when the replayed mass is wrong.
 
 ## What fails without it
 
@@ -34,5 +40,5 @@ The value stays on the tape, and a quantity the caller intended as a constant ke
 
 ## Upstream target
 
-`SpecialFunctions.jl` carrying complete `ChainRule`s for `gamma_inc` ([issue #531](https://github.com/JuliaMath/SpecialFunctions.jl/issues/531)) and `beta_inc`, at which point the primitives and their lifts are all deleted.
+`SpecialFunctions.jl` carrying complete `ChainRule`s for `gamma_inc` and `beta_inc`, at which point the primitives and their lifts are all deleted.
 The `primal(::TrackedReal)` method goes with the rest of the tape-strip once a shared cross-backend stop-gradient primitive exists.
