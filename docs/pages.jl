@@ -51,6 +51,7 @@ pages = [
             "Enzyme + ForwardDiff" => "extensions/enzyme-forward-diff.md",
             "ForwardDiff" => "extensions/forward-diff.md",
             "ForwardDiff + Mooncake" => "extensions/mooncake-forward-diff.md",
+            "Reactant" => "extensions/reactant.md",
             "SurvivalDistributions" => "extensions/survival-distributions.md",
         ],
     ],
