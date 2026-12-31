@@ -684,4 +684,14 @@ end
             similar(other), tape, other
         )
     end
+
+    # A scale worked out from the numbers on the tape, not one of them.
+    g(θ) = cdf_ad_safe(θ[1] + (θ[2] - θ[3]) * TDist(5.0), 1.0)
+    tape = ReverseDiff.compile(ReverseDiff.GradientTape(g, [0.3, 2.0, 0.6]))
+    same = [0.5, 3.0, 1.0]
+    @test ReverseDiff.gradient!(similar(same), tape, same) ≈
+        ForwardDiff.gradient(g, same)
+    @test_throws ArgumentError ReverseDiff.gradient!(
+        zeros(3), tape, [0.5, 1.0, 3.0]
+    )
 end

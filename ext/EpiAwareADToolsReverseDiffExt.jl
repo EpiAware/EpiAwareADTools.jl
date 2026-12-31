@@ -136,25 +136,27 @@ ReverseDiff.special_reverse_exec!(
     ::ReverseDiff.SpecialInstruction{_Unreplayable}
 ) = nothing
 
-# A node that stops a replay where a scale has changed sign.
-struct _SameSign
+# A node that stops a replay where a scale has changed sign. It lists no input,
+# as the reverse pass would otherwise visit it.
+struct _SameSign{T <: TrackedReal}
+    σ::T
     positive::Bool
 end
 
 function _hold_sign(σ::TrackedReal, positive)
     ReverseDiff.record!(
         ReverseDiff.tape(σ), ReverseDiff.SpecialInstruction,
-        _SameSign(positive), (σ,), nothing
+        _SameSign(σ, positive), (), nothing
     )
     return nothing
 end
 
 @noinline function ReverseDiff.special_forward_exec!(
-        instruction::ReverseDiff.SpecialInstruction{_SameSign}
+        instruction::ReverseDiff.SpecialInstruction{<:_SameSign}
     )
-    σ = only(instruction.input)
-    ReverseDiff.pull_value!(σ)
-    (primal(σ) > 0) == instruction.func.positive || throw(
+    node = instruction.func
+    ReverseDiff.pull_value!(node.σ)
+    (primal(node.σ) > 0) == node.positive || throw(
         ArgumentError(
             "the scale of a location-scale law changed sign on a replayed \
             compiled ReverseDiff tape, which keeps the tail it recorded. \
@@ -166,7 +168,7 @@ end
 end
 
 ReverseDiff.special_reverse_exec!(
-    ::ReverseDiff.SpecialInstruction{_SameSign}
+    ::ReverseDiff.SpecialInstruction{<:_SameSign}
 ) = nothing
 
 # The node `_replayed` records: the function and, by ForwardDiff, its
